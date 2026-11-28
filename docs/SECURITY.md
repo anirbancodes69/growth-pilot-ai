@@ -1,6 +1,6 @@
 # GrowthPilot AI — Security Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** authentication IMPLEMENTED (GP-1.08); later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
 
 Related: [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §2 · [INTEGRATIONS.md](INTEGRATIONS.md) §3 · [runbooks/security-incident.md](runbooks/security-incident.md)
 
@@ -32,12 +32,25 @@ choose tenant/identity, and every side effect it proposes is policy-checked.
 
 ## 3. Authentication
 
-- Email + password (argon2id, memory-hard parameters per OWASP guidance), server-side sessions in
-  PostgreSQL, opaque random token (≥ 256 bits) stored hashed; cookie `HttpOnly; Secure; SameSite=Lax`.
-- Idle timeout (e.g. 12 h) and absolute timeout (e.g. 14 days); rotation on login and privilege change; revoke on logout/password change.
-- Login and registration rate-limited per IP and per account; generic error messages; account lockout with backoff.
-- CSRF protection (double-submit token + Origin check). Phase 2+: optional TOTP MFA for owners (before tenant #2: required for owners).
-- Decision: first-party sessions ([ADR-0016](decisions/0016-first-party-session-authentication.md), resolves OD-001).
+Decision: first-party sessions ([ADR-0016](decisions/0016-first-party-session-authentication.md), resolves OD-001).
+**IMPLEMENTED** in `apps/api/src/auth` (GP-1.08):
+
+| Control | As built |
+|---|---|
+| Passwords | argon2id (Node built-in), 19 MiB / 2 passes / 1 lane, per-password salt, rehashed on sign-in when parameters change; 12–128 characters |
+| Sessions | 256-bit random token, only its SHA-256 stored; idle timeout 12 h, absolute 14 days (configurable); previous session revoked on sign-in; revoked on sign-out |
+| Cookies | `gp_session` `HttpOnly; Secure; SameSite=Lax; Path=/`; `gp_csrf` readable by the web app. `Secure` can be disabled only outside production |
+| CSRF | State-changing requests: `Origin` must be in `APP_ORIGINS` when present, `Sec-Fetch-Site: cross-site` refused, bodies must be JSON; authenticated ones also need `X-CSRF-Token`, **derived from the session token** (so a planted cookie is useless) |
+| Rate limits | Per address: 30 sign-ins / 15 min, 10 registrations / hour. Per account: 5 free failures, then one attempt per delay, doubling from 30 s to a 15 min cap; parallel attempts cannot bypass it. Redis keys are hashed; **fails closed** if Redis is down |
+| Enumeration | Identical response and comparable work for unknown account, wrong password and disabled user |
+| Registration | Open in development; **closed by default in production** (`REGISTRATION_ENABLED`) |
+| Audit | `auth.user_registered`, `auth.login_succeeded`, `auth.login_failed`, `auth.logout` |
+| Error logging | Errors are serialised from an allow-list so SQL parameters and row values never reach logs |
+
+Known limits, to close before tenant #2: registration reveals whether an email is taken (no email
+verification yet); an attacker can delay a victim's sign-in by up to the cap; no password reset or
+change (FR-AUTH-3) and no MFA; consider the `__Host-` cookie prefix. Behind a reverse proxy set
+`TRUST_PROXY_HOPS`, otherwise all callers share one address limit.
 
 ## 4. Authorisation (RBAC)
 

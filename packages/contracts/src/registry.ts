@@ -1,6 +1,13 @@
 import type { z } from 'zod';
 
 import {
+  loginRequestSchema,
+  loginResponseSchema,
+  registerRequestSchema,
+  registerResponseSchema,
+  sessionResponseSchema,
+} from './api/auth.js';
+import {
   createTaskRequestSchema,
   createWorkflowRunRequestSchema,
   taskResponseSchema,
@@ -31,6 +38,11 @@ export const PUBLISHED_CONTRACTS: readonly PublishedContract[] = [
     io: 'input',
   })),
   api('problem-details', problemDetailsSchema, 'output'),
+  api('register.request', registerRequestSchema, 'input'),
+  api('register.response', registerResponseSchema, 'output'),
+  api('login.request', loginRequestSchema, 'input'),
+  api('login.response', loginResponseSchema, 'output'),
+  api('session.response', sessionResponseSchema, 'output'),
   api('create-task.request', createTaskRequestSchema, 'input'),
   api('task.response', taskResponseSchema, 'output'),
   api('create-workflow-run.request', createWorkflowRunRequestSchema, 'input'),

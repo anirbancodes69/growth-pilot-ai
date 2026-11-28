@@ -1,3 +1,4 @@
+export { recordAudit, type AuditEntry } from './audit.js';
 export { bootstrapDatabase, type BootstrapOptions } from './bootstrap.js';
 export { createDatabase, type Database, type DatabaseOptions } from './client.js';
 export { MIGRATIONS_FOLDER, runMigrations } from './migrate.js';

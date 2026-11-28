@@ -1,3 +1,4 @@
+export * from './api/auth.js';
 export * from './api/tasks.js';
 export * from './common.js';
 export { findBreakingChanges } from './compatibility.js';

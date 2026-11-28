@@ -13,7 +13,7 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DA
 | Validation | Every request body/query/param validated by a Zod schema from `packages/contracts`; unknown fields rejected |
 | Tenant context | Derived from the session's active membership. Clients send `X-Tenant-Id`; the API verifies it matches an active membership for the user and rejects mismatches (403). Tenant ID is never trusted from a body |
 | Authentication | Server-side session; `gp_session` cookie: `HttpOnly; Secure; SameSite=Lax; Path=/` (Secure relaxed only on `localhost` in dev) |
-| CSRF | Double-submit token (`X-CSRF-Token` header must match `gp_csrf` cookie) on all state-changing requests, plus `SameSite` and `Origin` check |
+| CSRF | `X-CSRF-Token` (value of the `gp_csrf` cookie, verified against the session) on authenticated state-changing requests; JSON bodies only; `SameSite` and `Origin` checks ([SECURITY.md](SECURITY.md) §3) |
 | Idempotency | `Idempotency-Key` header accepted (and required for workflow-run and task creation); replays return the stored response for 24 h |
 | Pagination | Cursor-based: `?limit=50&cursor=<opaque>` → `{ data: [...], nextCursor }`; max limit 200 |
 | Filtering/sorting | Explicit allow-listed query params per endpoint (`?status=RUNNING&agentKey=prospecting&sort=-createdAt`) |
@@ -50,7 +50,7 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 
 | Method & path | Purpose | Roles | Phase |
 |---|---|---|---|
-| `POST /auth/register` | Create user | public (rate-limited) | 1 |
+| `POST /auth/register` | Create user (no automatic sign-in; closed by default in production) | public (rate-limited) | 1 |
 | `POST /auth/login` / `POST /auth/logout` | Session lifecycle | public / any | 1 |
 | `GET /auth/me` | Current user, memberships, active tenant | any | 1 |
 | `POST /tenants` | Create tenant (caller becomes OWNER) | authenticated | 1 |

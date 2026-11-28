@@ -39,6 +39,18 @@ The same command runs the one-off `deps` service (installs dependencies; shows `
 `web` (http://127.0.0.1:3000), `api` (http://127.0.0.1:3001), `agent-runtime` and `scheduler` with hot reload. In watch mode a service
 with invalid configuration logs the failing variables and waits for a file change; its health check fails.
 
+### Try sign-in (GP-1.08)
+
+```sh
+curl -s -X POST http://127.0.0.1:3001/api/v1/auth/register \
+  -H 'content-type: application/json' -d '{"email":"you@example.test","password":"a long local password"}'
+curl -s -c cookies.txt -X POST http://127.0.0.1:3001/api/v1/auth/login \
+  -H 'content-type: application/json' -d '{"email":"you@example.test","password":"a long local password"}'
+curl -s -b cookies.txt http://127.0.0.1:3001/api/v1/auth/me
+```
+
+Delete `cookies.txt` afterwards; it holds a live session token.
+
 ## 3. Command reference
 
 | Command | Effect | Destructive? |

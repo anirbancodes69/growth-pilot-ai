@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ## [Unreleased]
 
 ### Added
+- GP-1.08: email/password authentication (argon2id), server-side sessions, CSRF and origin protection, per-address and per-account rate limits, audit entries, problem+json errors, and fail-closed route access. Error logging now serialises an allow-list of fields so query parameters cannot reach logs.
 - GP-1.07: identity tables (`tenants`, `users`, `memberships`, `sessions`, `audit_logs`, `idempotency_keys`) with forced row-level security, user-scoped read policies (ADR-0018), and catalog-driven isolation tests covering every tenant table.
 - GP-1.10: `@growthpilot/contracts` — shared domain vocabularies, versioned event envelope and approval events, task/workflow DTOs, problem-details schema, JSON Schema snapshots and a breaking-change check (`make contracts-check`, run in CI).
 - GP-1.06: `@growthpilot/db` with Drizzle migrations, bootstrap of least-privilege database roles, `app.apply_tenant_isolation` RLS template, `withTenant`, one-off `migrate` service, migration readiness check, and tenant-isolation integration tests.

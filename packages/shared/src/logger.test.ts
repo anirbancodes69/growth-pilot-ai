@@ -64,6 +64,30 @@ describe('createLogger', () => {
     expect(output).toContain('postgres://[REDACTED]@postgres:5432/db');
   });
 
+  it('never logs data that libraries attach to errors', () => {
+    const { logger, lines, last } = capture();
+    const driver = Object.assign(new Error('duplicate key value'), {
+      code: '23505',
+      detail: 'Key (email)=(victim@example.test) already exists.',
+    });
+    const wrapped = Object.assign(
+      new Error(
+        'Failed query: insert into users values ($1, $2)\nparams: victim@example.test,h4sh',
+        {
+          cause: driver,
+        },
+      ),
+      { params: ['victim@example.test', 'h4sh'], query: 'insert into users' },
+    );
+    logger.error({ err: wrapped }, 'failed');
+    expect(lines.join('')).not.toMatch(/victim|h4sh/);
+    expect(last()['err']).toMatchObject({
+      type: 'Error',
+      message: 'Failed query: insert into users values ($1, $2)',
+      cause: { message: 'duplicate key value', code: '23505' },
+    });
+  });
+
   it('respects the level', () => {
     const { logger, lines } = capture();
     logger.debug('hidden');

@@ -81,14 +81,14 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** DATABASE_DESIGN §4.1.
 
 ### GP-1.08 — Authentication
-- **Status:** READY · **Depends on:** GP-1.07 · **Reqs:** FR-AUTH-1/2 · **Decision:** OD-001 resolved → [ADR-0016](decisions/0016-first-party-session-authentication.md)
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.07 · **Reqs:** FR-AUTH-1/2 · **Decision:** OD-001 resolved → [ADR-0016](decisions/0016-first-party-session-authentication.md)
 - **Scope:** register/login/logout/me; argon2id; session cookies; CSRF; rate limits; audit log entries.
 - **Acceptance:** PRD MVP criterion 1.
 - **Tests:** integration (Supertest): happy paths, wrong password, rate limit, expired/revoked session, CSRF rejection.
 - **Docs:** SECURITY §3, API_DESIGN.
 
 ### GP-1.09 — Tenants, RBAC and seed data
-- **Status:** NOT_STARTED · **Depends on:** GP-1.08 · **Reqs:** FR-TEN-1/2, FR-RBAC-1
+- **Status:** READY · **Depends on:** GP-1.08 · **Reqs:** FR-TEN-1/2, FR-RBAC-1
 - **Scope:** `POST /tenants`, `GET/PATCH /tenants/current`, `X-Tenant-Id` verification, permission guard (fail closed), role matrix; `make seed` (dev user + tenant).
 - **Acceptance:** PRD MVP criterion 2; route without permission metadata fails tests (SEC-AC-3).
 - **Tests:** RBAC matrix tests; header spoofing test.

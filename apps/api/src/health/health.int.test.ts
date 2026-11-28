@@ -5,15 +5,16 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
 import { createApp } from '../create-app.js';
+import { unusedInfrastructure } from '../testing/unused.js';
 
 const env = testStackEnv();
 const logger = createLogger({ service: 'api', env: 'test', version: '0', level: 'silent' });
 
 async function readiness(dependencies: Dependency[]) {
-  const app = await createApp({ logger, healthChecks: dependencies });
+  const app = await createApp({ ...unusedInfrastructure(), logger, healthChecks: dependencies });
   await app.init();
   try {
-    return await request(app.getHttpServer() as Parameters<typeof request>[0]).get('/health/ready');
+    return await request(app.getHttpServer()).get('/health/ready');
   } finally {
     await app.close();
     await Promise.all(dependencies.map((dependency) => dependency.close()));
