@@ -7,7 +7,7 @@
 | Milestone | Phase | Status | Tasks done / total | Notes |
 |---|---|---|---|---|
 | M0 Foundation | 0 | COMPLETED | 8 / 8 | Docs, ADRs, Docker infra verified |
-| M1 Core platform | 1 | IN_PROGRESS | 11 / 24 | GP-1.01–1.06 merged; GP-1.07–1.11 on a feature branch; GP-1.12 READY |
+| M1 Core platform | 1 | IN_PROGRESS | 11 / 24 | GP-1.01–1.06 merged; GP-1.07–1.11 in review (PR #5, CI green); GP-1.12 READY |
 | M2 MVP (v0.1.0) | 2 | NOT_STARTED | 0 / 14 | GP-2.02 blocked on OD-002; GP-2.12 on OD-005 |
 | M3 Sales workflows | 3 | NOT_STARTED | epics | Needs OD-003, OD-007, OD-011 |
 | M4 Commercial workflows | 4 | NOT_STARTED | epics | |

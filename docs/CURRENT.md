@@ -5,7 +5,7 @@
 ## Where we are
 
 Phase 0 and GP-1.01 to GP-1.06 are merged into `develop` (PRs #1 and #3). GP-1.07 to GP-1.11 are
-implemented on `feature/GP-1.07-1.11-identity-and-control-schema`, awaiting review.
+implemented on `feature/GP-1.07-1.11-identity-and-control-schema`, awaiting review in [PR #5](https://github.com/anirbancodes69/growth-pilot-ai/pull/5).
 
 ## What exists
 
@@ -21,7 +21,7 @@ implemented on `feature/GP-1.07-1.11-identity-and-control-schema`, awaiting revi
 | Database | Identity and execution tables with forced row-level security; **no business (CRM) tables** (Phase 2) |
 | Contracts | Approval events and API DTOs, snapshotted; compatibility check in CI |
 | Tests | `make test` and `make test-e2e` pass locally |
-| CI | [ci.yml](../.github/workflows/ci.yml) green on PR #3; not yet run for this branch |
+| CI | [ci.yml](../.github/workflows/ci.yml) [passed](https://github.com/anirbancodes69/growth-pilot-ai/actions/runs/46201919949) on PR #5, including the contract compatibility check |
 | Production images | Build locally; nothing deployed |
 
 ## Next task
@@ -37,4 +37,4 @@ RLS ([DATABASE_DESIGN.md](DATABASE_DESIGN.md) §2). OD-002 and OD-005 are needed
 ## Branch state
 
 - `develop` (`c103f2a`) contains Phase 0 and GP-1.01–1.06.
-- `feature/GP-1.07-1.11-identity-and-control-schema`: local, not pushed.
+- `feature/GP-1.07-1.11-identity-and-control-schema`: pushed, PR #5 open into `develop`.
