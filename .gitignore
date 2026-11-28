@@ -1,0 +1,53 @@
+# --- Secrets & local environment (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+.secrets/
+
+# --- Dependencies ---
+node_modules/
+.pnpm-store/
+
+# --- Build output ---
+dist/
+build/
+out/
+.next/
+.turbo/
+*.tsbuildinfo
+
+# --- Test & coverage output ---
+coverage/
+test-results/
+playwright-report/
+blob-report/
+.nyc_output/
+
+# --- Logs ---
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# --- Local data (Docker named volumes live outside the repo; these guard bind-mount mistakes) ---
+.data/
+*.sqlite
+*.dump
+*.sql.gz
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+
+# --- Claude Code local (personal) settings ---
+.claude/settings.local.json
+CLAUDE.local.md

@@ -1,0 +1,33 @@
+# Keep build contexts small and free of secrets.
+.git
+.gitignore
+**/node_modules
+**/.pnpm-store
+**/dist
+**/build
+**/.next
+**/.turbo
+**/coverage
+**/test-results
+**/playwright-report
+**/*.log
+
+# Secrets must never enter an image layer
+.env
+.env.*
+!.env.example
+**/*.pem
+**/*.key
+secrets/
+
+# Not needed inside images
+docs/
+.claude/
+CLAUDE.md
+*.md
+!README.md
+.vscode
+.idea
+.DS_Store
+docker-compose*.yml
+Makefile

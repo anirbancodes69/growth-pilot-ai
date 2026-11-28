@@ -1,0 +1,26 @@
+# Normalise line endings in the repository; check out with LF everywhere
+# (containers are Linux; CRLF breaks shell scripts and Makefiles).
+* text=auto eol=lf
+
+*.sh       text eol=lf
+Makefile   text eol=lf
+*.sql      text eol=lf
+*.md       text eol=lf diff=markdown
+*.ts       text eol=lf
+*.tsx      text eol=lf
+*.json     text eol=lf
+*.yml      text eol=lf
+*.yaml     text eol=lf
+
+# Binary assets
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.woff binary
+*.woff2 binary
+
+# Lockfiles: treat as generated for diffs/stats
+pnpm-lock.yaml linguist-generated=true -diff
