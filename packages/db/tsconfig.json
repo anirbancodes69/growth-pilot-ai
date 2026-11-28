@@ -1,0 +1,7 @@
+{
+  "extends": "@growthpilot/config/tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src", "drizzle.config.ts"]
+}

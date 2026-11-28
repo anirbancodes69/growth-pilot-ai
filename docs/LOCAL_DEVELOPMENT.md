@@ -28,13 +28,16 @@ Optional: `cp .env.example .env` to override ports or credentials (local-only va
 
 | Service | Address (host) | Credentials (dev only) |
 |---|---|---|
-| PostgreSQL | `127.0.0.1:5432`, db `growthpilot` | `growthpilot` / `growthpilot_local_dev_only` |
+| PostgreSQL | `127.0.0.1:5432`, db `growthpilot` | admin `growthpilot` / `growthpilot_local_dev_only`; apps use `growthpilot_app` (`DB_*_PASSWORD` in `.env.example`) |
 | Redis | `127.0.0.1:6379` | none (dev) |
 | Mailpit UI | http://127.0.0.1:8025 | — |
 | Mailpit SMTP | `127.0.0.1:1025` | any |
+| Web UI | http://127.0.0.1:3000 | — |
+| API health | http://127.0.0.1:3001/health/ready | — |
 
-From Phase 1 the same command additionally starts `migrate`, `api` (http://127.0.0.1:3001),
-`web` (http://127.0.0.1:3000), `agent-runtime` and `scheduler`.
+The same command runs the one-off `deps` service (installs dependencies; shows `Exited (0)`), then
+`web` (http://127.0.0.1:3000), `api` (http://127.0.0.1:3001), `agent-runtime` and `scheduler` with hot reload. In watch mode a service
+with invalid configuration logs the failing variables and waits for a file change; its health check fails.
 
 ## 3. Command reference
 
@@ -55,14 +58,19 @@ From Phase 1 the same command additionally starts `migrate`, `api` (http://127.0
 | `make lint` | ESLint (type-aware) + Prettier check, inside Docker | no |
 | `make format` | Apply Prettier formatting | rewrites files |
 | `make typecheck` | `tsc` for every workspace via Turborepo, inside Docker | no |
+| `make test-e2e` | Playwright browser tests against production images (first run downloads a ~2 GB image) | no (ephemeral data) |
+| `make images` | Build the production images (nothing is deployed) | no |
 | `make test-unit` | Unit tests (Vitest) for every workspace; no database needed | no |
 | `make tools-shell` | Shell in the toolbox (node, pnpm, turbo available) | no |
-| `make migrate` | Apply migrations — *Phase 1 (GP-1.06)* | modifies schema |
+| `make migrate` | Create roles/extensions and apply pending migrations (also runs automatically on `make up`) | modifies schema |
+| `make db-generate NAME=x` | Generate a SQL migration from schema changes (review before commit) | adds files |
 | `make seed` | Seed dev data — *Phase 1 (GP-1.09)* | adds data |
-| `make test` | Full suite incl. integration tests in the isolated test stack — *Phase 1 (GP-1.05)* | no |
+| `make test` | Unit, integration and contract tests in the isolated, offline test stack | no (ephemeral data) |
+| `make secrets-scan` | gitleaks over the Git history | no |
+| `make ci-lint` | Lint GitHub Actions workflows | no |
 | `make clean` | **DESTRUCTIVE**: removes containers **and volumes** (all local DB/Redis data). Prompts for the word `delete` | **YES** |
 
-`migrate`, `seed` and `test` currently print which task implements them and exit with status 2; they never report false success.
+`seed` currently prints which task implements it and exits with status 2; it never reports false success.
 
 ### Toolchain notes (GP-1.01)
 
@@ -72,8 +80,8 @@ From Phase 1 the same command additionally starts `migrate`, `api` (http://127.0
   contains Linux binaries — do not run it on the host.
 - Adding a dependency: `make tools-shell`, then `pnpm add --save-exact <pkg> --filter <workspace>`;
   commit `package.json` + `pnpm-lock.yaml` in a separate, justified commit.
-- Linux hosts: the toolbox runs as UID 1000. If your user has a different UID, writes into the
-  checkout may fail (tracked as TD-04, fixed in GP-1.05). macOS Docker Desktop is unaffected.
+- Linux hosts: the Makefile runs toolchain containers with your UID/GID (`HOST_UID`/`HOST_GID`). If you
+  call `docker compose` directly on Linux with a UID other than 1000, export those variables first.
 
 ## 4. Daily workflow (from Phase 1)
 
@@ -82,7 +90,7 @@ From Phase 1 the same command additionally starts `migrate`, `api` (http://127.0
 3. Run `make lint typecheck test` before pushing.
 4. Update docs in the same branch; open PR to `develop` ([GIT_WORKFLOW.md](GIT_WORKFLOW.md)).
 
-Running one-off package commands: `make tools-shell` (any workspace), or from GP-1.02 `make shell SERVICE=api`. Adding a dependency is a reviewed change (lockfile diff in PR).
+Running one-off package commands: `make tools-shell` (any workspace) or `make shell SERVICE=api`. Adding a dependency is a reviewed change (lockfile diff in PR).
 
 ## 5. Working with real providers locally
 

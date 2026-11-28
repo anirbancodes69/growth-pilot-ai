@@ -39,42 +39,42 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** LOCAL_DEVELOPMENT (commands), CLAUDE.md (if conventions change), CHANGELOG.
 
 ### GP-1.02 — Application containers: api, agent-runtime, scheduler
-- **Status:** READY · **Depends on:** GP-1.01
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.01
 - **Scope:** multi-stage Dockerfiles (`base/deps/dev/build/runtime`, non-root, healthcheck) per DOCKER_ARCHITECTURE §3; minimal NestJS `api` with `/health/live|ready`; minimal `agent-runtime` and `scheduler` processes with heartbeat health and graceful SIGTERM handling; Compose services with hot reload, `depends_on: service_healthy`, `init: true`, `cap_drop: [ALL]`, `no-new-privileges`.
 - **Acceptance:** `docker compose up --build -d` → all services healthy; editing source reloads api within seconds; `docker compose stop agent-runtime` exits cleanly within grace period.
 - **Tests:** health endpoint test; container runs as non-root (`id -u` ≠ 0) check script.
 - **Docs:** DOCKER_ARCHITECTURE §0 status, LOCAL_DEVELOPMENT.
 
 ### GP-1.03 — Web container skeleton (Next.js + Tailwind)
-- **Status:** READY · **Depends on:** GP-1.01
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.01
 - **Scope:** `apps/web` Next.js App Router + Tailwind, dev + runtime targets, health route, API base URL config.
 - **Acceptance:** http://127.0.0.1:3000 serves the shell in dev with hot reload; production build succeeds in Docker.
 - **Tests:** build in CI; smoke Playwright test (placeholder page renders) once GP-1.05 exists.
 - **Docs:** DOCKER_ARCHITECTURE, LOCAL_DEVELOPMENT.
 
 ### GP-1.04 — Config and shared foundations
-- **Status:** READY · **Depends on:** GP-1.01
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.01
 - **Scope:** `packages/config` env schema loader (Zod, fail-fast); `packages/shared`: pino logger with redaction, typed error hierarchy (retryable flag), injectable clock, micros money helpers. (UUIDv7 generator already delivered in GP-1.01.)
 - **Acceptance:** services refuse to start with invalid env and print which variable failed; logs are JSON with required fields.
 - **Tests:** unit tests for env validation, redaction, ID ordering, money arithmetic.
 - **Docs:** ARCHITECTURE §6.5–6.6 if changed.
 
 ### GP-1.05 — Test infrastructure and CI
-- **Status:** NOT_STARTED · **Depends on:** GP-1.01, GP-1.04
+- **Status:** COMPLETED (2026-11-29; first [GitHub Actions run](https://github.com/anirbancodes69/growth-pilot-ai/actions/runs/46198396260) passed) · **Depends on:** GP-1.01, GP-1.04
 - **Scope:** Vitest workspace config (SWC for Nest), `test-runner` service in `docker-compose.test.yml`, `make test` (up → run → down, propagate exit code), integration test DB helpers, contract snapshot tooling, GitHub Actions workflow running lint/typecheck/test in Docker, gitleaks.
 - **Acceptance:** `make test` runs unit + integration suites in isolated Docker env; CI green on PR; failing test fails CI. The toolbox must work on CI runners whose UID is not 1000 (see TD-04).
 - **Tests:** sample unit + integration test against `postgres-test`.
 - **Docs:** TESTING_STRATEGY §7, LOCAL_DEVELOPMENT, CONTRIBUTING.
 
 ### GP-1.06 — Database package and migrations
-- **Status:** NOT_STARTED · **Depends on:** GP-1.04, GP-1.05
-- **Scope:** `packages/db` with Drizzle; roles `growthpilot_owner/app/readonly`; `withTenant(tx, tenantId)` helper using `SET LOCAL`; migration runner as one-off `migrate` Compose service; `make migrate`; RLS migration template.
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.04, GP-1.05
+- **Scope:** `packages/db` with Drizzle; roles `growthpilot_owner/app/readonly`; `withTenant(db, tenantId, work)` helper (transaction-local setting); migration runner as one-off `migrate` Compose service; `make migrate`; RLS migration template.
 - **Acceptance:** `make migrate` applies migrations idempotently; api connects as `growthpilot_app`; app role cannot `ALTER` or bypass RLS.
 - **Tests:** integration: role privileges (SEC-AC-2); `withTenant` sets/clears context per transaction (no leak across pooled connections).
 - **Docs:** DATABASE_DESIGN §2, §6.
 
 ### GP-1.07 — Identity and tenancy schema
-- **Status:** NOT_STARTED · **Depends on:** GP-1.06
+- **Status:** READY · **Depends on:** GP-1.06
 - **Scope:** `tenants`, `users`, `memberships`, `sessions`, `audit_logs`, `idempotency_keys` with constraints, indexes and RLS.
 - **Acceptance:** cross-tenant access impossible for all tenant tables.
 - **Tests:** generic tenant-isolation suite enumerating tenant tables from catalog (SEC-AC-1).
@@ -95,7 +95,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** SECURITY §4, API_DESIGN.
 
 ### GP-1.10 — Contracts package
-- **Status:** NOT_STARTED · **Depends on:** GP-1.04
+- **Status:** READY · **Depends on:** GP-1.04
 - **Scope:** `packages/contracts`: event envelope + Phase 1 events (`APPROVAL_REQUESTED`, `APPROVAL_RESOLVED`), problem+json error schema, task/workflow DTOs, JSON Schema generation, compatibility checker.
 - **Acceptance:** contract snapshots generated; incompatible change without version bump fails CI.
 - **Tests:** contract tests.

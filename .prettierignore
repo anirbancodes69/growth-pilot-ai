@@ -12,3 +12,5 @@ dist/
 coverage/
 .turbo/
 .next/
+tests/contract/snapshots/
+next-env.d.ts

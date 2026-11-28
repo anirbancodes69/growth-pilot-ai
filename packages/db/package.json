@@ -1,0 +1,43 @@
+{
+  "name": "@growthpilot/db",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Database access: roles, migrations, tenant-scoped transactions",
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": "./src/testing.ts"
+  },
+  "files": [
+    "dist",
+    "migrations"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "generate": "drizzle-kit generate",
+    "migrate": "node --conditions=development --import @swc-node/register/esm-register src/cli/migrate.ts"
+  },
+  "dependencies": {
+    "@growthpilot/config": "workspace:*",
+    "@growthpilot/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@growthpilot/testing": "workspace:*",
+    "@swc-node/register": "1.12.1",
+    "@swc/core": "1.16.22",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11",
+    "typescript": "6.0.3",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "@growthpilot/scheduler",
+  "version": "0.0.0",
+  "private": true,
+  "description": "GrowthPilot scheduler process",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "dev": "node --watch --conditions=development --import @swc-node/register/esm-register src/main.ts",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@growthpilot/config": "workspace:*",
+    "@growthpilot/platform": "workspace:*",
+    "@growthpilot/shared": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@growthpilot/config": "workspace:*",
+    "@swc-node/register": "1.12.1",
+    "@swc/core": "1.16.22",
+    "@types/node": "26.6.11",
+    "typescript": "6.0.3",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -48,6 +48,7 @@ export function createEslintConfig({ tsconfigRootDir }) {
         '**/.next/**',
         '**/.turbo/**',
         '**/coverage/**',
+        '**/next-env.d.ts',
         'docs/**',
         '.claude/**',
       ],
@@ -69,7 +70,14 @@ export function createEslintConfig({ tsconfigRootDir }) {
         '@typescript-eslint/consistent-type-imports': 'error',
         '@typescript-eslint/no-non-null-assertion': 'error',
         '@typescript-eslint/switch-exhaustiveness-check': 'error',
+        // NestJS modules are decorated classes with only static factory methods.
+        '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
       },
+    },
+    {
+      // NestJS types its option objects as classes; plain literals are the documented usage.
+      files: ['apps/api/**'],
+      rules: { '@typescript-eslint/no-unsafe-class-instance-assignment': 'off' },
     },
     {
       // Plain JavaScript config files are not part of any tsconfig project.

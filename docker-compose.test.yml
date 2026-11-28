@@ -4,13 +4,12 @@
 # volumes (tmpfs only), no host ports, and no production or real third-party
 # credentials. Each run starts from an empty database.
 #
-# Phase 0 status: infrastructure only. The `test-runner` service that executes
-# unit/integration/contract tests inside the network is added in Phase 1
-# (task GP-1.05). See docs/TESTING_STRATEGY.md.
+# The `test-runner` service executes unit, integration and contract tests inside
+# the network, which is `internal` (no internet access). Dependencies are
+# installed beforehand by `make test`. See docs/TESTING_STRATEGY.md.
 #
-# Usage:
-#   docker compose -f docker-compose.test.yml up -d --wait
-#   docker compose -f docker-compose.test.yml down --remove-orphans
+# Usage:  make test        (unit, integration, contract)
+#         make test-e2e    (Playwright against the production api and web images)
 
 name: growthpilot-test
 
@@ -66,6 +65,146 @@ services:
     networks:
       - test
 
+  test-runner:
+    profiles: ["runner"]
+    build:
+      context: ./infrastructure/docker/toolbox
+    image: growthpilot/toolbox:dev
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+    command: ["node_modules/.bin/vitest", "run"]
+    environment:
+      NODE_ENV: test
+      # Empty unless set by CI; in CI mode Vitest never writes missing snapshots.
+      CI: "${CI-}"
+      # Test-only credentials; they exist nowhere else.
+      TEST_DATABASE_ADMIN_URL: postgres://growthpilot_test:growthpilot_test_only@postgres-test:5432/growthpilot_test
+      TEST_REDIS_URL: redis://redis-test:6379
+      TEST_MAILPIT_URL: http://mailpit-test:8025
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+      mailpit-test:
+        condition: service_healthy
+    networks:
+      - test
+
+  # ---- End-to-end (profile e2e): production images + a real browser -------
+  migrate-e2e:
+    # Same image as the API, running the migration job instead.
+    profiles: ["e2e"]
+    image: growthpilot/api:e2e
+    build:
+      context: .
+      dockerfile: infrastructure/docker/node-service/Dockerfile
+      args:
+        APP: "@growthpilot/api"
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    command: ["node", "node_modules/@growthpilot/db/dist/cli/migrate.js"]
+    healthcheck:
+      disable: true
+    environment:
+      DATABASE_ADMIN_URL: postgres://growthpilot_test:growthpilot_test_only@postgres-test:5432/growthpilot_test
+      DATABASE_OWNER_URL: postgres://growthpilot_owner:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
+      DATABASE_URL: postgres://growthpilot_app:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
+      DATABASE_READONLY_URL: postgres://growthpilot_readonly:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    networks:
+      - test
+
+  api-e2e:
+    profiles: ["e2e"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/node-service/Dockerfile
+      args:
+        APP: "@growthpilot/api"
+    image: growthpilot/api:e2e
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      DATABASE_URL: postgres://growthpilot_app:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
+      REDIS_URL: redis://redis-test:6379
+    depends_on:
+      migrate-e2e:
+        condition: service_completed_successfully
+      postgres-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+    networks:
+      - test
+
+  web-e2e:
+    profiles: ["e2e"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web/Dockerfile
+    image: growthpilot/web:e2e
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/apps/web/.next/cache:uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      API_BASE_URL: http://api-e2e:3001
+    depends_on:
+      api-e2e:
+        condition: service_healthy
+    networks:
+      - test
+
+  e2e-runner:
+    profiles: ["e2e"]
+    # Browser version must match @playwright/test in tests/package.json.
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    working_dir: /workspace/tests
+    command: ["node_modules/.bin/playwright", "test"]
+    environment:
+      HOME: /tmp
+      CI: "${CI-}"
+      E2E_BASE_URL: http://web-e2e:3000
+    volumes:
+      - ./:/workspace:ro
+    depends_on:
+      web-e2e:
+        condition: service_healthy
+    networks:
+      - test
+
 networks:
   test:
     driver: bridge
+    internal: true
