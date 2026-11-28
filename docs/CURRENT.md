@@ -4,9 +4,9 @@
 
 ## Where we are
 
-Phase 0 is complete. GP-1.01 is in review ([PR #1](https://github.com/anirbancodes69/growth-pilot-ai/pull/1),
-into `develop`). GP-1.02 to GP-1.06 are implemented on `feature/GP-1.02-1.06-platform-foundations`,
-which is stacked on the GP-1.01 branch. GP-1.05 stays IN_REVIEW until CI passes on GitHub.
+Phase 0 is complete. GP-1.01 is merged ([PR #1](https://github.com/anirbancodes69/growth-pilot-ai/pull/1)
+into `develop`; PR #2 then merged `develop` into `main`). GP-1.02 to GP-1.06 are implemented on
+`feature/GP-1.02-1.06-platform-foundations`. GP-1.05 stays IN_REVIEW until CI passes on GitHub.
 
 ## What exists
 
@@ -34,6 +34,5 @@ None for Phase 1. OD-002 and OD-005 are needed before Phase 2 live runs ([DECISI
 
 ## Branch state
 
-- `main`, `develop`: Phase 0 (`e779b2c`).
-- `feature/GP-1.01-monorepo-scaffold`: pushed, PR #1 open.
-- `feature/GP-1.02-1.06-platform-foundations`: local, not pushed.
+- `develop` (`7408ea2`) and `main` (`671f00d`) contain Phase 0 and GP-1.01.
+- `feature/GP-1.02-1.06-platform-foundations`: local, not pushed; merges cleanly into `develop`.
