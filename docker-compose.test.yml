@@ -1,0 +1,71 @@
+# GrowthPilot AI — isolated TEST environment.
+#
+# Separate Compose project (growthpilot-test): its own network, no named
+# volumes (tmpfs only), no host ports, and no production or real third-party
+# credentials. Each run starts from an empty database.
+#
+# Phase 0 status: infrastructure only. The `test-runner` service that executes
+# unit/integration/contract tests inside the network is added in Phase 1
+# (task GP-1.05). See docs/TESTING_STRATEGY.md.
+#
+# Usage:
+#   docker compose -f docker-compose.test.yml up -d --wait
+#   docker compose -f docker-compose.test.yml down --remove-orphans
+
+name: growthpilot-test
+
+services:
+  postgres-test:
+    image: pgvector/pgvector:0.8.1-pg17
+    environment:
+      POSTGRES_USER: growthpilot_test
+      POSTGRES_PASSWORD: growthpilot_test_only
+      POSTGRES_DB: growthpilot_test
+      # Durability is irrelevant for throwaway test data; trade it for speed.
+    command:
+      - postgres
+      - -c
+      - fsync=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - full_page_writes=off
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./infrastructure/docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U growthpilot_test -d growthpilot_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks:
+      - test
+
+  redis-test:
+    image: redis:7.4.6-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks:
+      - test
+
+  mailpit-test:
+    image: axllent/mailpit:v1.27
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks:
+      - test
+
+networks:
+  test:
+    driver: bridge

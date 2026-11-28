@@ -1,0 +1,116 @@
+# GrowthPilot AI — developer command interface.
+# Every target runs through Docker Compose; nothing requires Node, PostgreSQL
+# or Redis on the host. See docs/LOCAL_DEVELOPMENT.md.
+#
+# Phase 0 status: infrastructure targets work today. Application targets
+# (migrate, seed, test, lint, typecheck) are wired to Phase 1 tasks and exit
+# non-zero with an explanation until those tasks land. They never fake success.
+
+SHELL        := /bin/sh
+COMPOSE      := docker compose
+COMPOSE_TEST := docker compose -f docker-compose.test.yml
+SERVICE      ?= postgres
+
+.DEFAULT_GOAL := help
+
+define not_yet
+	@echo "make $(1): not available yet — implemented by task $(2) (see docs/TASKS.md)." >&2
+	@exit 2
+endef
+
+.PHONY: help
+help: ## List available commands
+	@awk 'BEGIN {FS = ":.*##"; printf "\nGrowthPilot AI — make targets\n\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+	@echo ""
+
+# ---------------------------------------------------------------------------
+# Lifecycle
+# ---------------------------------------------------------------------------
+.PHONY: up
+up: ## Build (if needed) and start the dev environment, wait until healthy
+	$(COMPOSE) up --build -d --wait
+
+.PHONY: down
+down: ## Stop and remove containers (KEEPS volumes / data)
+	$(COMPOSE) down --remove-orphans
+
+.PHONY: build
+build: ## Build/pull images for all services
+	$(COMPOSE) build --pull
+	$(COMPOSE) pull --ignore-buildable
+
+.PHONY: restart
+restart: ## Restart all services (or one: make restart SERVICE=redis)
+	@if [ "$(origin SERVICE)" = "command line" ]; then $(COMPOSE) restart $(SERVICE); else $(COMPOSE) restart; fi
+
+.PHONY: logs
+logs: ## Follow logs (all services, or: make logs SERVICE=postgres)
+	@if [ "$(origin SERVICE)" = "command line" ]; then $(COMPOSE) logs -f --tail=200 $(SERVICE); else $(COMPOSE) logs -f --tail=200; fi
+
+.PHONY: ps
+ps: ## Show service status and health
+	$(COMPOSE) ps
+
+.PHONY: shell
+shell: ## Open a shell in a service container (default postgres; make shell SERVICE=redis)
+	$(COMPOSE) exec $(SERVICE) sh
+
+.PHONY: psql
+psql: ## Open psql against the dev database
+	$(COMPOSE) exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+
+.PHONY: redis-cli
+redis-cli: ## Open redis-cli against the dev Redis
+	$(COMPOSE) exec redis redis-cli
+
+# ---------------------------------------------------------------------------
+# Application (Phase 1)
+# ---------------------------------------------------------------------------
+.PHONY: migrate
+migrate: ## Run database migrations (Phase 1: GP-1.06)
+	$(call not_yet,migrate,GP-1.06)
+
+.PHONY: seed
+seed: ## Seed local development data (Phase 1: GP-1.09)
+	$(call not_yet,seed,GP-1.09)
+
+.PHONY: test
+test: ## Run the test suite in the isolated test environment (Phase 1: GP-1.05)
+	$(call not_yet,test,GP-1.05)
+
+.PHONY: lint
+lint: ## Lint all workspaces inside Docker (Phase 1: GP-1.01)
+	$(call not_yet,lint,GP-1.01)
+
+.PHONY: typecheck
+typecheck: ## Type-check all workspaces inside Docker (Phase 1: GP-1.01)
+	$(call not_yet,typecheck,GP-1.01)
+
+# ---------------------------------------------------------------------------
+# Validation
+# ---------------------------------------------------------------------------
+.PHONY: config
+config: ## Validate Compose files (dev + test)
+	$(COMPOSE) config --quiet && echo "docker-compose.yml: valid"
+	$(COMPOSE_TEST) config --quiet && echo "docker-compose.test.yml: valid"
+
+.PHONY: test-infra-up
+test-infra-up: ## Start the isolated test infrastructure (tmpfs, no host ports)
+	$(COMPOSE_TEST) up -d --wait
+
+.PHONY: test-infra-down
+test-infra-down: ## Stop the isolated test infrastructure (data is ephemeral)
+	$(COMPOSE_TEST) down --remove-orphans
+
+# ---------------------------------------------------------------------------
+# DESTRUCTIVE
+# ---------------------------------------------------------------------------
+.PHONY: clean
+clean: ## DESTRUCTIVE: remove containers AND volumes (deletes local DB + Redis data). Asks first.
+	@printf "This DELETES all local GrowthPilot data (postgres-data, redis-data volumes). Type 'delete' to continue: "; \
+	read ans; \
+	if [ "$$ans" = "delete" ]; then \
+		$(COMPOSE) down --volumes --remove-orphans && $(COMPOSE_TEST) down --volumes --remove-orphans; \
+	else \
+		echo "Aborted. Nothing was deleted."; \
+	fi

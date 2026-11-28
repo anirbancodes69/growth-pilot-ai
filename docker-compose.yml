@@ -1,0 +1,90 @@
+# GrowthPilot AI — local DEVELOPMENT environment.
+#
+# Phase 0 status: this file defines the INFRASTRUCTURE services only
+# (PostgreSQL + pgvector, Redis, Mailpit). Application services (web, api,
+# agent-runtime, scheduler) are added in Phase 1 (tasks GP-1.02 / GP-1.03, migrate in GP-1.06).
+# Their target design is documented in docs/DOCKER_ARCHITECTURE.md.
+#
+# Usage:  docker compose up --build -d     (or: make up)
+# Works from a fresh clone without a .env file; every variable has a
+# LOCAL-ONLY default. Host ports bind to 127.0.0.1 only.
+
+name: growthpilot
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.1-pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-growthpilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-growthpilot_local_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-growthpilot}
+      # Network connections use scram-sha-256 (explicit). The in-container unix
+      # socket stays on the image default (trust) so `make psql` and health
+      # checks work; it is reachable only from inside this container.
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infrastructure/docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    stop_grace_period: 30s
+    networks:
+      - backend
+
+  redis:
+    image: redis:7.4.6-alpine
+    restart: unless-stopped
+    # BullMQ requires maxmemory-policy noeviction (evicting job keys corrupts queues).
+    # AOF persistence keeps queued jobs across restarts; PostgreSQL remains the
+    # source of truth for task state (docs/ORCHESTRATION.md).
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory-policy
+      - noeviction
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    stop_grace_period: 15s
+    networks:
+      - backend
+
+  mailpit:
+    # Local SMTP sink + web UI. Mail sent here never leaves the machine.
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_HOST_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_HOST_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks:
+      - backend
+
+volumes:
+  postgres-data:
+  redis-data:
+
+networks:
+  backend:
+    driver: bridge
