@@ -59,10 +59,12 @@ From Phase 1 the same command additionally starts `migrate`, `api` (http://127.0
 | `make tools-shell` | Shell in the toolbox (node, pnpm, turbo available) | no |
 | `make migrate` | Apply migrations — *Phase 1 (GP-1.06)* | modifies schema |
 | `make seed` | Seed dev data — *Phase 1 (GP-1.09)* | adds data |
-| `make test` | Full suite incl. integration tests in the isolated test stack — *Phase 1 (GP-1.05)* | no |
+| `make test` | Unit, integration and contract tests in the isolated, offline test stack | no (ephemeral data) |
+| `make secrets-scan` | gitleaks over the Git history | no |
+| `make ci-lint` | Lint GitHub Actions workflows | no |
 | `make clean` | **DESTRUCTIVE**: removes containers **and volumes** (all local DB/Redis data). Prompts for the word `delete` | **YES** |
 
-`migrate`, `seed` and `test` currently print which task implements them and exit with status 2; they never report false success.
+`migrate` and `seed` currently print which task implements them and exit with status 2; they never report false success.
 
 ### Toolchain notes (GP-1.01)
 
@@ -72,8 +74,8 @@ From Phase 1 the same command additionally starts `migrate`, `api` (http://127.0
   contains Linux binaries — do not run it on the host.
 - Adding a dependency: `make tools-shell`, then `pnpm add --save-exact <pkg> --filter <workspace>`;
   commit `package.json` + `pnpm-lock.yaml` in a separate, justified commit.
-- Linux hosts: the toolbox runs as UID 1000. If your user has a different UID, writes into the
-  checkout may fail (tracked as TD-04, fixed in GP-1.05). macOS Docker Desktop is unaffected.
+- Linux hosts: the Makefile runs toolchain containers with your UID/GID (`HOST_UID`/`HOST_GID`). If you
+  call `docker compose` directly on Linux with a UID other than 1000, export those variables first.
 
 ## 4. Daily workflow (from Phase 1)
 

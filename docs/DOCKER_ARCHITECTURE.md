@@ -35,7 +35,8 @@ No Node.js, pnpm, PostgreSQL or Redis on the host — all run in containers.
 | `scheduler` | `growthpilot/scheduler` | ✓ | ✓ | ✓ (1 active) | backend | Leader-locked |
 | `web-inspector` | `growthpilot/web-inspector` (Playwright base) | ✓ (P2) | ✓ (P2) | ✓ | inspector, egress | No backend route |
 | `toolbox` | `growthpilot/toolbox:dev` (`infrastructure/docker/toolbox`) | profile `tools` | CI (GP-1.05) | — | default | pnpm/turbo/tsc/eslint/vitest on demand; repo bind-mounted at `/workspace`, pnpm store in `pnpm-store` volume |
-| `test-runner` | dev target of workspace image | — | ✓ | — | test | Runs Vitest suites inside network |
+| `test-runner` | toolbox image | — | profile `runner` | — | test (internal) | Runs `vitest run`; repo bind-mounted; dependencies installed beforehand by `make test` |
+| `gitleaks`, `actionlint` | pinned upstream images | profile `tools` | CI | — | none | `make secrets-scan`, `make ci-lint`; repo mounted read-only |
 | `proxy` | Caddy (pinned) | — | — | ✓ | edge | TLS termination (Let's Encrypt) |
 | `otel-collector`, `jaeger` | pinned upstream images | profile `observability` | — | Phase 5+ decision | backend | Optional ([OBSERVABILITY.md](OBSERVABILITY.md)) |
 
@@ -88,10 +89,13 @@ no dev deps). Distroless runtime is an option evaluated in GP-1.24 (trade-off: h
 
 ### 4.2 Test — `docker-compose.test.yml`
 
-- Separate project `growthpilot-test`; isolated `test` network; **no host ports**; tmpfs database;
-  `fsync=off` for speed; fixed test credentials that exist nowhere else; external integrations
-  replaced by fakes (`INTEGRATIONS_MODE=fake`, `LLM_PROVIDER=fake`). `make test` (GP-1.05) runs
-  `up --wait` → `test-runner` → `down`, returning the runner's exit code.
+- Separate project `growthpilot-test`; the `test` network is **internal** (no internet); **no host
+  ports**; tmpfs database; `fsync=off` for speed; fixed test credentials that exist nowhere else.
+- `make test` installs dependencies in the toolbox, runs `test-runner` (which starts the services and
+  waits for health), then tears the stack down and returns the runner's exit code.
+- External integrations are replaced by fakes (`INTEGRATIONS_MODE=fake`, `LLM_PROVIDER=fake`) once
+  those ports exist (GP-1.12, GP-2.02).
+- Linux hosts and CI: the Makefile passes `HOST_UID`/`HOST_GID` so containers write the checkout as the caller.
 
 ### 4.3 Production — `docker-compose.prod.yml` (GP-1.24 / Phase 6)
 

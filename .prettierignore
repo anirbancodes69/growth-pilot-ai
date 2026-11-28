@@ -12,3 +12,4 @@ dist/
 coverage/
 .turbo/
 .next/
+tests/contract/snapshots/

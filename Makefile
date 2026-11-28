@@ -2,14 +2,18 @@
 # Every target runs through Docker Compose; nothing requires Node, PostgreSQL
 # or Redis on the host. See docs/LOCAL_DEVELOPMENT.md.
 #
-# Status: infrastructure and toolchain targets (lint, typecheck, test-unit,
-# install, format) work today. Remaining application targets (migrate, seed,
-# test) are wired to Phase 1 tasks and exit non-zero with an explanation until
-# those tasks land. They never fake success.
+# Targets that depend on unfinished tasks (migrate, seed) exit non-zero with an
+# explanation until those tasks land. They never fake success.
 
 SHELL        := /bin/sh
 COMPOSE      := docker compose
 COMPOSE_TEST := docker compose -f docker-compose.test.yml
+# On Linux, run toolchain containers as the calling user so bind-mounted files
+# stay writable and correctly owned (CI runners are not UID 1000).
+ifeq ($(shell uname -s),Linux)
+export HOST_UID := $(shell id -u)
+export HOST_GID := $(shell id -g)
+endif
 TOOLBOX      := $(COMPOSE) --profile tools run --rm toolbox
 # Every toolbox target first syncs dependencies from the lockfile (fast no-op
 # when node_modules is current), so a fresh clone works without a manual step.
@@ -80,8 +84,19 @@ seed: ## Seed local development data (Phase 1: GP-1.09)
 	$(call not_yet,seed,GP-1.09)
 
 .PHONY: test
-test: ## Run the test suite in the isolated test environment (Phase 1: GP-1.05)
-	$(call not_yet,test,GP-1.05)
+test: ## Unit, integration and contract tests in the isolated test stack
+	$(TOOLBOX) sh -c '$(PNPM_SYNC)'
+	@rc=0; $(COMPOSE_TEST) --profile runner run --rm --build test-runner || rc=$$?; \
+	$(COMPOSE_TEST) --profile runner down --remove-orphans; \
+	exit $$rc
+
+.PHONY: secrets-scan
+secrets-scan: ## Scan the Git history for secrets (gitleaks)
+	$(COMPOSE) --profile tools run --rm gitleaks
+
+.PHONY: ci-lint
+ci-lint: ## Lint GitHub Actions workflows (actionlint)
+	$(COMPOSE) --profile tools run --rm actionlint
 
 
 # ---------------------------------------------------------------------------
@@ -104,7 +119,7 @@ typecheck: ## Type-check all workspaces (inside Docker)
 	$(TOOLBOX) sh -c '$(PNPM_SYNC) && pnpm run typecheck'
 
 .PHONY: test-unit
-test-unit: ## Run unit tests for all workspaces (inside Docker; no DB needed)
+test-unit: ## Unit tests only (inside Docker; no database needed)
 	$(TOOLBOX) sh -c '$(PNPM_SYNC) && pnpm run test:unit'
 
 .PHONY: tools-shell

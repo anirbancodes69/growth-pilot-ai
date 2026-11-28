@@ -89,6 +89,9 @@ services:
     build:
       context: ./infrastructure/docker/toolbox
     image: growthpilot/toolbox:dev
+    # Linux hosts/CI: the Makefile sets HOST_UID/HOST_GID so files written into the
+    # checkout belong to the caller. Docker Desktop maps ownership, so 1000 is fine there.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     init: true
     cap_drop:
       - ALL
@@ -98,6 +101,39 @@ services:
     volumes:
       - ./:/workspace
       - pnpm-store:/pnpm-store
+
+  gitleaks:
+    # Secret scan of the Git history (make secrets-scan).
+    profiles: ["tools"]
+    image: zricethezav/gitleaks:v8.30.1
+    command: ["git", "/repo", "--redact", "--no-banner"]
+    environment:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: /repo
+    network_mode: none
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_READ_SEARCH
+    security_opt:
+      - "no-new-privileges:true"
+    volumes:
+      - ./:/repo:ro
+
+  actionlint:
+    # Lints .github/workflows (make ci-lint).
+    profiles: ["tools"]
+    image: rhysd/actionlint:1.7.12
+    command: ["-color"]
+    working_dir: /repo
+    network_mode: none
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    volumes:
+      - ./:/repo:ro
 
 volumes:
   postgres-data:

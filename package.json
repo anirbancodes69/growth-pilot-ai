@@ -2,7 +2,7 @@
   "name": "growthpilot-ai",
   "version": "0.0.0",
   "private": true,
-  "description": "GrowthPilot AI — autonomous multi-agent business development platform",
+  "description": "GrowthPilot AI \u2014 autonomous multi-agent business development platform",
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {
@@ -12,13 +12,16 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "turbo run typecheck",
-    "test:unit": "turbo run test:unit"
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit"
   },
   "devDependencies": {
     "@growthpilot/config": "workspace:*",
     "eslint": "10.16.0",
     "prettier": "3.10.1",
     "turbo": "2.11.13",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
   }
 }

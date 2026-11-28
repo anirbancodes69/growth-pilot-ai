@@ -34,7 +34,7 @@
 | ID | Item | Introduced | Reason | Payback trigger | Status |
 |---|---|---|---|---|---|
 | TD-01 | Redis has no password in dev | Phase 0 | Loopback-only, isolated network; simpler local setup | Required in GP-1.24 (prod) | Accepted |
-| TD-02 | Remaining application `make` targets (`migrate`, `seed`, `test`) are stubs | Phase 0 | No code yet; they fail loudly (exit 2). `lint`/`typecheck` paid back in GP-1.01 | GP-1.05, GP-1.06, GP-1.09 | Accepted |
+| TD-02 | Remaining application `make` targets (`migrate`, `seed`) are stubs | Phase 0 | No code yet; they fail loudly (exit 2). `lint`/`typecheck` paid back in GP-1.01, `test` in GP-1.05 | GP-1.06, GP-1.09 | Accepted |
 | TD-03 | Infra image versions pinned by tag, not digest (toolbox base is digest-pinned) | Phase 0 | Readability in dev | Digests for production in GP-1.24 | Accepted |
-| TD-04 | Toolbox runs as UID 1000; on Linux hosts/CI runners with another UID, writes into the bind mount may fail | GP-1.01 | macOS Docker Desktop (owner's setup) maps ownership transparently | GP-1.05 (CI runners commonly use UID 1001) | Accepted |
+| TD-04 | Toolbox UID differs from Linux host/CI UID | GP-1.01 | Fixed in GP-1.05 via `HOST_UID`/`HOST_GID`; checked on macOS with UID 1001, not yet on a real Linux runner | Close after first green CI run | Fix pending CI confirmation |
 | TD-05 | Typed linting pins TypeScript to 6.0.x (TS 7 available) | GP-1.01 | typescript-eslint supports TS < 6.1 only (ADR-0017) | When typescript-eslint supports TS 7 | Accepted |

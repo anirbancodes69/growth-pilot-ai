@@ -1,12 +1,17 @@
 # GrowthPilot AI — Testing Strategy
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** test levels, tooling, environments, agent evaluation, CI gates
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** test runner + CI IMPLEMENTED (GP-1.05); suites grow with each task · **Authoritative for:** test levels, tooling, environments, agent evaluation, CI gates
 
 Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) §4.2 · [SECURITY.md](SECURITY.md) §14 · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md) §5 · [ADR-0013](decisions/0013-testing-frameworks.md)
 
 ## 1. Principles
 
 - Every test runs **inside Docker** (`make test`), identically locally and in CI.
+- One entry point, [`vitest.config.mjs`](../vitest.config.mjs), with projects `unit`, `integration`
+  and `contract`. `make test` runs all three in the `test-runner` service on an **internal** network
+  (no internet), so an accidental live call fails; `make test-unit` runs unit tests only.
+- Shared helpers live in `packages/testing` (`testStackEnv` refuses non-test hosts, `waitFor`,
+  `contractSnapshot`). Missing contract snapshots are written locally but **fail** when `CI=true`.
 - No test calls real third-party APIs or the real Claude API. LLM and integrations use **fakes**
   (scripted responses) or **recorded fixtures**. Live-provider checks are a separate, manually
   triggered, budget-capped suite (`make eval-live`, Phase 2) never run in CI by default.
@@ -66,8 +71,14 @@ Graders: deterministic checks first (schema, evidence, constraints); LLM-as-judg
 qualities that cannot be checked deterministically, with a pinned rubric and judge model. Results
 stored per agent version; a version bump must not regress eval scores beyond tolerance (gate).
 
-## 7. CI gates (GitHub Actions, all steps in Docker) — GP-1.05
+## 7. CI gates (GitHub Actions, all steps in Docker)
 
-`lint` → `typecheck` → `unit` → `contract` → `integration` → `e2e` (on PR to `main`/nightly) →
-image build + vulnerability scan → gitleaks. Coverage targets: policy engine and task state machine
-≥ 95% branches; overall packages ≥ 80% lines (excluding generated code). Coverage is a signal, not the goal.
+Implemented in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (runs on pull requests and
+pushes to `main`/`develop`): `make config` → `ci-lint` (actionlint) → `secrets-scan` (gitleaks) →
+`lint` → `typecheck` → `test`.
+
+Added by later tasks: production image build + vulnerability scan (GP-1.24), end-to-end tests
+(GP-1.03 smoke test; journeys in GP-1.22), contract compatibility check (GP-1.10).
+
+Coverage targets: policy engine and task state machine ≥ 95% branches; overall packages ≥ 80% lines
+(excluding generated code), enforced once those modules exist. Coverage is a signal, not the goal.
