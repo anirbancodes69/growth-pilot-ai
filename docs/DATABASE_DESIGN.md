@@ -33,7 +33,8 @@ Defence in depth ([ADR-0007](decisions/0007-tenant-isolation-rls.md)):
    `app.tenant_id` transaction-locally (equivalent to `SET LOCAL`) — never session-level, which would
    leak across pooled connections.
 4. **Database roles:** `growthpilot_owner` (owns schema, runs migrations), `growthpilot_app`
-   (DML only, **no** `BYPASSRLS`, used by api/runtime/scheduler), `growthpilot_readonly` (analytics/support, RLS applies).
+   (DML only, **no** `BYPASSRLS`, used by api/runtime/scheduler), `growthpilot_readonly` (analytics/support, RLS applies;
+   no access to `users` or `sessions`).
    The bootstrap step creates them and refuses to continue if one is over-privileged. Tables created by
    the owner grant data access to these roles through default privileges.
    System jobs that legitimately span tenants (outbox relay, lease reaper) need a narrow cross-tenant
@@ -148,6 +149,7 @@ a pinned agent version that exists, and approval resolution consistency.
 | Application role may not | Tables |
 |---|---|
 | Update or delete | `agent_versions`, `policy_decisions`, `usage_records`; `events` (except `published_at`) |
+| Update beyond the outcome | `approvals` (only status and resolution columns), `tool_calls` (only status, output, cost, latency) |
 | Update | `execution_steps`, `audit_logs` |
 | Delete | `agents`, `workflow_runs`, `tasks`, `agent_executions`, `tool_calls`, `approvals`, `audit_logs` |
 

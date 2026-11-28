@@ -178,3 +178,29 @@ retries, platform-admin access. Execution history (steps, tool calls, policy dec
 | SEC-AC-9 | Containers run non-root, read-only rootfs where possible, cap_drop ALL | Compose lint / test | 1 |
 | SEC-AC-10 | Credentials never appear in prompts/logs | Test asserting redaction; log scan in CI | 3 |
 | SEC-AC-11 | External pen test + remediation before tenant #2 | Report | 6 |
+
+## 15. Review log
+
+### 2026-11-29 — GP-1.07 to GP-1.11 (identity, tenancy, authentication, execution schema)
+
+Method: `/security-review-checklist` run by the same Claude Code session that wrote the code, with
+privilege probes on the running database. **This is not an independent review.**
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| SR-00 | High | Database errors carried SQL parameters (emails, password hashes) into logs | Fixed in GP-1.08: errors are serialised from an allow-list; regression tests |
+| SR-02 | Medium | `growthpilot_readonly` could read password hashes and session token hashes | Fixed: migration `0006`; test |
+| SR-03 | Medium | The application role could rewrite an approval's payload or a tool call's input | Fixed: migration `0006` (column grants); tests |
+| SR-01 | Medium | `agent-runtime` and `scheduler` share the API's database role, so they can read `users` and `sessions` | Open: separate worker role in GP-1.16, before agents run |
+| SR-04 | Low | Registration reveals whether an email is registered | Open: needs email verification; closed by default in production |
+| SR-05 | Low | Session cookie lacks the `__Host-` prefix, so a sibling subdomain could overwrite it | Open: GP-1.24 |
+| SR-06 | Low | No HSTS (no TLS terminator yet) | Open: GP-1.24 |
+| SR-07 | Low | `auth.login_failed` stores an unkeyed SHA-256 of the email, guessable for known addresses | Open: use a keyed hash once a server secret exists |
+| SR-08 | Low | No limit on tenants per user; no cleanup of expired sessions | Open: GP-1.18 (cleanup), Phase 6 (quotas) |
+| SR-09 | Low | An attacker can delay a victim's sign-in by up to 15 minutes at a time | Accepted trade-off of account rate limiting |
+
+Not reviewed: dependency source code and known-vulnerability scan (GP-1.24), load or memory
+exhaustion behaviour of password hashing, production network and host configuration (nothing is
+deployed), and the web UI (no sign-in screens yet). Policy engine, tools, SSRF and prompt-injection
+controls do not exist yet.
+

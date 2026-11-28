@@ -256,12 +256,56 @@ describe('what the application role may not rewrite', () => {
     expect(await asTenant(statement)).toBe(DENIED);
   });
 
+  it.each([
+    'update approvals set action_payload = \'{"to":"someone else"}\'',
+    "update approvals set payload_hash = 'other'",
+    "update approvals set action_class = 'INTERNAL_READ'",
+    'update tool_calls set input = \'{"x":1}\'',
+    "update tool_calls set idempotency_key = 'again'",
+    'update tool_calls set policy_decision_id = policy_decision_id',
+  ])('%s', async (statement) => {
+    expect(await asTenant(statement)).toBe(DENIED);
+  });
+
+  it('may resolve an approval and record a tool outcome', async () => {
+    expect(await asTenant("update approvals set status = 'CANCELLED', resolved_at = now()")).toBe(
+      'accepted',
+    );
+    expect(
+      await asTenant("update tool_calls set status = 'FAILED', output = '{}', updated_at = now()"),
+    ).toBe('accepted');
+  });
+
   it('may mark an event published', async () => {
     expect(await asTenant('update events set published_at = now()')).toBe('accepted');
   });
 
   it('may update task state', async () => {
     expect(await asTenant("update tasks set status = 'CANCELLED'")).toBe('accepted');
+  });
+});
+
+describe('what the read-only role may not see', () => {
+  let readonly: pg.Client;
+
+  beforeAll(async () => {
+    readonly = new pg.Client({ connectionString: database.readonlyUrl });
+    await readonly.connect();
+  });
+
+  afterAll(async () => {
+    await readonly.end();
+  });
+
+  it.each(['select password_hash from users', 'select token_hash from sessions'])(
+    '%s',
+    async (statement) => {
+      expect(await codeOf(readonly.query(statement))).toBe(DENIED);
+    },
+  );
+
+  it('can still read tenant data under row-level security', async () => {
+    expect(await codeOf(readonly.query('select * from tasks'))).toBe('accepted');
   });
 });
 

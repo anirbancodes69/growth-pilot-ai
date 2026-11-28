@@ -138,7 +138,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 ### GP-1.16 — Agent runtime worker
 - **Status:** NOT_STARTED · **Depends on:** GP-1.14, GP-1.15
-- **Scope:** BullMQ consumers per `agent.<key>` (respect `AGENT_QUEUES`), claim/lease/heartbeat, execution loop with checkpoints, resume from steps, timeouts, cooperative cancellation, retry classification, graceful shutdown.
+- **Scope:** a separate database role for worker processes without access to `users` or `sessions` (SECURITY §15 SR-01); BullMQ consumers per `agent.<key>` (respect `AGENT_QUEUES`), claim/lease/heartbeat, execution loop with checkpoints, resume from steps, timeouts, cooperative cancellation, retry classification, graceful shutdown.
 - **Acceptance:** FR-TASK-4/5; MVP criteria 9 & 13 for the diagnostic agent.
 - **Tests:** integration: happy path, retryable failure → retry, non-retryable → FAILED, exhausted → DEAD_LETTERED, cancel mid-run, kill worker → resume.
 - **Docs:** AGENT_LIFECYCLE, ORCHESTRATION.
@@ -194,7 +194,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 ### GP-1.24 — Production image hardening and prod Compose draft
 - **Status:** NOT_STARTED · **Depends on:** GP-1.02, GP-1.03
-- **Scope:** pinned digests, read-only rootfs, resource limits, Redis auth, `docker-compose.prod.yml` (no mounts, internal backend network, secrets files, log driver), image scan in CI.
+- **Scope:** HSTS at the proxy and `__Host-` cookie prefix (SECURITY §15); pinned digests, read-only rootfs, resource limits, Redis auth, `docker-compose.prod.yml` (no mounts, internal backend network, secrets files, log driver), image scan in CI.
 - **Acceptance:** prod Compose starts locally with production images; SEC-AC-8/9.
 - **Tests:** compose lint script; image scan; non-root/read-only checks.
 - **Docs:** DOCKER_ARCHITECTURE §6, CONTAINER_SECURITY, DEPLOYMENT.

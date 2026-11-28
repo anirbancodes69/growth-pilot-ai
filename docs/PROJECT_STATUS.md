@@ -27,6 +27,7 @@
 | R-07 | Over-engineering slows delivery for a solo operator | Medium | Medium | Modular monolith, deferred Temporal/K8s/Prometheus, diagnostic agent instead of framework-first | Engineering | Open |
 | R-08 | Self-built orchestration has subtle recovery bugs | Medium | Medium | CAS state machine, chaos tests, Temporal revisit triggers | Engineering | Open |
 | R-11 | Cross-tenant system jobs (relay, reaper) cannot use `SECURITY DEFINER` under forced RLS; a careless workaround would weaken isolation | Medium | High | ADR in GP-1.17 before building the relay; narrow role and column-limited access | Engineering | Open |
+| R-12 | Worker processes can read credentials tables (SR-01) | Low | High | Separate worker database role in GP-1.16, before any agent runs | Engineering | Open |
 | R-09 | Gmail restricted scopes require costly verification for SaaS | High (for SaaS) | Medium | Single-tenant internal use first; evaluate alternatives in OD-003 | Founder | Open |
 | R-10 | Model/API behaviour changes (model retirements, API drift) | Medium | Medium | Model IDs in config, provider interface, eval gates on version bumps | Engineering | Open |
 

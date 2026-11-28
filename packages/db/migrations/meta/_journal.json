@@ -43,6 +43,13 @@
       "when": 1795908069273,
       "tag": "0005_execution_security",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795908302113,
+      "tag": "0006_least_privilege",
+      "breakpoints": true
     }
   ]
 }
