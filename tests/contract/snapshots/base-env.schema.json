@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "APP_VERSION": {
+      "default": "0.0.0-dev",
+      "type": "string"
+    },
+    "EXTERNAL_COMMUNICATION_ENABLED": {
+      "enum": [
+        "true",
+        "false"
+      ],
+      "type": "string"
+    },
+    "LOG_LEVEL": {
+      "default": "info",
+      "enum": [
+        "fatal",
+        "error",
+        "warn",
+        "info",
+        "debug",
+        "trace"
+      ],
+      "type": "string"
+    },
+    "NODE_ENV": {
+      "default": "development",
+      "enum": [
+        "development",
+        "test",
+        "production"
+      ],
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

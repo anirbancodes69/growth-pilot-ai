@@ -100,7 +100,9 @@ services/
   web-inspector/        (Phase 2) sandboxed fetch/render service
 packages/
   config/               tsconfig/eslint presets + env schema loader
-  shared/               logger, errors, ids (UUIDv7), clock, telemetry helpers
+  shared/               logger, errors, ids (UUIDv7), clock, money, telemetry helpers
+  platform/             process plumbing: dependency health checks, heartbeat, graceful shutdown
+  testing/              test-stack config, polling and contract-snapshot helpers
   contracts/            Zod schemas: event envelope + events, API DTOs, agent I/O, error format
   db/                   Drizzle schema, migrations, tenant-scoped transaction helper
   policy/               Policy engine (pure, deterministic, heavily tested)
@@ -120,6 +122,7 @@ docs/  .claude/  scripts/
 | Change | Reason |
 |---|---|
 | Added `packages/db`, `packages/policy`, `packages/agents`, `packages/integrations` | These are shared by `api`, `agent-runtime` and `scheduler`; isolating them enforces module boundaries and makes the policy engine independently testable |
+| Added `packages/platform` and `packages/testing` | Process lifecycle code is shared by three services; test helpers are shared by all workspaces (GP-1.02, GP-1.05) |
 | Agent definitions in `packages/agents`, not inside `services/agent-runtime` | Lets future dedicated worker pools load a subset of agents; keeps agents testable without the worker |
 | `infrastructure/scripts` merged into root `scripts/` | Avoids two script locations |
 | No empty folders created in Phase 0 | Folders are created by the task that first puts real code in them |
@@ -146,10 +149,10 @@ integer **micro-USD** (`*_micros bigint`) to avoid float errors.
 
 ### 6.5 Configuration
 12-factor: configuration via environment variables validated at startup by a Zod schema
-(`packages/config`). A missing/invalid variable fails fast with a clear message.
+(`@growthpilot/config/env`). A missing/invalid variable fails fast with a clear message.
 
 ### 6.6 Error handling
-Typed domain errors (`packages/shared/errors`) mapped to RFC 9457 problem responses by the API.
+Typed domain errors (`packages/shared`) mapped to RFC 9457 problem responses by the API.
 Agent/tool errors are classified **retryable** vs **non-retryable** ([AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) §5).
 
 ## 7. Scaling path

@@ -21,9 +21,16 @@ RUN apt-get update \
  && npm install -g "pnpm@${PNPM_VERSION}" \
  && npm cache clean --force \
  && mkdir -p /workspace /pnpm-store \
- && chown node:node /workspace /pnpm-store
+ && chown node:node /workspace /pnpm-store \
+ # World-writable (sticky) so Linux hosts and CI runners with a UID other than
+ # 1000 can use a fresh store volume (HOST_UID in docker-compose.yml, TD-04).
+ && chmod 1777 /pnpm-store \
+ && git config --system --add safe.directory /workspace
 
-ENV TURBO_TELEMETRY_DISABLED=1 \
+# HOME and the pnpm store are set through the environment so they work for any UID.
+ENV HOME=/tmp \
+    pnpm_config_store_dir=/pnpm-store \
+    TURBO_TELEMETRY_DISABLED=1 \
     DO_NOT_TRACK=1 \
     NEXT_TELEMETRY_DISABLED=1
 
@@ -33,8 +40,6 @@ USER node
 # dependency downloads are cached across container runs. The repository is
 # bind-mounted at /workspace; node_modules is written into the bind mount so
 # editors on the host can resolve types.
-RUN pnpm config set store-dir /pnpm-store --global \
- && git config --global --add safe.directory /workspace
 
 WORKDIR /workspace
 

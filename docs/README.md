@@ -50,9 +50,8 @@ Every design statement is one of:
 - **IMPLEMENTED** — code/config exists in the repository.
 - **VERIFIED** — implemented and proven by an executed command or test (record which).
 
-As of Phase 0, the only IMPLEMENTED artefacts are repository hygiene files, the Docker Compose
-infrastructure services (PostgreSQL+pgvector, Redis, Mailpit), the Makefile, and Claude Code
-development configuration. Everything else is DOCUMENTED. See [CURRENT.md](CURRENT.md).
+What is implemented so far (platform foundations only — no production agent) is listed in
+[CURRENT.md](CURRENT.md). Anything not listed there is DOCUMENTED.
 
 ## Documentation rules
 
