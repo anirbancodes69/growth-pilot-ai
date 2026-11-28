@@ -52,9 +52,12 @@ and reports synthetic token usage so cost accounting is testable.
 
 ## 5. Contract tests
 
-- Zod schemas → JSON Schema snapshots committed under `tests/contract/__snapshots__`.
-- CI fails if a snapshot changes **incompatibly** without a `schemaVersion` bump (compatibility
-  checker: removed/renamed fields, type changes, optional→required).
+- Every entry in `PUBLISHED_CONTRACTS` (`@growthpilot/contracts`: events and API DTOs) has a committed
+  JSON Schema snapshot under `tests/contract/snapshots/contracts/`.
+- `make test` fails when a schema differs from its snapshot, naming the breaking change if there is one.
+- `make contracts-check BASE=<rev>` (run by CI against the target branch) compares committed snapshots
+  with the base revision, so an incompatible change fails **even if the snapshot was regenerated**.
+  Compatible: new optional properties and annotation edits. Everything else needs a new version.
 - Provider adapters are tested against recorded official-API response fixtures; fixture refresh is a reviewed change.
 
 ## 6. Agent evaluation
@@ -75,11 +78,11 @@ stored per agent version; a version bump must not regress eval scores beyond tol
 
 Implemented in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (runs on pull requests and
 pushes to `main`/`develop`): `make config` → `ci-lint` (actionlint) → `secrets-scan` (gitleaks) →
-`lint` → `typecheck` → `test` → `images` → `test-e2e` (Playwright smoke tests in `tests/e2e/`,
+`lint` → `typecheck` → `test` → `contracts-check` → `images` → `test-e2e` (Playwright smoke tests in `tests/e2e/`,
 run against the production `web` and `api` images).
 
 Added by later tasks: production image build + vulnerability scan (GP-1.24), end-to-end tests
-(journeys in GP-1.22), contract compatibility check (GP-1.10).
+(journeys in GP-1.22).
 
 Coverage targets: policy engine and task state machine ≥ 95% branches; overall packages ≥ 80% lines
 (excluding generated code), enforced once those modules exist. Coverage is a signal, not the goal.

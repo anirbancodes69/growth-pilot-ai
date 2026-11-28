@@ -1,0 +1,38 @@
+import type { z } from 'zod';
+
+import {
+  createTaskRequestSchema,
+  createWorkflowRunRequestSchema,
+  taskResponseSchema,
+  workflowRunResponseSchema,
+} from './api/tasks.js';
+import { EVENT_DEFINITIONS } from './events/registry.js';
+import { problemDetailsSchema } from './problem.js';
+
+export interface PublishedContract {
+  /** Snapshot path relative to the contract snapshot directory, without extension. */
+  readonly name: string;
+  readonly schema: z.ZodType;
+  /** `input`: what a producer or client sends. `output`: what we emit. */
+  readonly io: 'input' | 'output';
+}
+
+const api = (name: string, schema: z.ZodType, io: 'input' | 'output'): PublishedContract => ({
+  name: `api/v1/${name}`,
+  schema,
+  io,
+});
+
+/** Everything whose shape other components depend on. Each entry is snapshotted. */
+export const PUBLISHED_CONTRACTS: readonly PublishedContract[] = [
+  ...EVENT_DEFINITIONS.map((definition): PublishedContract => ({
+    name: `events/${definition.eventType}.v${String(definition.schemaVersion)}`,
+    schema: definition.schema,
+    io: 'input',
+  })),
+  api('problem-details', problemDetailsSchema, 'output'),
+  api('create-task.request', createTaskRequestSchema, 'input'),
+  api('task.response', taskResponseSchema, 'output'),
+  api('create-workflow-run.request', createWorkflowRunRequestSchema, 'input'),
+  api('workflow-run.response', workflowRunResponseSchema, 'output'),
+];

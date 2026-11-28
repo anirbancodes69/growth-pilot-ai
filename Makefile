@@ -107,6 +107,11 @@ test-e2e: ## Browser tests against the production api and web images (offline st
 secrets-scan: ## Scan the Git history for secrets (gitleaks)
 	$(COMPOSE) --profile tools run --rm gitleaks
 
+.PHONY: contracts-check
+BASE ?= origin/develop
+contracts-check: ## Fail if published contracts changed incompatibly since BASE (default origin/develop)
+	$(TOOLBOX) sh -c '$(PNPM_SYNC) && pnpm --silent --filter @growthpilot/contracts run check:compatibility "$(BASE)"'
+
 .PHONY: ci-lint
 ci-lint: ## Lint GitHub Actions workflows (actionlint)
 	$(COMPOSE) --profile tools run --rm actionlint

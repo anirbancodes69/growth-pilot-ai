@@ -1,6 +1,6 @@
 # GrowthPilot AI — API Design
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** REST conventions, auth transport, error format, resource catalogue
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** conventions partly IMPLEMENTED; see CURRENT.md · **Authoritative for:** REST conventions, auth transport, error format, resource catalogue
 
 Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md)
 

@@ -34,6 +34,12 @@ jobs:
         run: make typecheck
       - name: Test
         run: make test
+      - name: Check contract compatibility
+        # Pull requests compare with the target branch tip; pushes with the previous tip.
+        run: make contracts-check BASE="$BASE_SHA"
+        if: env.BASE_SHA != '' && env.BASE_SHA != '0000000000000000000000000000000000000000'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       - name: Build production images
         run: make images
       - name: End-to-end tests

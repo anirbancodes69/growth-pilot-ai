@@ -95,7 +95,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** SECURITY §4, API_DESIGN.
 
 ### GP-1.10 — Contracts package
-- **Status:** READY · **Depends on:** GP-1.04
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.04
 - **Scope:** `packages/contracts`: event envelope + Phase 1 events (`APPROVAL_REQUESTED`, `APPROVAL_RESOLVED`), problem+json error schema, task/workflow DTOs, JSON Schema generation, compatibility checker.
 - **Acceptance:** contract snapshots generated; incompatible change without version bump fails CI.
 - **Tests:** contract tests.

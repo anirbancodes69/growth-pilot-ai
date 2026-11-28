@@ -1,0 +1,35 @@
+{
+  "name": "@growthpilot/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Versioned contracts: domain enums, event schemas, API DTOs, problem details, compatibility checker",
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "check:compatibility": "node --conditions=development --import @swc-node/register/esm-register src/cli/check-compatibility.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@growthpilot/config": "workspace:*",
+    "@growthpilot/testing": "workspace:*",
+    "@swc-node/register": "1.12.1",
+    "@swc/core": "1.16.22",
+    "@types/node": "26.6.11",
+    "typescript": "6.0.3",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}
