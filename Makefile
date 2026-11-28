@@ -2,13 +2,18 @@
 # Every target runs through Docker Compose; nothing requires Node, PostgreSQL
 # or Redis on the host. See docs/LOCAL_DEVELOPMENT.md.
 #
-# Phase 0 status: infrastructure targets work today. Application targets
-# (migrate, seed, test, lint, typecheck) are wired to Phase 1 tasks and exit
-# non-zero with an explanation until those tasks land. They never fake success.
+# Status: infrastructure and toolchain targets (lint, typecheck, test-unit,
+# install, format) work today. Remaining application targets (migrate, seed,
+# test) are wired to Phase 1 tasks and exit non-zero with an explanation until
+# those tasks land. They never fake success.
 
 SHELL        := /bin/sh
 COMPOSE      := docker compose
 COMPOSE_TEST := docker compose -f docker-compose.test.yml
+TOOLBOX      := $(COMPOSE) --profile tools run --rm toolbox
+# Every toolbox target first syncs dependencies from the lockfile (fast no-op
+# when node_modules is current), so a fresh clone works without a manual step.
+PNPM_SYNC    := pnpm install --frozen-lockfile --prefer-offline --reporter=silent
 SERVICE      ?= postgres
 
 .DEFAULT_GOAL := help
@@ -35,8 +40,8 @@ down: ## Stop and remove containers (KEEPS volumes / data)
 	$(COMPOSE) down --remove-orphans
 
 .PHONY: build
-build: ## Build/pull images for all services
-	$(COMPOSE) build --pull
+build: ## Build/pull images for all services (including the toolbox)
+	$(COMPOSE) --profile tools build --pull
 	$(COMPOSE) pull --ignore-buildable
 
 .PHONY: restart
@@ -78,13 +83,33 @@ seed: ## Seed local development data (Phase 1: GP-1.09)
 test: ## Run the test suite in the isolated test environment (Phase 1: GP-1.05)
 	$(call not_yet,test,GP-1.05)
 
+
+# ---------------------------------------------------------------------------
+# Toolchain (runs in the toolbox container — no Node.js on the host)
+# ---------------------------------------------------------------------------
+.PHONY: install
+install: ## Install workspace dependencies from the lockfile (inside Docker)
+	$(TOOLBOX) pnpm install --frozen-lockfile
+
 .PHONY: lint
-lint: ## Lint all workspaces inside Docker (Phase 1: GP-1.01)
-	$(call not_yet,lint,GP-1.01)
+lint: ## ESLint + Prettier check across the repository (inside Docker)
+	$(TOOLBOX) sh -c '$(PNPM_SYNC) && pnpm run lint'
+
+.PHONY: format
+format: ## Apply Prettier formatting (inside Docker) — rewrites files
+	$(TOOLBOX) sh -c '$(PNPM_SYNC) && pnpm run format'
 
 .PHONY: typecheck
-typecheck: ## Type-check all workspaces inside Docker (Phase 1: GP-1.01)
-	$(call not_yet,typecheck,GP-1.01)
+typecheck: ## Type-check all workspaces (inside Docker)
+	$(TOOLBOX) sh -c '$(PNPM_SYNC) && pnpm run typecheck'
+
+.PHONY: test-unit
+test-unit: ## Run unit tests for all workspaces (inside Docker; no DB needed)
+	$(TOOLBOX) sh -c '$(PNPM_SYNC) && pnpm run test:unit'
+
+.PHONY: tools-shell
+tools-shell: ## Open a shell in the toolbox container (pnpm, turbo, node available)
+	$(TOOLBOX) sh
 
 # ---------------------------------------------------------------------------
 # Validation

@@ -81,9 +81,28 @@ services:
     networks:
       - backend
 
+  toolbox:
+    # Development toolchain (pnpm, turbo, tsc, eslint, prettier, vitest).
+    # Not started by `make up`; invoked on demand by make targets via
+    # `docker compose --profile tools run --rm toolbox …` (GP-1.01).
+    profiles: ["tools"]
+    build:
+      context: ./infrastructure/docker/toolbox
+    image: growthpilot/toolbox:dev
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+      - pnpm-store:/pnpm-store
+
 volumes:
   postgres-data:
   redis-data:
+  pnpm-store:
 
 networks:
   backend:
