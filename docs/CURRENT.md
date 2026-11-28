@@ -1,12 +1,12 @@
 # GrowthPilot AI — Current Development State
 
-**Last updated:** 2026-11-29 · **Current phase:** Phase 1 (Core Platform) — in progress (6 of 24 tasks)
+**Last updated:** 2026-11-29 · **Current phase:** Phase 1 (Core Platform) — in progress (5 of 24 tasks completed, 2 in review)
 
 ## Where we are
 
 Phase 0 is complete. GP-1.01 is in review ([PR #1](https://github.com/anirbancodes69/growth-pilot-ai/pull/1),
-into `develop`). GP-1.02 to GP-1.06 are complete on `feature/GP-1.02-1.06-platform-foundations`,
-which is stacked on the GP-1.01 branch.
+into `develop`). GP-1.02 to GP-1.06 are implemented on `feature/GP-1.02-1.06-platform-foundations`,
+which is stacked on the GP-1.01 branch. GP-1.05 stays IN_REVIEW until CI passes on GitHub.
 
 ## What exists
 
