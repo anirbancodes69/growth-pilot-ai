@@ -60,7 +60,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** ARCHITECTURE §6.5–6.6 if changed.
 
 ### GP-1.05 — Test infrastructure and CI
-- **Status:** IN_REVIEW (2026-11-29; all checks pass locally; completes on the first green GitHub Actions run) · **Depends on:** GP-1.01, GP-1.04
+- **Status:** COMPLETED (2026-11-29; first [GitHub Actions run](https://github.com/anirbancodes69/growth-pilot-ai/actions/runs/46198396260) passed) · **Depends on:** GP-1.01, GP-1.04
 - **Scope:** Vitest workspace config (SWC for Nest), `test-runner` service in `docker-compose.test.yml`, `make test` (up → run → down, propagate exit code), integration test DB helpers, contract snapshot tooling, GitHub Actions workflow running lint/typecheck/test in Docker, gitleaks.
 - **Acceptance:** `make test` runs unit + integration suites in isolated Docker env; CI green on PR; failing test fails CI. The toolbox must work on CI runners whose UID is not 1000 (see TD-04).
 - **Tests:** sample unit + integration test against `postgres-test`.

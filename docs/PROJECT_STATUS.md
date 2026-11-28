@@ -7,7 +7,7 @@
 | Milestone | Phase | Status | Tasks done / total | Notes |
 |---|---|---|---|---|
 | M0 Foundation | 0 | COMPLETED | 8 / 8 | Docs, ADRs, Docker infra verified |
-| M1 Core platform | 1 | IN_PROGRESS | 5 / 24 | GP-1.01 merged (PR #1); GP-1.02–1.04 and 1.06 done, 1.05 IN_REVIEW (awaiting CI), on a feature branch; GP-1.07 and GP-1.10 READY |
+| M1 Core platform | 1 | IN_PROGRESS | 6 / 24 | GP-1.01 merged (PR #1); GP-1.02–1.06 done, in review (PR #3, CI green); GP-1.07 and GP-1.10 READY |
 | M2 MVP (v0.1.0) | 2 | NOT_STARTED | 0 / 14 | GP-2.02 blocked on OD-002; GP-2.12 on OD-005 |
 | M3 Sales workflows | 3 | NOT_STARTED | epics | Needs OD-003, OD-007, OD-011 |
 | M4 Commercial workflows | 4 | NOT_STARTED | epics | |
@@ -36,6 +36,6 @@
 | TD-01 | Redis has no password in dev | Phase 0 | Loopback-only, isolated network; simpler local setup | Required in GP-1.24 (prod) | Accepted |
 | TD-02 | `make seed` is still a stub | Phase 0 | No data model yet; fails loudly (exit 2). Other targets paid back in GP-1.01/1.05/1.06 | GP-1.09 | Accepted |
 | TD-03 | Infra image versions pinned by tag, not digest (toolbox base is digest-pinned) | Phase 0 | Readability in dev | Digests for production in GP-1.24 | Accepted |
-| TD-04 | Toolbox UID differs from Linux host/CI UID | GP-1.01 | Fixed in GP-1.05 via `HOST_UID`/`HOST_GID`; checked on macOS with UID 1001, not yet on a real Linux runner | Close after first green CI run | Fix pending CI confirmation |
+| TD-04 | Toolbox UID differs from Linux host/CI UID | GP-1.01 | Fixed in GP-1.05 via `HOST_UID`/`HOST_GID`; confirmed by a green run on a Linux GitHub runner 2026-11-29 | — | Closed |
 | TD-05 | Typed linting pins TypeScript to 6.0.x (TS 7 available) | GP-1.01 | typescript-eslint supports TS < 6.1 only (ADR-0017) | When typescript-eslint supports TS 7 | Accepted |
 | TD-06 | `@swc-node/register` uses `module.register()`, deprecated in Node 26 (warning DEP0205 in dev processes) | GP-1.02 | Needed for decorator metadata in dev watch mode; production runs compiled `dist` | When the loader moves to `module.registerHooks()`, or before a Node upgrade removes the API | Accepted |

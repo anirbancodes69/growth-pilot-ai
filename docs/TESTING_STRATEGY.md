@@ -1,6 +1,6 @@
 # GrowthPilot AI — Testing Strategy
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** test runner + CI IMPLEMENTED (GP-1.05); suites grow with each task · **Authoritative for:** test levels, tooling, environments, agent evaluation, CI gates
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** test runner + CI IMPLEMENTED and VERIFIED (GP-1.05); suites grow with each task · **Authoritative for:** test levels, tooling, environments, agent evaluation, CI gates
 
 Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) §4.2 · [SECURITY.md](SECURITY.md) §14 · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md) §5 · [ADR-0013](decisions/0013-testing-frameworks.md)
 
