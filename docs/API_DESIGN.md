@@ -1,0 +1,104 @@
+# GrowthPilot AI — API Design
+
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** REST conventions, auth transport, error format, resource catalogue
+
+Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md)
+
+## 1. Conventions
+
+| Topic | Rule |
+|---|---|
+| Style | REST over HTTPS, JSON. Base path `/api/v1`. Breaking changes → `/api/v2` |
+| Naming | Plural kebab-case resources (`/workflow-runs`), camelCase JSON fields, ISO-8601 UTC timestamps |
+| Validation | Every request body/query/param validated by a Zod schema from `packages/contracts`; unknown fields rejected |
+| Tenant context | Derived from the session's active membership. Clients send `X-Tenant-Id`; the API verifies it matches an active membership for the user and rejects mismatches (403). Tenant ID is never trusted from a body |
+| Authentication | Server-side session; `gp_session` cookie: `HttpOnly; Secure; SameSite=Lax; Path=/` (Secure relaxed only on `localhost` in dev) |
+| CSRF | Double-submit token (`X-CSRF-Token` header must match `gp_csrf` cookie) on all state-changing requests, plus `SameSite` and `Origin` check |
+| Idempotency | `Idempotency-Key` header accepted (and required for workflow-run and task creation); replays return the stored response for 24 h |
+| Pagination | Cursor-based: `?limit=50&cursor=<opaque>` → `{ data: [...], nextCursor }`; max limit 200 |
+| Filtering/sorting | Explicit allow-listed query params per endpoint (`?status=RUNNING&agentKey=prospecting&sort=-createdAt`) |
+| Rate limits | Per IP for auth endpoints; per user+tenant for others; `429` with `Retry-After` |
+| Errors | RFC 9457 `application/problem+json` (below) |
+| Docs | OpenAPI 3.1 generated from Zod contracts; served at `/api/docs` in dev only |
+| Versioned contracts | Response DTOs are contracts; contract tests snapshot them |
+
+### Error format
+
+```json
+{
+  "type": "https://growthpilot.dev/problems/validation-error",
+  "title": "Request validation failed",
+  "status": 422,
+  "detail": "input.maxProspects must be ≤ 100",
+  "instance": "/api/v1/workflow-runs",
+  "code": "VALIDATION_ERROR",
+  "errors": [{ "path": "input.maxProspects", "message": "Must be ≤ 100" }],
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+}
+```
+
+Codes: `VALIDATION_ERROR (422)`, `UNAUTHENTICATED (401)`, `FORBIDDEN (403)`, `NOT_FOUND (404)` (also
+used for other tenants' resources — never reveal existence), `CONFLICT (409)` (state transition
+invalid, duplicate), `IDEMPOTENCY_MISMATCH (422)`, `RATE_LIMITED (429)`, `BUDGET_EXHAUSTED (402)`,
+`INTERNAL (500)`.
+
+## 2. Resource catalogue
+
+Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
+
+### Auth & tenancy
+
+| Method & path | Purpose | Roles | Phase |
+|---|---|---|---|
+| `POST /auth/register` | Create user | public (rate-limited) | 1 |
+| `POST /auth/login` / `POST /auth/logout` | Session lifecycle | public / any | 1 |
+| `GET /auth/me` | Current user, memberships, active tenant | any | 1 |
+| `POST /tenants` | Create tenant (caller becomes OWNER) | authenticated | 1 |
+| `GET /tenants/current` · `PATCH /tenants/current` | Read/update tenant settings (ICP, services, jurisdictions, autonomy default, budgets) | V / O,A | 1 |
+| `GET/POST/PATCH/DELETE /tenants/current/members` | Membership management | O,A | 3 |
+
+### Agents & control plane
+
+| Method & path | Purpose | Roles | Phase |
+|---|---|---|---|
+| `GET /agents` | Registry: agents, current versions, capabilities, tools, health | V | 1 |
+| `GET /agents/{key}` · `GET /agents/{key}/versions` | Detail & version history | V | 1 |
+| `PATCH /agents/{key}/config` | Enable/disable, autonomy override, budget, tool restrictions | O,A | 1 |
+| `POST /workflow-runs` | Start a workflow run (e.g. `prospecting_run`) | O,A,P | 2 (`diagnostic_run` in 1) |
+| `GET /workflow-runs` · `GET /workflow-runs/{id}` | List/detail incl. task graph, spend | V | 1 |
+| `POST /workflow-runs/{id}/cancel` | Cancel run and descendants | O,A,P | 1 |
+| `POST /tasks` | Create a single agent task | O,A,P | 1 |
+| `GET /tasks` · `GET /tasks/{id}` | List/detail (status, attempts, output) | V | 1 |
+| `POST /tasks/{id}/cancel` · `POST /tasks/{id}/retry` | Cancel; manual retry of FAILED/DEAD_LETTERED | O,A,P | 1 |
+| `GET /executions/{id}` · `GET /executions/{id}/steps` | Execution detail, steps, tool calls, policy decisions, usage | V | 1 |
+| `GET /approvals?status=PENDING` · `GET /approvals/{id}` | Approval inbox | V | 1 |
+| `POST /approvals/{id}/approve` · `POST /approvals/{id}/reject` | Resolve with reason | O,A,P (action-class dependent; FINANCIAL/CONTRACTUAL: O only) | 1 |
+| `GET /events?correlationId=` | Event log for a run | V | 1 |
+| `GET /monitoring/agents` · `GET /monitoring/queues` | Health, success rate, latency, queue depth, cost | V | 1 |
+| `GET /usage?from&to&groupBy=agent` | Usage & cost | O,A | 1 |
+| `GET/POST/PATCH /schedules` | Recurring runs | O,A | 5 (engine 1) |
+
+### Business data
+
+| Method & path | Purpose | Roles | Phase |
+|---|---|---|---|
+| `GET /leads` · `GET /leads/{id}` | Leads with score, tier, stage, qualification, audit summary | V | 2 |
+| `POST /leads/{id}/review` | Accept / reject / override score with reason | O,A,P | 2 |
+| `GET /companies/{id}` · `GET /companies/{id}/audits` · `GET /audits/{id}` | Company, audits, findings with evidence | V | 2 |
+| `GET /evidence/{id}` | Evidence item (sanitised excerpt, source URL, capture time) | V | 2 |
+| `GET/POST/PATCH /campaigns` · `POST /campaigns/{id}/authorise` | Campaigns; authorisation is O-only and audited | O,A,P / O | 3 |
+| `GET /conversations` · `GET /messages/{id}` | Engagement | V | 3 |
+| `GET/POST/PATCH /proposals` · `GET/PATCH /deals` | Commercial | O,A,P | 4 |
+| `GET/POST/DELETE /integrations` | Connect/disconnect providers (OAuth flows) | O,A | 3 |
+| `GET/POST/DELETE /suppressions` | Suppression list | O,A,P | 3 |
+
+### Operational
+
+`GET /health/live` (process up), `GET /health/ready` (DB + Redis reachable, migrations current) —
+unauthenticated, no sensitive detail; exposed only on the internal network in production except via the reverse proxy health route.
+
+## 3. Real-time updates
+
+MVP: UI polls (`GET /workflow-runs/{id}` every few seconds while active). Phase 3+: Server-Sent
+Events `GET /stream?topics=…` backed by Redis pub/sub, tenant-filtered server-side. WebSockets are
+not needed for the foreseen use cases.

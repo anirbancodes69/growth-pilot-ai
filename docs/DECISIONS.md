@@ -1,0 +1,46 @@
+# GrowthPilot AI — Decisions Log
+
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Authoritative for:** index of ADRs and open decisions
+
+ADR process: [decisions/0001-record-architecture-decisions.md](decisions/0001-record-architecture-decisions.md).
+
+## Accepted architecture decisions
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](decisions/0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](decisions/0002-modular-monolith-with-worker-processes.md) | Modular monolith codebase with separate worker processes | Accepted |
+| [0003](decisions/0003-typescript-monorepo-stack.md) | TypeScript monorepo — pnpm, Turborepo, NestJS, Next.js | Accepted |
+| [0004](decisions/0004-postgresql-system-of-record.md) | PostgreSQL system of record; pgvector in the same DB | Accepted |
+| [0005](decisions/0005-bullmq-for-mvp-temporal-deferred.md) | BullMQ dispatch, PostgreSQL-durable state; Temporal deferred | Accepted |
+| [0006](decisions/0006-transactional-outbox.md) | Transactional outbox; at-least-once; idempotent consumers | Accepted |
+| [0007](decisions/0007-tenant-isolation-rls.md) | Tenant isolation: tenant_id + composite FKs + RLS | Accepted |
+| [0008](decisions/0008-central-policy-engine.md) | Central deterministic policy engine + Tool Gateway | Accepted |
+| [0009](decisions/0009-self-hosted-agent-loop-on-claude-api.md) | Self-hosted agent loop on the Claude Messages API | Accepted |
+| [0010](decisions/0010-docker-first-single-host-first.md) | Docker-first; single-host Compose for first production | Accepted |
+| [0011](decisions/0011-drizzle-orm-sql-migrations.md) | Drizzle ORM + reviewed SQL migrations | Accepted (reversible until GP-1.06) |
+| [0012](decisions/0012-zod-schema-language.md) | Zod as single schema language | Accepted |
+| [0013](decisions/0013-testing-frameworks.md) | Vitest, Supertest, Playwright, eval harness | Accepted (reversible until GP-1.05) |
+| [0014](decisions/0014-observability-stack.md) | OpenTelemetry + pino; PostgreSQL-backed agent monitoring first | Accepted |
+| [0015](decisions/0015-isolated-web-inspector.md) | Isolated web-inspector for untrusted web content | Accepted (Phase 2) |
+
+## Open decisions (owner input required)
+
+Each has a recommendation; the owner may accept it as-is. "Needed by" is the first task blocked.
+
+| ID | Decision | Options | Recommendation | Needed by |
+|---|---|---|---|---|
+| OD-001 | Authentication approach | First-party sessions (argon2id) · Auth.js · managed IdP (Clerk/Auth0/Cognito) · Keycloak | **First-party server sessions** for MVP (no vendor, simple, fits RLS context); add OIDC SSO in Phase 6 | GP-1.08 |
+| OD-002 | Business discovery & web search providers | Google Places (New) · OSM-based · Foursquare · Brave Search · Tavily/Exa · Claude server web search | Verify terms/pricing for 2–3 candidates in GP-2.02; prefer a provider whose terms **allow storing results** in our CRM; start with one search + one places-type provider behind ports | GP-2.02 |
+| OD-003 | Email sending & sending-domain strategy | Gmail API (operator mailbox) · SES/Postmark-type provider · dedicated outreach provider | For customer zero: **operator's Google Workspace mailbox on a separate outreach domain** with SPF/DKIM/DMARC and warm-up; revisit for SaaS | GP-3.0x |
+| OD-004 | Production database & hosting | RDS PostgreSQL · containerised Postgres on host | **RDS** (managed backups/PITR) + single EC2 Compose host | First deploy (Phase 6, or earlier if owner wants hosted MVP) |
+| OD-005 | Budgets | Monthly LLM + provider budget; default per-run budget | Owner to set; suggested start: small monthly cap with per-run $10 default until measured | GP-2.12 (real runs) |
+| OD-006 | Redis distribution | Redis 7.4 (source-available license) · Valkey (BSD, Linux Foundation) | Keep Redis 7.4 in dev (self-hosting for own SaaS is permitted under its license — verify); evaluate **Valkey** before production since BullMQ supports it | Before first deploy |
+| OD-007 | Legal review of outreach compliance rules (US, UK, EU/EEA, AU, IN) | Self-research · lawyer review per market | Lawyer review of the policy rule set before the first real send; start with markets where B2B outreach rules are clearest (US, UK corporate, AU with inferred consent) | GP-3.0x (first send) |
+| OD-008 | Data residency / AWS region | Single region (e.g. eu-west-2/eu-west-1/ap-south-1/us-east-1) · per-region later | Single region near the operator's main markets; document sub-processors (Anthropic, providers); per-region for SaaS if EU/India customers require | First deploy |
+| OD-009 | Website audit engine | PageSpeed Insights API · self-hosted Lighthouse in web-inspector · both | **PSI API for performance metrics + web-inspector for content/UX/conversion signals**; self-hosted Lighthouse later if quotas bind | GP-2.03 |
+| OD-010 | SaaS pricing and billing model | Seat · usage · hybrid | Defer; collect cost-per-outcome data first | Phase 6 |
+| OD-011 | L2 campaign authorisation defaults | Daily send caps, schedule windows, approval expiry | Conservative: ≤ 20 sends/day/mailbox initially, business hours in recipient timezone, approvals expire in 7 days | Phase 3 |
+| OD-012 | Embeddings provider | Voyage AI · OpenAI-compatible embedding APIs · self-hosted model | Defer until semantic retrieval is needed (Phase 5); evaluate cost/quality then | Phase 5 |
+| OD-013 | Retention periods | Defaults in AGENT_MEMORY.md §2 | Confirm with legal review (OD-007) before storing real personal data at scale | Before production |
+| OD-014 | Production trace backend | AWS X-Ray (ADOT) · hosted OTLP vendor · self-hosted Jaeger | **X-Ray via ADOT** for AWS-native simplicity; OTLP keeps it swappable | First deploy |

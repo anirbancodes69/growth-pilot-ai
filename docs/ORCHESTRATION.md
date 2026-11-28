@@ -1,0 +1,148 @@
+# GrowthPilot AI — Orchestration & Coordination
+
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** task dispatch, event routing, collaboration rules, idempotency, loop prevention, budgets, Temporal evaluation
+
+Related: [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md) · [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [ADR-0005](decisions/0005-bullmq-for-mvp-temporal-deferred.md) · [ADR-0006](decisions/0006-transactional-outbox.md)
+
+## 1. Model: hybrid orchestration
+
+- **Central control plane** owns registration, task creation, scheduling, policy, budgets,
+  approvals, workflow state and recovery.
+- **Event-driven choreography** connects agents: an agent publishes a domain event; declared
+  **subscriptions** turn events into downstream tasks — but only through the control plane, which
+  applies policy, dedupe, depth and budget checks.
+- Agents never call each other directly and never enqueue jobs themselves.
+
+```mermaid
+sequenceDiagram
+  participant Op as Operator
+  participant API as api (Task Service)
+  participant PG as PostgreSQL
+  participant SCH as scheduler (outbox relay)
+  participant Q as Redis/BullMQ
+  participant RT as agent-runtime
+  Op->>API: POST /workflow-runs (prospecting criteria, budget)
+  API->>PG: tx: workflow_run + task(prospecting) + outbox(TASK_DISPATCH)
+  SCH->>PG: poll unpublished outbox rows
+  SCH->>Q: add job agent.prospecting {taskId} (jobId = taskId:attempt)
+  RT->>Q: take job
+  RT->>PG: CAS claim → RUNNING; execute; tx: companies/leads + events(PROSPECT_DISCOVERED…)
+  SCH->>Q: publish events to events queue
+  RT->>PG: event router: subscription website_audit ← PROSPECT_DISCOVERED → TaskService.createTask (policy, dedupe, depth, budget)
+```
+
+## 2. Queues
+
+| Queue | Producer | Consumer | Payload |
+|---|---|---|---|
+| `agent.<agent_key>` (one per agent) | Outbox relay | agent-runtime | `{ taskId }` only — never business data |
+| `events` | Outbox relay | Event router (agent-runtime) | `{ eventId }` |
+| `scheduler.tick` (repeatable) | scheduler | scheduler | cron evaluation |
+
+Rules: job payloads carry IDs only (data is read from PostgreSQL under RLS); BullMQ `jobId` is
+deterministic (`<taskId>:<attempt>`) so double-publishing is a no-op; `removeOnComplete` keeps Redis
+small (history lives in PostgreSQL).
+
+## 3. Why BullMQ is sufficient for the MVP (Temporal evaluation)
+
+| Requirement | How it is met without Temporal |
+|---|---|
+| Durable task state | PostgreSQL `tasks`/`agent_executions`/`execution_steps`; Redis is disposable |
+| Resume after crash | Leases + reaper + step checkpoints |
+| Retries with backoff | Task-level policy in Task Service (BullMQ delays for timing) |
+| Long waits (approvals: days) | Task parked in `WAITING_APPROVAL` in PostgreSQL — no worker or timer held |
+| Scheduled runs | `schedules` table + scheduler cron, leader-locked |
+| Exactly-once side effects | Not provided by Temporal either; we use idempotency keys + CAS |
+
+**Decision:** BullMQ + PostgreSQL state machine for Phases 1–4. **Re-evaluate Temporal** when any of:
+multi-step workflows need compensation/sagas across external systems; we hand-write more than ~3
+bespoke durable timers/state machines beyond tasks/approvals; workflow definitions need versioned
+replay; or operational incidents trace to our own orchestration code. Temporal adds a cluster
+(server + persistence) that a solo operator must run — not justified today.
+
+## 4. Event routing & subscriptions
+
+Subscriptions are declared in code (`packages/agents/subscriptions.ts`) and versioned with the agents:
+
+| Event | Subscriber agent | Condition | Phase |
+|---|---|---|---|
+| `PROSPECT_DISCOVERED` | `website_audit` | company has website AND run config `audit=true` | 2 |
+| `WEBSITE_AUDIT_COMPLETED` | `lead_qualification` | — | 2 |
+| `PROSPECT_DISCOVERED` (no website) | `lead_qualification` | run config `qualifyWithoutAudit=true` | 2 |
+| `LEAD_QUALIFIED` | `outreach` | campaign attached to run AND lead meets campaign threshold | 3 |
+| `REPLY_RECEIVED` | `engagement` | — | 3 |
+| `MEETING_REQUESTED` / interest signal | `proposal` | operator confirms opportunity | 4 |
+| `DEAL_WON` / `DEAL_LOST` / `CAMPAIGN_ANALYSED` triggers | `growth_analyst` | scheduled + on deal close | 4 |
+
+The event router, per event: record `(event_id, consumer)` in `event_consumptions` (unique) — if it
+already exists, skip; evaluate conditions; call `TaskService.createTask` with
+`dedupe_key = <subscription>:<entity_id>:<event schema major>`.
+
+## 5. Controlled collaboration
+
+Agents may request work from another agent via the `tasks.request` tool. The control plane allows it
+only if **all** hold:
+
+1. Target is in the requesting agent's `mayRequest` list.
+2. Target agent is enabled for the tenant.
+3. Policy engine allows the requested action class at the current autonomy level.
+4. Workflow run budget has headroom (cost reservation succeeds).
+5. Causation depth ≤ `MAX_DEPTH` (default 6) and run task count ≤ `MAX_TASKS_PER_RUN` (default 500, tenant-configurable lower).
+6. `dedupe_key` is new for the tenant (unique constraint `tasks(tenant_id, dedupe_key)`).
+
+## 6. Loop prevention
+
+| Mechanism | Detail |
+|---|---|
+| Causation chain | Each task stores `parent_task_id`, `root_task_id`, `depth`; events carry `correlation_id` + `causation_id` |
+| Depth limit | Creation rejected when `depth > MAX_DEPTH` |
+| Per-run caps | Max tasks, max cost, max wall-clock per workflow run |
+| Dedupe keys | Same subscription on same entity cannot create a second task |
+| Cycle check | Creation rejected if the same `(agent_key, primary_entity_id)` already appears in the task's ancestor chain |
+| Rate limits | Per tenant per agent task-creation rate (Redis token bucket), plus global concurrency per agent |
+
+Violations are recorded as policy decisions (`DENY`, reason `LOOP_GUARD`) and surface on the dashboard.
+
+## 7. Concurrency
+
+- Per-agent BullMQ worker concurrency (`concurrency.global`) per replica.
+- Per-tenant concurrency enforced at claim time (count of RUNNING tasks for tenant+agent; if at
+  limit, job is delayed briefly — not failed).
+- Entity-level mutual exclusion for writes that must not interleave (e.g. two audits for the same
+  company) via `pg_advisory_xact_lock(hash(tenant, entity))` inside the commit transaction.
+
+## 8. Idempotency summary
+
+| Boundary | Key |
+|---|---|
+| API POST that creates resources | `Idempotency-Key` header stored per tenant for 24 h |
+| Task creation | `tasks(tenant_id, dedupe_key)` unique |
+| Job dispatch | BullMQ `jobId = taskId:attempt` |
+| Task claim | CAS on status |
+| Event consumption | `event_consumptions(event_id, consumer)` unique |
+| External side effects | `tool_calls.idempotency_key` (unique) passed to provider where supported |
+
+## 9. Dead-letter handling
+
+Dead-lettered tasks stay in PostgreSQL with the last error, all attempts and steps. They appear in
+the dashboard's dead-letter view; operators can inspect, fix config, and **retry** or **discard**
+(discard = `CANCELLED` with reason). A spike in dead letters for one agent auto-pauses that agent
+for the tenant. See [runbooks/stuck-or-dead-lettered-tasks.md](runbooks/stuck-or-dead-lettered-tasks.md).
+
+## 10. Budgets (execution side)
+
+Before each model or paid tool call the runtime **reserves** an estimated cost against
+(execution → workflow run → tenant daily/monthly) budgets; after the call it **commits** the actual
+cost from `usage` and releases the remainder. If any reservation fails the execution stops cleanly:
+task `CANCELLED` with reason `BUDGET_EXHAUSTED`, operator notified. See [COST_MODEL.md](COST_MODEL.md) §5.
+
+## 11. Scheduler responsibilities
+
+Single active instance (PostgreSQL advisory-lock leader election; a second replica stays hot-standby):
+
+1. Outbox relay (poll `events` where `published_at IS NULL`, `FOR UPDATE SKIP LOCKED`, batch).
+2. Lease reaper (RUNNING tasks with expired lease).
+3. Reconciler (QUEUED tasks older than N minutes without a live job → re-enqueue).
+4. Retry dispatcher (`RETRY_SCHEDULED` with `next_attempt_at <= now()`).
+5. Cron schedules (`schedules` table) → workflow runs/tasks (Phase 5 UI; engine Phase 1).
+6. Approval expiry and data-retention jobs.
