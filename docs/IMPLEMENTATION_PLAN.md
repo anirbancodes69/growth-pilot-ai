@@ -20,15 +20,15 @@ Related: [TASKS.md](TASKS.md) (scope/acceptance per task) · [DEVELOPMENT_ROADMA
 ```
 Wave A (foundation):   GP-1.01 → GP-1.04 → GP-1.05            GP-1.02, GP-1.03 (after 1.01)
 Wave B (data):         GP-1.06 → GP-1.07 → GP-1.11            GP-1.10 (after 1.04)
-Wave C (identity):     GP-1.08 (OD-001) → GP-1.09
+Wave C (identity):     GP-1.08 (ADR-0016) → GP-1.09
 Wave D (control plane):GP-1.12 → GP-1.13 → GP-1.14 → GP-1.15 → GP-1.16 → GP-1.17 → GP-1.18
 Wave E (governance):   GP-1.19, GP-1.20, GP-1.21 (after 1.16/1.17)
 Wave F (surface):      GP-1.22 → GP-1.23            GP-1.24 any time after 1.02/1.03
 ```
 
 As a solo developer, work on one task at a time following the critical path; the parallel tracks
-show which tasks can be swapped in when blocked (e.g. while OD-001 is pending, do Wave D up to GP-1.16
-with seeded tenants, since GP-1.14+ do not depend on the login flow — only on the tenant model from GP-1.07).
+show which tasks can be swapped in when blocked (e.g. while a provider decision is pending, continue with
+tasks that do not depend on it; GP-1.14+ depend only on the tenant model from GP-1.07, not on the login flow).
 
 ## 3. First task in detail — GP-1.01
 

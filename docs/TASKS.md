@@ -32,7 +32,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 ## Phase 1 — Core Platform
 
 ### GP-1.01 — Monorepo scaffold and containerised toolchain
-- **Status:** READY · **Depends on:** — · **Reqs:** NFR-OPS-1/2
+- **Status:** IN_PROGRESS · **Depends on:** — · **Reqs:** NFR-OPS-1/2
 - **Scope:** root `package.json` (`packageManager` pins pnpm), `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json` (strict), ESLint (flat config, import-boundary rules between packages) + Prettier, `packages/config` (tsconfig/eslint presets). A `toolbox` dev image/service to run pnpm/turbo inside Docker. Wire `make lint`, `make typecheck`.
 - **Acceptance:** fresh clone → `make lint` and `make typecheck` succeed inside Docker with no host Node; lockfile committed.
 - **Tests:** CI-equivalent run of lint/typecheck in Docker.
@@ -81,7 +81,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** DATABASE_DESIGN §4.1.
 
 ### GP-1.08 — Authentication
-- **Status:** BLOCKED (owner decision OD-001; recommendation: first-party sessions) · **Depends on:** GP-1.07 · **Reqs:** FR-AUTH-1/2
+- **Status:** NOT_STARTED · **Depends on:** GP-1.07 · **Reqs:** FR-AUTH-1/2 · **Decision:** OD-001 resolved → [ADR-0016](decisions/0016-first-party-session-authentication.md)
 - **Scope:** register/login/logout/me; argon2id; session cookies; CSRF; rate limits; audit log entries.
 - **Acceptance:** PRD MVP criterion 1.
 - **Tests:** integration (Supertest): happy paths, wrong password, rate limit, expired/revoked session, CSRF rejection.

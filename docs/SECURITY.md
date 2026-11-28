@@ -37,7 +37,7 @@ choose tenant/identity, and every side effect it proposes is policy-checked.
 - Idle timeout (e.g. 12 h) and absolute timeout (e.g. 14 days); rotation on login and privilege change; revoke on logout/password change.
 - Login and registration rate-limited per IP and per account; generic error messages; account lockout with backoff.
 - CSRF protection (double-submit token + Origin check). Phase 2+: optional TOTP MFA for owners (before tenant #2: required for owners).
-- Decision OD-001 records first-party auth vs managed identity provider.
+- Decision: first-party sessions ([ADR-0016](decisions/0016-first-party-session-authentication.md), resolves OD-001).
 
 ## 4. Authorisation (RBAC)
 

@@ -1,12 +1,11 @@
 # GrowthPilot AI — Current Development State
 
-**Last updated:** 2026-11-28 · **Current phase:** Phase 0 complete → Phase 1 ready to start
+**Last updated:** 2026-11-28 · **Current phase:** Phase 1 (Core Platform) — in progress
 
 ## Where we are
 
-Phase 0 (Foundation) is complete. The repository contains documentation, standards, Claude Code
-development configuration and a verified Docker infrastructure environment. **No application code
-exists yet.**
+Phase 0 (Foundation) is complete and published. Phase 1 has started with **GP-1.01 — Monorepo
+scaffold and containerised toolchain** (IN_PROGRESS on `feature/GP-1.01-monorepo-scaffold`).
 
 ## What exists
 
@@ -19,19 +18,19 @@ exists yet.**
 | Makefile | Infra targets IMPLEMENTED (config/up/ps/down VERIFIED); app targets exit 2 with the implementing task ID |
 | Application services (web, api, agent-runtime, scheduler) | DOCUMENTED only |
 | Production Compose / deployment | DOCUMENTED only; nothing deployed |
-| Tests | None (no code yet) |
+| Tests | None yet |
 | CI | None yet (GP-1.05) |
+
+## Decisions
+
+- **OD-001 resolved 2026-11-28:** first-party server-side session authentication ([ADR-0016](decisions/0016-first-party-session-authentication.md)). GP-1.08 is no longer blocked.
+- Remaining open decisions are needed later: OD-002 and OD-005 before Phase 2 live runs; see [DECISIONS.md](DECISIONS.md).
 
 ## Next task
 
-**GP-1.01 — Monorepo scaffold and containerised toolchain** (READY). See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) §3.
-
-## Blockers / pending owner decisions
-
-- **OD-001** Authentication approach — blocks GP-1.08 (not the first tasks). Recommendation: first-party sessions.
-- Other open decisions are needed later (see [DECISIONS.md](DECISIONS.md)).
+Finish GP-1.01; then GP-1.02, GP-1.03 and GP-1.04 become READY ([TASKS.md](TASKS.md)).
 
 ## Branch state
 
-`main` holds the Phase 0 foundation commits; `develop` created from `main` for Phase 1 integration.
-Nothing has been pushed to the remote by Claude Code.
+- `main` and `develop` are pushed to `origin` (both at the Phase 0 foundation commit `e779b2c`).
+- Work in progress: `feature/GP-1.01-monorepo-scaffold` (local, not yet pushed).
