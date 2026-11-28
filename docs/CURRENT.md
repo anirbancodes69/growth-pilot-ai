@@ -1,11 +1,11 @@
 # GrowthPilot AI — Current Development State
 
-**Last updated:** 2026-11-28 · **Current phase:** Phase 1 (Core Platform) — in progress
+**Last updated:** 2026-11-29 · **Current phase:** Phase 1 (Core Platform) — in progress
 
 ## Where we are
 
-Phase 0 (Foundation) is complete and published. Phase 1 has started with **GP-1.01 — Monorepo
-scaffold and containerised toolchain** (IN_PROGRESS on `feature/GP-1.01-monorepo-scaffold`).
+Phase 0 (Foundation) is complete and published. **GP-1.01 — Monorepo scaffold and containerised
+toolchain** is complete on `feature/GP-1.01-monorepo-scaffold` (awaiting review/merge into `develop`).
 
 ## What exists
 
@@ -15,10 +15,13 @@ scaffold and containerised toolchain** (IN_PROGRESS on `feature/GP-1.01-monorepo
 | Agent specs (8) | DOCUMENTED — no agent implemented |
 | Docker dev infra (PostgreSQL 17 + pgvector 0.8.1, Redis 7.4.6, Mailpit 1.27) | IMPLEMENTED + VERIFIED 2026-11-28 |
 | Docker test infra (tmpfs, isolated) | IMPLEMENTED + VERIFIED 2026-11-28 |
-| Makefile | Infra targets IMPLEMENTED (config/up/ps/down VERIFIED); app targets exit 2 with the implementing task ID |
+| Monorepo (pnpm 12 + Turborepo, TS 6.0 strict, ESLint 10 + Prettier) | IMPLEMENTED + VERIFIED 2026-11-29 (GP-1.01) |
+| Toolbox container (Node 26.13.1) | IMPLEMENTED + VERIFIED: `make lint`, `make typecheck`, `make test-unit` pass with no host Node |
+| `@growthpilot/shared` | UUIDv7 generator with 14 passing unit tests |
+| Makefile | Infra + toolchain targets work; `migrate`, `seed`, `test` exit 2 with the implementing task ID |
 | Application services (web, api, agent-runtime, scheduler) | DOCUMENTED only |
 | Production Compose / deployment | DOCUMENTED only; nothing deployed |
-| Tests | None yet |
+| Tests | Unit tests only (`make test-unit`); integration/CI arrive in GP-1.05 |
 | CI | None yet (GP-1.05) |
 
 ## Decisions
@@ -28,9 +31,9 @@ scaffold and containerised toolchain** (IN_PROGRESS on `feature/GP-1.01-monorepo
 
 ## Next task
 
-Finish GP-1.01; then GP-1.02, GP-1.03 and GP-1.04 become READY ([TASKS.md](TASKS.md)).
+Merge GP-1.01, then **GP-1.04 (config & shared foundations)** — recommended next because GP-1.05 (tests/CI) depends on it. GP-1.02 and GP-1.03 are also READY ([TASKS.md](TASKS.md)).
 
 ## Branch state
 
 - `main` and `develop` are pushed to `origin` (both at the Phase 0 foundation commit `e779b2c`).
-- Work in progress: `feature/GP-1.01-monorepo-scaffold` (local, not yet pushed).
+- `feature/GP-1.01-monorepo-scaffold`: GP-1.01 complete, local, not yet pushed.

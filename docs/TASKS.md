@@ -32,29 +32,29 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 ## Phase 1 — Core Platform
 
 ### GP-1.01 — Monorepo scaffold and containerised toolchain
-- **Status:** IN_PROGRESS · **Depends on:** — · **Reqs:** NFR-OPS-1/2
+- **Status:** COMPLETED (2026-11-29; versions in ADR-0017) · **Depends on:** — · **Reqs:** NFR-OPS-1/2
 - **Scope:** root `package.json` (`packageManager` pins pnpm), `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json` (strict), ESLint (flat config, import-boundary rules between packages) + Prettier, `packages/config` (tsconfig/eslint presets). A `toolbox` dev image/service to run pnpm/turbo inside Docker. Wire `make lint`, `make typecheck`.
 - **Acceptance:** fresh clone → `make lint` and `make typecheck` succeed inside Docker with no host Node; lockfile committed.
 - **Tests:** CI-equivalent run of lint/typecheck in Docker.
 - **Docs:** LOCAL_DEVELOPMENT (commands), CLAUDE.md (if conventions change), CHANGELOG.
 
 ### GP-1.02 — Application containers: api, agent-runtime, scheduler
-- **Status:** NOT_STARTED · **Depends on:** GP-1.01
+- **Status:** READY · **Depends on:** GP-1.01
 - **Scope:** multi-stage Dockerfiles (`base/deps/dev/build/runtime`, non-root, healthcheck) per DOCKER_ARCHITECTURE §3; minimal NestJS `api` with `/health/live|ready`; minimal `agent-runtime` and `scheduler` processes with heartbeat health and graceful SIGTERM handling; Compose services with hot reload, `depends_on: service_healthy`, `init: true`, `cap_drop: [ALL]`, `no-new-privileges`.
 - **Acceptance:** `docker compose up --build -d` → all services healthy; editing source reloads api within seconds; `docker compose stop agent-runtime` exits cleanly within grace period.
 - **Tests:** health endpoint test; container runs as non-root (`id -u` ≠ 0) check script.
 - **Docs:** DOCKER_ARCHITECTURE §0 status, LOCAL_DEVELOPMENT.
 
 ### GP-1.03 — Web container skeleton (Next.js + Tailwind)
-- **Status:** NOT_STARTED · **Depends on:** GP-1.01
+- **Status:** READY · **Depends on:** GP-1.01
 - **Scope:** `apps/web` Next.js App Router + Tailwind, dev + runtime targets, health route, API base URL config.
 - **Acceptance:** http://127.0.0.1:3000 serves the shell in dev with hot reload; production build succeeds in Docker.
 - **Tests:** build in CI; smoke Playwright test (placeholder page renders) once GP-1.05 exists.
 - **Docs:** DOCKER_ARCHITECTURE, LOCAL_DEVELOPMENT.
 
 ### GP-1.04 — Config and shared foundations
-- **Status:** NOT_STARTED · **Depends on:** GP-1.01
-- **Scope:** `packages/config` env schema loader (Zod, fail-fast); `packages/shared`: pino logger with redaction, typed error hierarchy (retryable flag), UUIDv7 generator, injectable clock, micros money helpers.
+- **Status:** READY · **Depends on:** GP-1.01
+- **Scope:** `packages/config` env schema loader (Zod, fail-fast); `packages/shared`: pino logger with redaction, typed error hierarchy (retryable flag), injectable clock, micros money helpers. (UUIDv7 generator already delivered in GP-1.01.)
 - **Acceptance:** services refuse to start with invalid env and print which variable failed; logs are JSON with required fields.
 - **Tests:** unit tests for env validation, redaction, ID ordering, money arithmetic.
 - **Docs:** ARCHITECTURE §6.5–6.6 if changed.
@@ -62,7 +62,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 ### GP-1.05 — Test infrastructure and CI
 - **Status:** NOT_STARTED · **Depends on:** GP-1.01, GP-1.04
 - **Scope:** Vitest workspace config (SWC for Nest), `test-runner` service in `docker-compose.test.yml`, `make test` (up → run → down, propagate exit code), integration test DB helpers, contract snapshot tooling, GitHub Actions workflow running lint/typecheck/test in Docker, gitleaks.
-- **Acceptance:** `make test` runs unit + integration suites in isolated Docker env; CI green on PR; failing test fails CI.
+- **Acceptance:** `make test` runs unit + integration suites in isolated Docker env; CI green on PR; failing test fails CI. The toolbox must work on CI runners whose UID is not 1000 (see TD-04).
 - **Tests:** sample unit + integration test against `postgres-test`.
 - **Docs:** TESTING_STRATEGY §7, LOCAL_DEVELOPMENT, CONTRIBUTING.
 

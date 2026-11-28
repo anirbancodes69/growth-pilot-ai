@@ -70,7 +70,7 @@ The control plane is a set of modules, not a separate service:
 
 | Concern | Choice | Why (ADR) |
 |---|---|---|
-| Language | TypeScript (strict) everywhere | One language across UI, API, agents, contracts ([0003](decisions/0003-typescript-monorepo-stack.md)) |
+| Language | TypeScript 6.0 (strict) on Node.js 26 LTS everywhere | One language across UI, API, agents, contracts ([0003](decisions/0003-typescript-monorepo-stack.md), versions [0017](decisions/0017-toolchain-versions.md)) |
 | Monorepo | pnpm workspaces + Turborepo | Fast, strict dependency isolation, cached task graph ([0003](decisions/0003-typescript-monorepo-stack.md)) |
 | Frontend | Next.js (App Router) + React + Tailwind CSS | Preferred stack; SSR for auth-gated pages |
 | Backend | NestJS (REST) | DI, modules, guards/interceptors match control-plane needs |

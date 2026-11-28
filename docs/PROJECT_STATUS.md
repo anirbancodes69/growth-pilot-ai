@@ -1,13 +1,13 @@
 # GrowthPilot AI — Project Status
 
-**Last updated:** 2026-11-28 · **Authoritative for:** milestone progress, risk register, technical debt register
+**Last updated:** 2026-11-29 · **Authoritative for:** milestone progress, risk register, technical debt register
 
 ## Milestones
 
 | Milestone | Phase | Status | Tasks done / total | Notes |
 |---|---|---|---|---|
 | M0 Foundation | 0 | COMPLETED | 8 / 8 | Docs, ADRs, Docker infra verified |
-| M1 Core platform | 1 | IN_PROGRESS | 0 / 24 | GP-1.01 IN_PROGRESS; OD-001 resolved (ADR-0016) |
+| M1 Core platform | 1 | IN_PROGRESS | 1 / 24 | GP-1.01 done (in review); GP-1.02–1.04 READY; OD-001 resolved (ADR-0016) |
 | M2 MVP (v0.1.0) | 2 | NOT_STARTED | 0 / 14 | GP-2.02 blocked on OD-002; GP-2.12 on OD-005 |
 | M3 Sales workflows | 3 | NOT_STARTED | epics | Needs OD-003, OD-007, OD-011 |
 | M4 Commercial workflows | 4 | NOT_STARTED | epics | |
@@ -34,5 +34,7 @@
 | ID | Item | Introduced | Reason | Payback trigger | Status |
 |---|---|---|---|---|---|
 | TD-01 | Redis has no password in dev | Phase 0 | Loopback-only, isolated network; simpler local setup | Required in GP-1.24 (prod) | Accepted |
-| TD-02 | Application `make` targets are stubs | Phase 0 | No code yet; they fail loudly (exit 2) | GP-1.01, GP-1.05, GP-1.06, GP-1.09 | Accepted |
-| TD-03 | Image versions pinned by tag, not digest | Phase 0 | Readability in dev | Digests for production in GP-1.24 | Accepted |
+| TD-02 | Remaining application `make` targets (`migrate`, `seed`, `test`) are stubs | Phase 0 | No code yet; they fail loudly (exit 2). `lint`/`typecheck` paid back in GP-1.01 | GP-1.05, GP-1.06, GP-1.09 | Accepted |
+| TD-03 | Infra image versions pinned by tag, not digest (toolbox base is digest-pinned) | Phase 0 | Readability in dev | Digests for production in GP-1.24 | Accepted |
+| TD-04 | Toolbox runs as UID 1000; on Linux hosts/CI runners with another UID, writes into the bind mount may fail | GP-1.01 | macOS Docker Desktop (owner's setup) maps ownership transparently | GP-1.05 (CI runners commonly use UID 1001) | Accepted |
+| TD-05 | Typed linting pins TypeScript to 6.0.x (TS 7 available) | GP-1.01 | typescript-eslint supports TS < 6.1 only (ADR-0017) | When typescript-eslint supports TS 7 | Accepted |

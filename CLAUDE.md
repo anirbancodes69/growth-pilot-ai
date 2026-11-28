@@ -27,7 +27,7 @@ anything from `.claude/` into application code.
 
 ## Current state
 
-Phase 0 complete; Phase 1 next (start: GP-1.01). Check `docs/CURRENT.md` and `docs/TASKS.md` before
+Phase 1 in progress (GP-1.01 done). Check `docs/CURRENT.md` and `docs/TASKS.md` before
 starting work. Do not claim features exist that are only documented.
 
 ## Architecture essentials
@@ -50,7 +50,7 @@ infrastructure/docker  tests/{integration,contract,e2e,evaluation}  docs/  .clau
 
 ## Docker-first rules (mandatory)
 
-- Everything runs in containers. Never ask the user to install Node, pnpm, PostgreSQL or Redis on the host, and never run `pnpm`/`node`/`npx` on the host — use `make …` or `docker compose run --rm <service> …`.
+- Everything runs in containers. Never ask the user to install Node, pnpm, PostgreSQL or Redis on the host, and never run `pnpm`/`node`/`npx` on the host — use `make lint|typecheck|test-unit|install`, `make tools-shell`, or `docker compose --profile tools run --rm toolbox <cmd>`.
 - `docker compose up --build -d` from a fresh clone must work without `.env` (defaults are local-only).
 - Host ports bind to `127.0.0.1`. Never publish PostgreSQL/Redis in production.
 - Never delete volumes as part of ordinary work. `make clean` / `down -v` are destructive and need explicit user consent.
@@ -59,7 +59,7 @@ infrastructure/docker  tests/{integration,contract,e2e,evaluation}  docs/  .clau
 
 ## TypeScript & coding standards
 
-- `strict` TypeScript; no `any` (use `unknown` + narrowing); no non-null assertions without a comment why.
+- `strict` TypeScript 6.0 on Node 26 (versions: ADR-0017 — do not upgrade TypeScript to 7 until typescript-eslint supports it); no `any` (use `unknown` + narrowing); no non-null assertions (lint error).
 - Zod schemas (in `packages/contracts` or agent-local) for every boundary: API, events, agent I/O, tool I/O, env. Validate, then trust types.
 - Dependency injection and explicit interfaces at module boundaries; no cross-module table access — call the owning module.
 - Pure functions for policy, scoring, pricing, state transitions; I/O at the edges.

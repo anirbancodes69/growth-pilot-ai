@@ -1,6 +1,6 @@
 # GrowthPilot AI — Docker Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** infra IMPLEMENTED + VERIFIED; app services DOCUMENTED · **Authoritative for:** services, images, Compose environments, networks, volumes
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** infra IMPLEMENTED + VERIFIED; app services DOCUMENTED · **Authoritative for:** services, images, Compose environments, networks, volumes
 
 Related: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [TESTING_STRATEGY.md](TESTING_STRATEGY.md) · [ADR-0010](decisions/0010-docker-first-single-host-first.md)
 
@@ -11,6 +11,7 @@ Related: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) · [CONTAINER_SECURITY.md]
 | `docker-compose.yml` with `postgres` (pgvector), `redis`, `mailpit` | **VERIFIED** 2026-11-28: services healthy; pgvector 0.8.1 works; network logins require SCRAM password; data persists across `down`/`up` |
 | `docker-compose.test.yml` with `postgres-test`, `redis-test`, `mailpit-test` (tmpfs, no host ports) | **VERIFIED** 2026-11-28: starts healthy, pgvector present, tears down cleanly |
 | `Makefile` infrastructure targets (`up`, `down`, `ps`, `logs`, `shell`, `psql`, `redis-cli`, `config`, `clean`) | **IMPLEMENTED**; `config`, `up`, `ps`, `down` VERIFIED |
+| `toolbox` service (profile `tools`; Node 26.13.1, pnpm 12.23.0, git; non-root) + `make install/lint/format/typecheck/test-unit/tools-shell` | **VERIFIED** 2026-11-29 (GP-1.01): runs as UID 1000, `cap_drop: ALL`; lint/typecheck/unit tests pass from a fresh clone with no host Node |
 | Application images (`web`, `api`, `agent-runtime`, `scheduler`), Dockerfiles | **DOCUMENTED** (§3), built in GP-1.02 |
 | `docker-compose.prod.yml` | **DOCUMENTED** (§6), created in GP-1.24 when there are images to deploy |
 | `web-inspector` | **DOCUMENTED**, Phase 2 |
@@ -33,6 +34,7 @@ No Node.js, pnpm, PostgreSQL or Redis on the host — all run in containers.
 | `agent-runtime` | `growthpilot/agent-runtime` | ✓ | ✓ | ✓ (N replicas) | backend, egress, inspector | Graceful shutdown drains jobs |
 | `scheduler` | `growthpilot/scheduler` | ✓ | ✓ | ✓ (1 active) | backend | Leader-locked |
 | `web-inspector` | `growthpilot/web-inspector` (Playwright base) | ✓ (P2) | ✓ (P2) | ✓ | inspector, egress | No backend route |
+| `toolbox` | `growthpilot/toolbox:dev` (`infrastructure/docker/toolbox`) | profile `tools` | CI (GP-1.05) | — | default | pnpm/turbo/tsc/eslint/vitest on demand; repo bind-mounted at `/workspace`, pnpm store in `pnpm-store` volume |
 | `test-runner` | dev target of workspace image | — | ✓ | — | test | Runs Vitest suites inside network |
 | `proxy` | Caddy (pinned) | — | — | ✓ | edge | TLS termination (Let's Encrypt) |
 | `otel-collector`, `jaeger` | pinned upstream images | profile `observability` | — | Phase 5+ decision | backend | Optional ([OBSERVABILITY.md](OBSERVABILITY.md)) |
@@ -44,10 +46,10 @@ One multi-stage Dockerfile per runnable app in `infrastructure/docker/<service>/
 
 ```dockerfile
 # syntax=docker/dockerfile:1
-ARG NODE_VERSION=22.x.y            # pin exact LTS patch + digest in GP-1.02
+ARG NODE_VERSION=26.13.1           # current LTS (ADR-0017); pin digest too
 FROM node:${NODE_VERSION}-bookworm-slim AS base
-ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
-RUN corepack enable                # pnpm version pinned via package.json "packageManager"
+ARG PNPM_VERSION=12.23.0
+RUN npm install -g pnpm@${PNPM_VERSION}   # no corepack in Node >= 25; keep in sync with "packageManager"
 
 FROM base AS pruner                # turbo prune --docker <app>
 FROM base AS deps                  # pnpm fetch + install --frozen-lockfile (cache mounts)
@@ -80,7 +82,9 @@ no dev deps). Distroless runtime is an option evaluated in GP-1.24 (trade-off: h
   `node_modules` in a named volume to avoid host/container ABI mismatch), run watch mode (Nest
   `--watch`, Next dev server, `tsx watch` for workers), and `depends_on` with
   `condition: service_healthy` / `service_completed_successfully` (for `migrate`).
-- Named volumes: `postgres-data`, `redis-data` (+ Phase 1: `pnpm-store`, `node-modules`).
+- Named volumes: `postgres-data`, `redis-data`, `pnpm-store` (content-addressed pnpm cache, GP-1.01).
+- `node_modules` is installed **into the bind mount** (not a volume) so editors on the host resolve
+  types; it contains Linux binaries and is git-ignored. Only containers execute it.
 
 ### 4.2 Test — `docker-compose.test.yml`
 

@@ -30,7 +30,7 @@ As a solo developer, work on one task at a time following the critical path; the
 show which tasks can be swapped in when blocked (e.g. while a provider decision is pending, continue with
 tasks that do not depend on it; GP-1.14+ depend only on the tenant model from GP-1.07, not on the login flow).
 
-## 3. First task in detail — GP-1.01
+## 3. First task in detail — GP-1.01 (COMPLETED 2026-11-29; record kept for reference)
 
 Goal: a pnpm/Turborepo monorepo whose lint and typecheck run entirely in Docker.
 
@@ -41,11 +41,11 @@ Planned files:
 | `package.json` | Root scripts (`lint`, `typecheck`, `test`, `build` via turbo), `packageManager: pnpm@<pinned>`, `engines.node` |
 | `pnpm-workspace.yaml` | `apps/*`, `services/*`, `packages/*` |
 | `turbo.json` | Task pipeline with caching |
-| `tsconfig.base.json` | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, ES2023, NodeNext |
+| `packages/config/tsconfig.base.json` | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, ES2024, NodeNext (as delivered, the base config lives in `@growthpilot/config`) |
 | `eslint.config.mjs`, `.prettierrc` | Flat config; `typescript-eslint` strict; import boundary rules |
 | `packages/config/` | Shared tsconfig + eslint presets (real package with one consumer) |
 | `packages/shared/` | First real code: `ids.ts` (UUIDv7) with tests — so lint/typecheck have something to check |
-| `infrastructure/docker/toolbox/Dockerfile` | Node LTS (pinned) + corepack pnpm; non-root; used by `make lint/typecheck` and later by app `dev` targets |
+| `infrastructure/docker/toolbox/Dockerfile` | Node 26.13.1 LTS (digest-pinned) + pnpm via `npm install -g` (corepack is not bundled in Node ≥ 25); non-root; used by `make lint/typecheck/test-unit` |
 | `docker-compose.yml` | `toolbox` service under a `tools` profile (not started by `up`) |
 | `Makefile` | `lint`/`typecheck` → `docker compose run --rm toolbox pnpm turbo …` |
 

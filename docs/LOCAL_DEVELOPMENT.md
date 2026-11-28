@@ -1,6 +1,6 @@
 # GrowthPilot AI — Local Development
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Authoritative for:** developer workflow on a local machine
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Authoritative for:** developer workflow on a local machine
 
 Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) · [TESTING_STRATEGY.md](TESTING_STRATEGY.md) · [GIT_WORKFLOW.md](GIT_WORKFLOW.md) · [runbooks/local-environment-troubleshooting.md](runbooks/local-environment-troubleshooting.md)
 
@@ -51,13 +51,29 @@ From Phase 1 the same command additionally starts `migrate`, `api` (http://127.0
 | `make psql` / `make redis-cli` | DB / Redis consoles | no (but you can modify data) |
 | `make config` | Validate both Compose files | no |
 | `make test-infra-up` / `make test-infra-down` | Start/stop isolated test infra (ephemeral) | test data only |
+| `make install` | Install workspace dependencies from the lockfile (toolbox container) | no |
+| `make lint` | ESLint (type-aware) + Prettier check, inside Docker | no |
+| `make format` | Apply Prettier formatting | rewrites files |
+| `make typecheck` | `tsc` for every workspace via Turborepo, inside Docker | no |
+| `make test-unit` | Unit tests (Vitest) for every workspace; no database needed | no |
+| `make tools-shell` | Shell in the toolbox (node, pnpm, turbo available) | no |
 | `make migrate` | Apply migrations — *Phase 1 (GP-1.06)* | modifies schema |
 | `make seed` | Seed dev data — *Phase 1 (GP-1.09)* | adds data |
-| `make test` | Run tests in Docker — *Phase 1 (GP-1.05)* | no |
-| `make lint` / `make typecheck` | Static checks in Docker — *Phase 1 (GP-1.01)* | no |
+| `make test` | Full suite incl. integration tests in the isolated test stack — *Phase 1 (GP-1.05)* | no |
 | `make clean` | **DESTRUCTIVE**: removes containers **and volumes** (all local DB/Redis data). Prompts for the word `delete` | **YES** |
 
-Phase 1 targets currently print which task implements them and exit with status 2; they never report false success.
+`migrate`, `seed` and `test` currently print which task implements them and exit with status 2; they never report false success.
+
+### Toolchain notes (GP-1.01)
+
+- Toolchain targets run in the `toolbox` container (Node 26.13.1, pnpm 12.23.0) and first sync
+  dependencies from `pnpm-lock.yaml`, so they work straight after cloning.
+- `node_modules/` is created in your checkout (git-ignored) so your editor can resolve types; it
+  contains Linux binaries — do not run it on the host.
+- Adding a dependency: `make tools-shell`, then `pnpm add --save-exact <pkg> --filter <workspace>`;
+  commit `package.json` + `pnpm-lock.yaml` in a separate, justified commit.
+- Linux hosts: the toolbox runs as UID 1000. If your user has a different UID, writes into the
+  checkout may fail (tracked as TD-04, fixed in GP-1.05). macOS Docker Desktop is unaffected.
 
 ## 4. Daily workflow (from Phase 1)
 
@@ -66,8 +82,7 @@ Phase 1 targets currently print which task implements them and exit with status 
 3. Run `make lint typecheck test` before pushing.
 4. Update docs in the same branch; open PR to `develop` ([GIT_WORKFLOW.md](GIT_WORKFLOW.md)).
 
-Running one-off package commands (Phase 1+): `docker compose run --rm api pnpm <cmd>` — or
-`make shell SERVICE=api`. Adding a dependency is a reviewed change (lockfile diff in PR).
+Running one-off package commands: `make tools-shell` (any workspace), or from GP-1.02 `make shell SERVICE=api`. Adding a dependency is a reviewed change (lockfile diff in PR).
 
 ## 5. Working with real providers locally
 
