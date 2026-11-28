@@ -1,5 +1,7 @@
 import { randomFillSync } from 'node:crypto';
 
+import { systemClock, type Clock } from './clock.js';
+
 /**
  * UUID version 7 identifiers (RFC 9562 §5.7).
  *
@@ -18,9 +20,6 @@ import { randomFillSync } from 'node:crypto';
  * lowercase string and as bytes) than the previous one, including when many
  * IDs are created in the same millisecond or the clock moves backwards.
  */
-
-/** Returns the current time in epoch milliseconds. Injectable for tests. */
-export type Clock = () => number;
 
 /** Fills the given buffer with cryptographically secure random bytes. Injectable for tests. */
 export type RandomFill = (bytes: Uint8Array) => void;
@@ -59,7 +58,7 @@ function toHex(bytes: Uint8Array): string {
  * Use the shared {@link uuidv7} instance unless you need an injected clock or randomness.
  */
 export function createUuidV7Generator(options: UuidV7GeneratorOptions = {}): UuidV7Generator {
-  const now = options.now ?? Date.now;
+  const now = options.now ?? systemClock;
   const randomFill = options.randomFill ?? defaultRandomFill;
 
   let lastTimestamp = -1;

@@ -53,14 +53,14 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** DOCKER_ARCHITECTURE, LOCAL_DEVELOPMENT.
 
 ### GP-1.04 — Config and shared foundations
-- **Status:** READY · **Depends on:** GP-1.01
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.01
 - **Scope:** `packages/config` env schema loader (Zod, fail-fast); `packages/shared`: pino logger with redaction, typed error hierarchy (retryable flag), injectable clock, micros money helpers. (UUIDv7 generator already delivered in GP-1.01.)
 - **Acceptance:** services refuse to start with invalid env and print which variable failed; logs are JSON with required fields.
 - **Tests:** unit tests for env validation, redaction, ID ordering, money arithmetic.
 - **Docs:** ARCHITECTURE §6.5–6.6 if changed.
 
 ### GP-1.05 — Test infrastructure and CI
-- **Status:** NOT_STARTED · **Depends on:** GP-1.01, GP-1.04
+- **Status:** IN_PROGRESS · **Depends on:** GP-1.01, GP-1.04
 - **Scope:** Vitest workspace config (SWC for Nest), `test-runner` service in `docker-compose.test.yml`, `make test` (up → run → down, propagate exit code), integration test DB helpers, contract snapshot tooling, GitHub Actions workflow running lint/typecheck/test in Docker, gitleaks.
 - **Acceptance:** `make test` runs unit + integration suites in isolated Docker env; CI green on PR; failing test fails CI. The toolbox must work on CI runners whose UID is not 1000 (see TD-04).
 - **Tests:** sample unit + integration test against `postgres-test`.

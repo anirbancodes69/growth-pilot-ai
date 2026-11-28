@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ## [Unreleased]
 
 ### Added
+- GP-1.04: fail-fast environment loader (`@growthpilot/config/env`); redacting JSON logger, typed error hierarchy with `retryable`, injectable clock and exact micro-unit money helpers in `@growthpilot/shared`.
 - GP-1.01: pnpm 12 + Turborepo monorepo, strict TypeScript 6.0 base config and type-aware ESLint 10 / Prettier presets (`@growthpilot/config`), import-boundary rules, `toolbox` container (Node 26.13.1 LTS) with `make install`, `lint`, `format`, `typecheck`, `test-unit`, `tools-shell`.
 - `@growthpilot/shared`: monotonic UUIDv7 generator (RFC 9562) with unit tests.
 - ADR-0016 (first-party session authentication, resolves OD-001) and ADR-0017 (toolchain versions).
