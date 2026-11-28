@@ -29,14 +29,14 @@ flowchart LR
 | Testing | Docker infrastructure verification (health, pgvector, auth, persistence, test stack) — executed |
 | Deliverables | `docs/`, `CLAUDE.md`, `.claude/`, Compose files, Makefile, hygiene files |
 | Risks | Over-specification before feedback → mitigated by reversible ADRs and open decisions |
-| Exit criteria | Owner reviews foundation and answers/accepts open decisions OD-001 (needed early in Phase 1) |
+| Exit criteria | Owner reviews foundation and resolves OD-001 — done 2026-11-28 (ADR-0016) |
 
 ## Phase 1 — Core Platform
 
 | Aspect | Content |
 |---|---|
 | Objectives | A secure, observable control plane that can register, run, recover and govern *any* agent |
-| Dependencies | Phase 0; OD-001 (auth) |
+| Dependencies | Phase 0; OD-001 (auth) — resolved, ADR-0016 |
 | Tasks | GP-1.01 – GP-1.24 (critical path: 1.01 → 1.04 → 1.05 → 1.06 → 1.07 → 1.11 → 1.12/1.13 → 1.14 → 1.15 → 1.16 → 1.17 → 1.18 → 1.23) |
 | Acceptance | MVP criteria 1–4, 8 (Phase 1 events), 9, 10, 13, 14, 15 demonstrated with the `system_diagnostic` agent |
 | Testing | Unit (policy, state machine ≥ 95% branches), integration (RLS on all tables, recovery, idempotency, budgets), contract, Playwright journeys, chaos (kill worker, flush Redis) |

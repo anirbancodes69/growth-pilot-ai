@@ -23,6 +23,8 @@ ADR process: [decisions/0001-record-architecture-decisions.md](decisions/0001-re
 | [0013](decisions/0013-testing-frameworks.md) | Vitest, Supertest, Playwright, eval harness | Accepted (reversible until GP-1.05) |
 | [0014](decisions/0014-observability-stack.md) | OpenTelemetry + pino; PostgreSQL-backed agent monitoring first | Accepted |
 | [0015](decisions/0015-isolated-web-inspector.md) | Isolated web-inspector for untrusted web content | Accepted (Phase 2) |
+| [0016](decisions/0016-first-party-session-authentication.md) | First-party server-side session authentication | Accepted (resolves OD-001) |
+| [0017](decisions/0017-toolchain-versions.md) | Toolchain versions: Node 26 LTS, pnpm 12, TypeScript 6.0 | Accepted |
 
 ## Open decisions (owner input required)
 
@@ -30,7 +32,6 @@ Each has a recommendation; the owner may accept it as-is. "Needed by" is the fir
 
 | ID | Decision | Options | Recommendation | Needed by |
 |---|---|---|---|---|
-| OD-001 | Authentication approach | First-party sessions (argon2id) · Auth.js · managed IdP (Clerk/Auth0/Cognito) · Keycloak | **First-party server sessions** for MVP (no vendor, simple, fits RLS context); add OIDC SSO in Phase 6 | GP-1.08 |
 | OD-002 | Business discovery & web search providers | Google Places (New) · OSM-based · Foursquare · Brave Search · Tavily/Exa · Claude server web search | Verify terms/pricing for 2–3 candidates in GP-2.02; prefer a provider whose terms **allow storing results** in our CRM; start with one search + one places-type provider behind ports | GP-2.02 |
 | OD-003 | Email sending & sending-domain strategy | Gmail API (operator mailbox) · SES/Postmark-type provider · dedicated outreach provider | For customer zero: **operator's Google Workspace mailbox on a separate outreach domain** with SPF/DKIM/DMARC and warm-up; revisit for SaaS | GP-3.0x |
 | OD-004 | Production database & hosting | RDS PostgreSQL · containerised Postgres on host | **RDS** (managed backups/PITR) + single EC2 Compose host | First deploy (Phase 6, or earlier if owner wants hosted MVP) |
@@ -44,3 +45,9 @@ Each has a recommendation; the owner may accept it as-is. "Needed by" is the fir
 | OD-012 | Embeddings provider | Voyage AI · OpenAI-compatible embedding APIs · self-hosted model | Defer until semantic retrieval is needed (Phase 5); evaluate cost/quality then | Phase 5 |
 | OD-013 | Retention periods | Defaults in AGENT_MEMORY.md §2 | Confirm with legal review (OD-007) before storing real personal data at scale | Before production |
 | OD-014 | Production trace backend | AWS X-Ray (ADOT) · hosted OTLP vendor · self-hosted Jaeger | **X-Ray via ADOT** for AWS-native simplicity; OTLP keeps it swappable | First deploy |
+
+## Resolved decisions
+
+| ID | Decision | Outcome | Date | Record |
+|---|---|---|---|---|
+| OD-001 | Authentication approach | First-party server-side sessions (argon2id, opaque hashed tokens, CSRF, rate limits); OIDC SSO later | 2026-11-28 | [ADR-0016](decisions/0016-first-party-session-authentication.md) |
