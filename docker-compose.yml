@@ -106,6 +106,13 @@ services:
     environment:
       <<: *node-env
       API_PORT: "3001"
+      APP_ORIGINS: ${APP_ORIGINS:-http://127.0.0.1:3000,http://localhost:3000}
+      # Local development is plain HTTP on the loopback address only.
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
+      # Used only by `make seed`.
+      SEED_EMAIL: ${SEED_EMAIL:-owner@growthpilot.test}
+      SEED_PASSWORD: ${SEED_PASSWORD:-growthpilot-local-dev}
     ports:
       - "127.0.0.1:${API_HOST_PORT:-3001}:3001"
     networks:

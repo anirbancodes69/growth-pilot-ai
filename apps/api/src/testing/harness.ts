@@ -1,0 +1,144 @@
+// Test support (not part of production builds): the API against a throwaway
+// database and an isolated Redis namespace.
+import { randomBytes } from 'node:crypto';
+
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { createDatabase, type Database } from '@growthpilot/db';
+import { createTestDatabase, type TestDatabase } from '@growthpilot/db/testing';
+import { createFakeClock, createLogger, type FakeClock } from '@growthpilot/shared';
+import { testStackEnv } from '@growthpilot/testing';
+import { Redis } from 'ioredis';
+import pg from 'pg';
+import request from 'supertest';
+
+import { DEFAULT_LIMITS, type AuthSettings } from '../auth/settings.js';
+import { createApp } from '../create-app.js';
+
+export const ORIGIN = 'http://app.test';
+export const PASSWORD = 'correct horse battery staple';
+
+export interface SignedIn {
+  readonly userId: string;
+  readonly email: string;
+  /** Value for the Cookie header. */
+  readonly cookie: string;
+  readonly csrf: string;
+}
+
+export interface Harness {
+  readonly app: NestExpressApplication;
+  readonly clock: FakeClock;
+  readonly redis: Redis;
+  /** Administrative connection that bypasses row-level security, for assertions. */
+  readonly admin: pg.Client;
+  readonly database: Database;
+  readonly testDatabase: TestDatabase;
+  readonly keyPrefix: string;
+  http(): ReturnType<typeof request>;
+  register(email?: string): Promise<{ userId: string; email: string }>;
+  signIn(email?: string): Promise<SignedIn>;
+  close(): Promise<void>;
+}
+
+export const uniqueEmail = () => `user-${randomBytes(6).toString('hex')}@example.test`;
+
+/** Extracts `name=value` pairs from Set-Cookie headers. */
+export function cookiesFrom(headers: Record<string, unknown>): Record<string, string> {
+  const raw = headers['set-cookie'];
+  const list = Array.isArray(raw) ? (raw as string[]) : [];
+  return Object.fromEntries(
+    list.map((line) => {
+      const [pair = ''] = line.split(';');
+      const separator = pair.indexOf('=');
+      return [pair.slice(0, separator), pair.slice(separator + 1)];
+    }),
+  );
+}
+
+export async function startHarness(
+  overrides: Partial<AuthSettings> = {},
+  { onLog }: { onLog?: (line: string) => void } = {},
+): Promise<Harness> {
+  const env = testStackEnv();
+  const testDatabase = await createTestDatabase(env.TEST_DATABASE_ADMIN_URL);
+  const database = createDatabase({ connectionString: testDatabase.appUrl });
+  const admin = new pg.Client({ connectionString: testDatabase.adminUrl });
+  await admin.connect();
+  const redis = new Redis(env.TEST_REDIS_URL);
+  const clock = createFakeClock(Date.now());
+  const keyPrefix = `test:${randomBytes(6).toString('hex')}`;
+  const auth: AuthSettings = {
+    allowedOrigins: [ORIGIN],
+    sessionIdleMs: 30 * 60_000,
+    sessionAbsoluteMs: 2 * 3_600_000,
+    cookieSecure: true,
+    registrationEnabled: true,
+    // High per-address limits: tests share one address. Limit tests override them.
+    limits: {
+      ...DEFAULT_LIMITS,
+      loginPerIp: { max: 10_000, windowSeconds: 60 },
+      registerPerIp: { max: 10_000, windowSeconds: 60 },
+    },
+    redisKeyPrefix: keyPrefix,
+    ...overrides,
+  };
+  const app = await createApp({
+    logger: createLogger({
+      service: 'api',
+      env: 'test',
+      version: '0',
+      level: onLog ? 'info' : 'silent',
+      ...(onLog ? { destination: { write: onLog } } : {}),
+    }),
+    healthChecks: [],
+    database,
+    redis,
+    auth,
+    clock: clock.now,
+  });
+  await app.init();
+
+  const http = () => request(app.getHttpServer());
+
+  const register = async (email = uniqueEmail()) => {
+    const response = await http()
+      .post('/api/v1/auth/register')
+      .send({ email, password: PASSWORD })
+      .expect(201);
+    return { userId: (response.body as { userId: string }).userId, email };
+  };
+
+  return {
+    app,
+    clock,
+    redis,
+    admin,
+    database,
+    testDatabase,
+    keyPrefix,
+    http,
+    register,
+    async signIn(email) {
+      const account = email ? { email } : await register();
+      const response = await http()
+        .post('/api/v1/auth/login')
+        .send({ email: account.email, password: PASSWORD })
+        .expect(200);
+      const cookies = cookiesFrom(response.headers);
+      const body = response.body as { user: { id: string }; csrfToken: string };
+      return {
+        userId: body.user.id,
+        email: account.email,
+        cookie: `gp_session=${cookies['gp_session'] ?? ''}; gp_csrf=${cookies['gp_csrf'] ?? ''}`,
+        csrf: body.csrfToken,
+      };
+    },
+    async close() {
+      await app.close();
+      redis.disconnect();
+      await database.close();
+      await admin.end();
+      await testDatabase.drop();
+    },
+  };
+}

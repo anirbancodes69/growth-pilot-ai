@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@growthpilot/config": "workspace:*",
+    "@growthpilot/contracts": "workspace:*",
     "@growthpilot/shared": "workspace:*",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1",

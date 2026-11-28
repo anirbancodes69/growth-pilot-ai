@@ -1,4 +1,4 @@
-import { pino, stdSerializers, type DestinationStream, type Logger } from 'pino';
+import { pino, type DestinationStream, type Logger } from 'pino';
 
 /**
  * Structured JSON logger (docs/OBSERVABILITY.md §2).
@@ -53,13 +53,32 @@ export function scrubSecrets(text: string): string {
   return text.replace(URL_CREDENTIALS, '$1[REDACTED]@').replace(API_KEY, '[REDACTED]');
 }
 
-function scrubDeep(value: unknown, depth = 0): unknown {
-  if (typeof value === 'string') return scrubSecrets(value);
-  if (depth >= 5 || value === null || typeof value !== 'object') return value;
-  if (Array.isArray(value)) return value.map((item) => scrubDeep(item, depth + 1));
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [key, scrubDeep(item, depth + 1)]),
-  );
+/** Database drivers append the bound values to messages ("params: …"); drop them. */
+const safeText = (text: string) => scrubSecrets(text.split(/\r?\nparams:/)[0] ?? '');
+
+/**
+ * Serialises an error from an allow-list of fields. Libraries attach request
+ * data to errors (SQL parameters, row values, response bodies), so unknown
+ * properties are never logged.
+ */
+export function serializeError(error: unknown, depth = 0): unknown {
+  if (!(error instanceof Error)) {
+    return typeof error === 'string' ? safeText(error) : { type: typeof error };
+  }
+  const { code, retryable, cause } = error as Error & { code?: unknown; retryable?: unknown };
+  // Only the stack frames: the first lines repeat the unsanitised message.
+  const frames = error.stack
+    ?.split('\n')
+    .filter((line) => /^\s+at /.test(line))
+    .join('\n');
+  return {
+    type: error.constructor.name,
+    message: safeText(error.message),
+    ...(frames ? { stack: scrubSecrets(frames) } : {}),
+    ...(typeof code === 'string' ? { code } : {}),
+    ...(typeof retryable === 'boolean' ? { retryable } : {}),
+    ...(cause !== undefined && depth < 4 ? { cause: serializeError(cause, depth + 1) } : {}),
+  };
 }
 
 export function createLogger(options: LoggerOptions): Logger {
@@ -71,7 +90,7 @@ export function createLogger(options: LoggerOptions): Logger {
       formatters: { level: (label) => ({ level: label }) },
       redact: { paths: REDACT_PATHS, censor: '[REDACTED]' },
       serializers: {
-        err: (error: Error) => scrubDeep(stdSerializers.err(error)),
+        err: (error: unknown) => serializeError(error),
       },
       hooks: {
         logMethod(args, method) {

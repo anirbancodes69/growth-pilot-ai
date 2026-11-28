@@ -1,11 +1,12 @@
 # GrowthPilot AI — Event Contracts
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** event envelope, event catalogue, delivery semantics, schema evolution
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** envelope, compatibility check and approval events IMPLEMENTED (GP-1.10); publishing and other events DOCUMENTED · **Authoritative for:** event envelope, event catalogue, delivery semantics, schema evolution
 
 Related: [ORCHESTRATION.md](ORCHESTRATION.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §4.5 · [ADR-0006](decisions/0006-transactional-outbox.md) · [ADR-0012](decisions/0012-zod-schema-language.md)
 
-Schemas are implemented as Zod in `packages/contracts/src/events/` (task GP-1.10). This document is
-the human-readable contract; the Zod schemas are the executable contract and contract tests keep them aligned.
+Schemas are Zod definitions in `packages/contracts/src/events/`; add each new event version to
+`EVENT_DEFINITIONS` so it is validated by `parseEvent` and snapshotted. This document is the
+human-readable contract; the Zod schemas are the executable contract.
 
 ## 1. Envelope (v1)
 
@@ -75,7 +76,7 @@ the outbox append API checks `eventType ∈ producer.emits` (agents declare `emi
   out-of-order events (use `occurredAt` and current DB state, not event order, to decide).
 - **Retries:** event-router failures retry with backoff (max 10); then the consumption is marked
   `FAILED` and appears on the dead-letter dashboard.
-- **Duplicates:** consumers dedupe on `(event_id, consumer)` in `event_consumptions`; downstream task
+- **Duplicates:** consumers dedupe on `(tenant_id, event_id, consumer)` in `event_consumptions`; downstream task
   creation additionally dedupes on `dedupe_key`.
 - **Retention:** events retained 2 years (they double as the domain event log); published flag
   enables relay cleanup without deletion.
@@ -91,4 +92,4 @@ the outbox append API checks `eventType ∈ producer.emits` (agents declare `emi
 Breaking change procedure: add `vN+1` schema; producer emits `vN+1`; consumers accept both `vN` and
 `vN+1` for one release (upcaster function `vN → vN+1` in contracts); remove `vN` support only after
 no `vN` events remain unconsumed. Contract tests ([TESTING_STRATEGY.md](TESTING_STRATEGY.md) §5)
-fail CI if a schema changes incompatibly without a version bump (snapshot of generated JSON Schema).
+fail CI if a schema changes incompatibly without a version bump (`make contracts-check`; enum changes and tightened or loosened limits also count as breaking).

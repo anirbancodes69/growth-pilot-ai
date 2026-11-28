@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ## [Unreleased]
 
 ### Added
+- Security review fixes: the read-only database role can no longer read credentials or sessions; approval payloads and tool-call inputs can no longer be rewritten.
+- GP-1.11: agent registry, workflow, task, execution, policy, approval, event, usage and schedule tables with forced row-level security, database-enforced invariants and least-privilege grants.
+- GP-1.09: tenant creation and profile endpoints, role permission matrix, per-request tenant authorisation from `X-Tenant-Id` or the active tenant, session rotation, and `make seed`.
+- GP-1.08: email/password authentication (argon2id), server-side sessions, CSRF and origin protection, per-address and per-account rate limits, audit entries, problem+json errors, and fail-closed route access. Error logging now serialises an allow-list of fields so query parameters cannot reach logs.
+- GP-1.07: identity tables (`tenants`, `users`, `memberships`, `sessions`, `audit_logs`, `idempotency_keys`) with forced row-level security, user-scoped read policies (ADR-0018), and catalog-driven isolation tests covering every tenant table.
+- GP-1.10: `@growthpilot/contracts` — shared domain vocabularies, versioned event envelope and approval events, task/workflow DTOs, problem-details schema, JSON Schema snapshots and a breaking-change check (`make contracts-check`, run in CI).
 - GP-1.06: `@growthpilot/db` with Drizzle migrations, bootstrap of least-privilege database roles, `app.apply_tenant_isolation` RLS template, `withTenant`, one-off `migrate` service, migration readiness check, and tenant-isolation integration tests.
 - GP-1.03: Next.js + Tailwind web shell with API status and health route, hot-reloading `web` service, production image, and Playwright smoke tests (`make test-e2e`).
 - GP-1.02: NestJS `api` with `/health/live` and `/health/ready`, `agent-runtime` and `scheduler` processes with heartbeat health and graceful shutdown (`@growthpilot/platform`), hot-reloading Compose services, hardened multi-stage production image and `make images`.

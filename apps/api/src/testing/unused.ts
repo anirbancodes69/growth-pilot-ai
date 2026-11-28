@@ -1,0 +1,22 @@
+// Test support: stand-ins for infrastructure a test never touches.
+import type { Database } from '@growthpilot/db';
+import type { Redis } from 'ioredis';
+
+import { DEFAULT_LIMITS, type AuthSettings } from '../auth/settings.js';
+
+export function unusedInfrastructure(): { database: Database; redis: Redis; auth: AuthSettings } {
+  return {
+    // Empty objects: any real use fails immediately with a TypeError.
+    database: {} as Database,
+    redis: {} as Redis,
+    auth: {
+      allowedOrigins: [],
+      sessionIdleMs: 1,
+      sessionAbsoluteMs: 1,
+      cookieSecure: true,
+      registrationEnabled: false,
+      limits: DEFAULT_LIMITS,
+      redisKeyPrefix: 'unused',
+    },
+  };
+}

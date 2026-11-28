@@ -39,6 +39,18 @@ The same command runs the one-off `deps` service (installs dependencies; shows `
 `web` (http://127.0.0.1:3000), `api` (http://127.0.0.1:3001), `agent-runtime` and `scheduler` with hot reload. In watch mode a service
 with invalid configuration logs the failing variables and waits for a file change; its health check fails.
 
+### Try sign-in (GP-1.08)
+
+```sh
+curl -s -X POST http://127.0.0.1:3001/api/v1/auth/register \
+  -H 'content-type: application/json' -d '{"email":"you@example.test","password":"a long local password"}'
+curl -s -c cookies.txt -X POST http://127.0.0.1:3001/api/v1/auth/login \
+  -H 'content-type: application/json' -d '{"email":"you@example.test","password":"a long local password"}'
+curl -s -b cookies.txt http://127.0.0.1:3001/api/v1/auth/me
+```
+
+Delete `cookies.txt` afterwards; it holds a live session token.
+
 ## 3. Command reference
 
 | Command | Effect | Destructive? |
@@ -64,13 +76,14 @@ with invalid configuration logs the failing variables and waits for a file chang
 | `make tools-shell` | Shell in the toolbox (node, pnpm, turbo available) | no |
 | `make migrate` | Create roles/extensions and apply pending migrations (also runs automatically on `make up`) | modifies schema |
 | `make db-generate NAME=x` | Generate a SQL migration from schema changes (review before commit) | adds files |
-| `make seed` | Seed dev data — *Phase 1 (GP-1.09)* | adds data |
+| `make seed` | Create a development owner and tenant (idempotent; refuses production) | adds data |
 | `make test` | Unit, integration and contract tests in the isolated, offline test stack | no (ephemeral data) |
 | `make secrets-scan` | gitleaks over the Git history | no |
 | `make ci-lint` | Lint GitHub Actions workflows | no |
 | `make clean` | **DESTRUCTIVE**: removes containers **and volumes** (all local DB/Redis data). Prompts for the word `delete` | **YES** |
 
-`seed` currently prints which task implements it and exits with status 2; it never reports false success.
+Development sign-in after `make seed`: `owner@growthpilot.test` / `growthpilot-local-dev`
+(`SEED_EMAIL`, `SEED_PASSWORD` in `.env.example`). These credentials are for local use only.
 
 ### Toolchain notes (GP-1.01)
 

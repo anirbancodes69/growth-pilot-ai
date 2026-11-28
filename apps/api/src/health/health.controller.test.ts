@@ -4,6 +4,7 @@ import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createApp } from '../create-app.js';
+import { unusedInfrastructure } from '../testing/unused.js';
 
 const logger = createLogger({ service: 'api', env: 'test', version: '0', level: 'silent' });
 
@@ -16,6 +17,7 @@ describe('health endpoints', () => {
 
   async function start(databaseUp: boolean) {
     app = await createApp({
+      ...unusedInfrastructure(),
       logger,
       healthChecks: [
         {
