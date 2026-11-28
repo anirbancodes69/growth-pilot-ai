@@ -1,0 +1,14 @@
+# Prettier formats code and JSON. Markdown and YAML are hand-formatted
+# (wide documentation tables, Compose files) and are not reformatted.
+*.md
+*.yml
+*.yaml
+pnpm-lock.yaml
+.claude/
+docs/
+infrastructure/docker/postgres/
+node_modules/
+dist/
+coverage/
+.turbo/
+.next/
