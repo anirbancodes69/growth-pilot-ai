@@ -32,9 +32,11 @@ Optional: `cp .env.example .env` to override ports or credentials (local-only va
 | Redis | `127.0.0.1:6379` | none (dev) |
 | Mailpit UI | http://127.0.0.1:8025 | — |
 | Mailpit SMTP | `127.0.0.1:1025` | any |
+| API health | http://127.0.0.1:3001/health/ready | — |
 
-From Phase 1 the same command additionally starts `migrate`, `api` (http://127.0.0.1:3001),
-`web` (http://127.0.0.1:3000), `agent-runtime` and `scheduler`.
+The same command runs the one-off `deps` service (installs dependencies; shows `Exited (0)`), then
+`api` (http://127.0.0.1:3001), `agent-runtime` and `scheduler` with hot reload. In watch mode a service
+with invalid configuration logs the failing variables and waits for a file change; its health check fails.
 
 ## 3. Command reference
 
@@ -55,6 +57,7 @@ From Phase 1 the same command additionally starts `migrate`, `api` (http://127.0
 | `make lint` | ESLint (type-aware) + Prettier check, inside Docker | no |
 | `make format` | Apply Prettier formatting | rewrites files |
 | `make typecheck` | `tsc` for every workspace via Turborepo, inside Docker | no |
+| `make images` | Build the production images (nothing is deployed) | no |
 | `make test-unit` | Unit tests (Vitest) for every workspace; no database needed | no |
 | `make tools-shell` | Shell in the toolbox (node, pnpm, turbo available) | no |
 | `make migrate` | Apply migrations — *Phase 1 (GP-1.06)* | modifies schema |
@@ -84,7 +87,7 @@ From Phase 1 the same command additionally starts `migrate`, `api` (http://127.0
 3. Run `make lint typecheck test` before pushing.
 4. Update docs in the same branch; open PR to `develop` ([GIT_WORKFLOW.md](GIT_WORKFLOW.md)).
 
-Running one-off package commands: `make tools-shell` (any workspace), or from GP-1.02 `make shell SERVICE=api`. Adding a dependency is a reviewed change (lockfile diff in PR).
+Running one-off package commands: `make tools-shell` (any workspace) or `make shell SERVICE=api`. Adding a dependency is a reviewed change (lockfile diff in PR).
 
 ## 5. Working with real providers locally
 

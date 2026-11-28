@@ -39,7 +39,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** LOCAL_DEVELOPMENT (commands), CLAUDE.md (if conventions change), CHANGELOG.
 
 ### GP-1.02 — Application containers: api, agent-runtime, scheduler
-- **Status:** READY · **Depends on:** GP-1.01
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.01
 - **Scope:** multi-stage Dockerfiles (`base/deps/dev/build/runtime`, non-root, healthcheck) per DOCKER_ARCHITECTURE §3; minimal NestJS `api` with `/health/live|ready`; minimal `agent-runtime` and `scheduler` processes with heartbeat health and graceful SIGTERM handling; Compose services with hot reload, `depends_on: service_healthy`, `init: true`, `cap_drop: [ALL]`, `no-new-privileges`.
 - **Acceptance:** `docker compose up --build -d` → all services healthy; editing source reloads api within seconds; `docker compose stop agent-runtime` exits cleanly within grace period.
 - **Tests:** health endpoint test; container runs as non-root (`id -u` ≠ 0) check script.

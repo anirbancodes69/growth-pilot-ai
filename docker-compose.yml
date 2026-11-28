@@ -1,9 +1,9 @@
 # GrowthPilot AI — local DEVELOPMENT environment.
 #
-# Phase 0 status: this file defines the INFRASTRUCTURE services only
-# (PostgreSQL + pgvector, Redis, Mailpit). Application services (web, api,
-# agent-runtime, scheduler) are added in Phase 1 (tasks GP-1.02 / GP-1.03, migrate in GP-1.06).
-# Their target design is documented in docs/DOCKER_ARCHITECTURE.md.
+# Infrastructure: postgres (pgvector), redis, mailpit.
+# Application: deps (one-off install), api, agent-runtime, scheduler — run from
+# the toolbox image with the source bind-mounted and hot reload.
+# Design: docs/DOCKER_ARCHITECTURE.md.
 #
 # Usage:  docker compose up --build -d     (or: make up)
 # Works from a fresh clone without a .env file; every variable has a
@@ -11,7 +11,94 @@
 
 name: growthpilot
 
+# Shared settings for the development application containers.
+x-node-service: &node-service
+  image: growthpilot/toolbox:dev
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 20s
+  cap_drop:
+    - ALL
+  security_opt:
+    - "no-new-privileges:true"
+  volumes:
+    - ./:/workspace
+  depends_on:
+    deps:
+      condition: service_completed_successfully
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  networks:
+    - backend
+
+x-node-env: &node-env
+  NODE_ENV: development
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  EXTERNAL_COMMUNICATION_ENABLED: ${EXTERNAL_COMMUNICATION_ENABLED:-false}
+  DATABASE_URL: postgres://${POSTGRES_USER:-growthpilot}:${POSTGRES_PASSWORD:-growthpilot_local_dev_only}@postgres:5432/${POSTGRES_DB:-growthpilot}
+  REDIS_URL: redis://redis:6379
+
+x-heartbeat-healthcheck: &heartbeat-healthcheck
+  test: ["CMD", "node", "src/healthcheck.ts"]
+  interval: 5s
+  timeout: 5s
+  retries: 12
+  start_period: 15s
+
 services:
+  deps:
+    # Installs workspace dependencies into the bind mount before apps start, so
+    # `docker compose up --build -d` works on a fresh clone. Exits when done.
+    build:
+      context: ./infrastructure/docker/toolbox
+    image: growthpilot/toolbox:dev
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    working_dir: /workspace
+    command: ["pnpm", "install", "--frozen-lockfile", "--prefer-offline"]
+    volumes:
+      - ./:/workspace
+      - pnpm-store:/pnpm-store
+    networks:
+      - backend
+
+  api:
+    <<: *node-service
+    working_dir: /workspace/apps/api
+    command: ["node", "--watch", "--conditions=development", "--import", "@swc-node/register/esm-register", "src/main.ts"]
+    environment:
+      <<: *node-env
+      API_PORT: "3001"
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-3001}:3001"
+    healthcheck:
+      <<: *heartbeat-healthcheck
+
+  agent-runtime:
+    <<: *node-service
+    working_dir: /workspace/services/agent-runtime
+    command: ["node", "--watch", "--conditions=development", "--import", "@swc-node/register/esm-register", "src/main.ts"]
+    environment:
+      <<: *node-env
+    healthcheck:
+      <<: *heartbeat-healthcheck
+
+  scheduler:
+    <<: *node-service
+    working_dir: /workspace/services/scheduler
+    command: ["node", "--watch", "--conditions=development", "--import", "@swc-node/register/esm-register", "src/main.ts"]
+    environment:
+      <<: *node-env
+    healthcheck:
+      <<: *heartbeat-healthcheck
+
   postgres:
     image: pgvector/pgvector:0.8.1-pg17
     restart: unless-stopped

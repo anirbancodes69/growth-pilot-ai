@@ -2,11 +2,23 @@
 //   unit         pure logic, no network            make test-unit
 //   integration  needs the isolated test stack     make test
 //   contract     schema snapshots                  make test
+import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
 
 const unitInclude = ['{packages,apps,services}/*/src/**/*.test.{ts,tsx}'];
 
 export default defineConfig({
+  // SWC emits the decorator metadata NestJS dependency injection relies on.
+  plugins: [
+    swc.vite({
+      module: { type: 'es6' },
+      jsc: {
+        target: 'es2024',
+        parser: { syntax: 'typescript', decorators: true },
+        transform: { legacyDecorator: true, decoratorMetadata: true },
+      },
+    }),
+  ],
   test: {
     restoreMocks: true,
     projects: [

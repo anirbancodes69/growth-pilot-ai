@@ -12,7 +12,8 @@ Related: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) · [CONTAINER_SECURITY.md]
 | `docker-compose.test.yml` with `postgres-test`, `redis-test`, `mailpit-test` (tmpfs, no host ports) | **VERIFIED** 2026-11-28: starts healthy, pgvector present, tears down cleanly |
 | `Makefile` infrastructure targets (`up`, `down`, `ps`, `logs`, `shell`, `psql`, `redis-cli`, `config`, `clean`) | **IMPLEMENTED**; `config`, `up`, `ps`, `down` VERIFIED |
 | `toolbox` service (profile `tools`; Node 26.13.1, pnpm 12.23.0, git; non-root) + `make install/lint/format/typecheck/test-unit/tools-shell` | **VERIFIED** 2026-11-29 (GP-1.01): runs as UID 1000, `cap_drop: ALL`; lint/typecheck/unit tests pass from a fresh clone with no host Node |
-| Application images (`web`, `api`, `agent-runtime`, `scheduler`), Dockerfiles | **DOCUMENTED** (§3), built in GP-1.02 |
+| Dev services `deps`, `api`, `agent-runtime`, `scheduler` (hot reload, health checks, non-root, `cap_drop: ALL`) | **VERIFIED** 2026-11-29 (GP-1.02): healthy via `make up`; API 503 while Redis is down; reload on app and package edits; clean SIGTERM exit |
+| Production images `api`, `agent-runtime`, `scheduler` (`make images`) | **VERIFIED** 2026-11-29: healthy with read-only rootfs, UID 1000, no dev dependencies or npm. Not deployed |
 | `docker-compose.prod.yml` | **DOCUMENTED** (§6), created in GP-1.24 when there are images to deploy |
 | `web-inspector` | **DOCUMENTED**, Phase 2 |
 
@@ -40,36 +41,27 @@ No Node.js, pnpm, PostgreSQL or Redis on the host — all run in containers.
 | `proxy` | Caddy (pinned) | — | — | ✓ | edge | TLS termination (Let's Encrypt) |
 | `otel-collector`, `jaeger` | pinned upstream images | profile `observability` | — | Phase 5+ decision | backend | Optional ([OBSERVABILITY.md](OBSERVABILITY.md)) |
 
-## 3. Image design (application services, GP-1.02)
+## 3. Image design (application services)
 
-One multi-stage Dockerfile per runnable app in `infrastructure/docker/<service>/Dockerfile` using
-`turbo prune` to build a minimal workspace subset:
+**Production:** one parameterised multi-stage Dockerfile for all Node services,
+[`infrastructure/docker/node-service/Dockerfile`](../infrastructure/docker/node-service/Dockerfile)
+(`--build-arg APP=@growthpilot/<service>`), instead of one near-identical file per service.
+Stages: `base` (pinned Node + pnpm) → `pruner` (`turbo prune --docker`) → `build` (frozen install with
+cache mount, `turbo run build`, `pnpm deploy --prod`) → `runtime` (digest-pinned Node slim; only
+`dist` and production `node_modules`; npm/yarn removed; `USER node`; `HEALTHCHECK` runs
+`dist/healthcheck.js`). `web` has its own Dockerfile (GP-1.03). `make images` builds them.
 
-```dockerfile
-# syntax=docker/dockerfile:1
-ARG NODE_VERSION=26.13.1           # current LTS (ADR-0017); pin digest too
-FROM node:${NODE_VERSION}-bookworm-slim AS base
-ARG PNPM_VERSION=12.23.0
-RUN npm install -g pnpm@${PNPM_VERSION}   # no corepack in Node >= 25; keep in sync with "packageManager"
+**Development:** no per-service dev image. Dev services run from the `toolbox` image with the
+repository bind-mounted; the one-off `deps` service installs dependencies first; services run TypeScript
+source with `node --watch` and the SWC loader (needed for NestJS decorator metadata). Workspace
+packages expose `src` under the `development` export condition and `dist` otherwise.
 
-FROM base AS pruner                # turbo prune --docker <app>
-FROM base AS deps                  # pnpm fetch + install --frozen-lockfile (cache mounts)
-FROM deps AS dev                   # dev target: full deps, source mounted, watch mode, runs as node
-FROM deps AS build                 # pnpm turbo build --filter=<app>; pnpm deploy --prod
-FROM node:${NODE_VERSION}-bookworm-slim AS runtime
-ENV NODE_ENV=production
-WORKDIR /app
-COPY --from=build --chown=node:node /out ./
-USER node                          # non-root (uid 1000)
-STOPSIGNAL SIGTERM
-HEALTHCHECK CMD ["node", "dist/healthcheck.js"]
-CMD ["node", "dist/main.js"]
-```
+Health: `api` checks its own `/health/ready`; background processes refresh `/tmp/heartbeat` only while
+PostgreSQL and Redis respond, and the health check tests its age.
 
-Standards: pinned base image versions (and digests in production), `--frozen-lockfile`, BuildKit
-cache mounts, no secrets in build args, non-root runtime user, `tini`/Node's `--init`-equivalent
-signal handling via Compose `init: true`, explicit `HEALTHCHECK`, minimal runtime (no compilers,
-no dev deps). Distroless runtime is an option evaluated in GP-1.24 (trade-off: harder debugging).
+Standards: pinned base image versions, `--frozen-lockfile`, BuildKit cache mounts, no secrets in build
+args, non-root runtime user, Compose `init: true` for signal handling, explicit `HEALTHCHECK`, no dev
+dependencies at runtime. Distroless runtime is an option evaluated in GP-1.24.
 
 ## 4. Compose environments
 
@@ -79,10 +71,8 @@ no dev deps). Distroless runtime is an option evaluated in GP-1.24 (trade-off: h
   `inspector` (internal) and `egress`.
 - Host ports bound to **127.0.0.1** only. Defaults allow `docker compose up --build -d` from a fresh
   clone without `.env`.
-- App services (Phase 1) use the `dev` build target, bind-mount source (`./:/workspace` with
-  `node_modules` in a named volume to avoid host/container ABI mismatch), run watch mode (Nest
-  `--watch`, Next dev server, `tsx watch` for workers), and `depends_on` with
-  `condition: service_healthy` / `service_completed_successfully` (for `migrate`).
+- App services bind-mount the source (`./:/workspace`), run watch mode, and use `depends_on` with
+  `service_completed_successfully` (`deps`; `migrate` from GP-1.06) and `service_healthy`.
 - Named volumes: `postgres-data`, `redis-data`, `pnpm-store` (content-addressed pnpm cache, GP-1.01).
 - `node_modules` is installed **into the bind mount** (not a volume) so editors on the host resolve
   types; it contains Linux binaries and is git-ignored. Only containers execute it.

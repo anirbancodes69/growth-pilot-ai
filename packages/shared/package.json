@@ -5,9 +5,14 @@
   "description": "Shared runtime foundations for GrowthPilot AI: identifiers, clock, errors, money, logging",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
@@ -19,5 +24,8 @@
   },
   "dependencies": {
     "pino": "10.4.0"
-  }
+  },
+  "files": [
+    "dist"
+  ]
 }

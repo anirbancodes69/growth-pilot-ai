@@ -127,6 +127,18 @@ tools-shell: ## Open a shell in the toolbox container (pnpm, turbo, node availab
 	$(TOOLBOX) sh
 
 # ---------------------------------------------------------------------------
+# Production images (built and checked locally and in CI; nothing is deployed)
+# ---------------------------------------------------------------------------
+NODE_SERVICES := api agent-runtime scheduler
+
+.PHONY: images
+images: ## Build the production images
+	@set -e; for service in $(NODE_SERVICES); do \
+	  docker build -f infrastructure/docker/node-service/Dockerfile \
+	    --build-arg APP=@growthpilot/$$service -t growthpilot/$$service:local . ; \
+	done
+
+# ---------------------------------------------------------------------------
 # Validation
 # ---------------------------------------------------------------------------
 .PHONY: config

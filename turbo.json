@@ -3,6 +3,10 @@
   "tasks": {
     "typecheck": {
       "outputs": []
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
     }
   }
 }

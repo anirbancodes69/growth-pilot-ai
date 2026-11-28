@@ -34,3 +34,5 @@ jobs:
         run: make typecheck
       - name: Test
         run: make test
+      - name: Build production images
+        run: make images

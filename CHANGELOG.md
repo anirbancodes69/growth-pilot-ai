@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ## [Unreleased]
 
 ### Added
+- GP-1.02: NestJS `api` with `/health/live` and `/health/ready`, `agent-runtime` and `scheduler` processes with heartbeat health and graceful shutdown (`@growthpilot/platform`), hot-reloading Compose services, hardened multi-stage production image and `make images`.
 - GP-1.05: single Vitest entry point (unit/integration/contract), offline `test-runner` stack behind `make test`, `@growthpilot/testing` helpers, GitHub Actions CI, gitleaks and actionlint targets, Linux UID support.
 - GP-1.04: fail-fast environment loader (`@growthpilot/config/env`); redacting JSON logger, typed error hierarchy with `retryable`, injectable clock and exact micro-unit money helpers in `@growthpilot/shared`.
 - GP-1.01: pnpm 12 + Turborepo monorepo, strict TypeScript 6.0 base config and type-aware ESLint 10 / Prettier presets (`@growthpilot/config`), import-boundary rules, `toolbox` container (Node 26.13.1 LTS) with `make install`, `lint`, `format`, `typecheck`, `test-unit`, `tools-shell`.
