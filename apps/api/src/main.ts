@@ -1,4 +1,5 @@
 import { EnvValidationError, loadEnv } from '@growthpilot/config/env';
+import { migrationsCheck } from '@growthpilot/db';
 import { postgresDependency, redisDependency, registerShutdown } from '@growthpilot/platform';
 import { createLogger } from '@growthpilot/shared';
 
@@ -25,6 +26,7 @@ const logger = createLogger({
 const dependencies = [
   postgresDependency(env.DATABASE_URL, logger),
   redisDependency(env.REDIS_URL, logger),
+  migrationsCheck(env.DATABASE_URL),
 ];
 const app = await createApp({ logger, healthChecks: dependencies });
 registerShutdown({

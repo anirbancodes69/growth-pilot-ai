@@ -99,6 +99,35 @@ services:
       - test
 
   # ---- End-to-end (profile e2e): production images + a real browser -------
+  migrate-e2e:
+    # Same image as the API, running the migration job instead.
+    profiles: ["e2e"]
+    image: growthpilot/api:e2e
+    build:
+      context: .
+      dockerfile: infrastructure/docker/node-service/Dockerfile
+      args:
+        APP: "@growthpilot/api"
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    command: ["node", "node_modules/@growthpilot/db/dist/cli/migrate.js"]
+    healthcheck:
+      disable: true
+    environment:
+      DATABASE_ADMIN_URL: postgres://growthpilot_test:growthpilot_test_only@postgres-test:5432/growthpilot_test
+      DATABASE_OWNER_URL: postgres://growthpilot_owner:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
+      DATABASE_URL: postgres://growthpilot_app:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
+      DATABASE_READONLY_URL: postgres://growthpilot_readonly:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    networks:
+      - test
+
   api-e2e:
     profiles: ["e2e"]
     build:
@@ -116,9 +145,11 @@ services:
     security_opt:
       - "no-new-privileges:true"
     environment:
-      DATABASE_URL: postgres://growthpilot_test:growthpilot_test_only@postgres-test:5432/growthpilot_test
+      DATABASE_URL: postgres://growthpilot_app:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
       REDIS_URL: redis://redis-test:6379
     depends_on:
+      migrate-e2e:
+        condition: service_completed_successfully
       postgres-test:
         condition: service_healthy
       redis-test:

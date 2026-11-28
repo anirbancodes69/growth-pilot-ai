@@ -76,8 +76,13 @@ redis-cli: ## Open redis-cli against the dev Redis
 # Application (Phase 1)
 # ---------------------------------------------------------------------------
 .PHONY: migrate
-migrate: ## Run database migrations (Phase 1: GP-1.06)
-	$(call not_yet,migrate,GP-1.06)
+migrate: ## Create roles/extensions and apply pending database migrations
+	$(COMPOSE) run --rm --build migrate
+
+.PHONY: db-generate
+db-generate: ## Generate a SQL migration from schema changes (NAME=snake_case, review before commit)
+	@test -n "$(NAME)" || { echo "usage: make db-generate NAME=add_tenants" >&2; exit 2; }
+	$(TOOLBOX) sh -c '$(PNPM_SYNC) && cd packages/db && node_modules/.bin/drizzle-kit generate --name "$(NAME)"'
 
 .PHONY: seed
 seed: ## Seed local development data (Phase 1: GP-1.09)

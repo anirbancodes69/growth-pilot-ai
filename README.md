@@ -7,9 +7,9 @@ their websites, qualify leads with evidence, run outreach under policy, manage r
 proposals and analyse what works. Agents run independently and are governed by a central control plane
 (registry, tasks, policy engine, budgets, approvals), with every execution observable and auditable.
 
-> **Status: Phase 0 (Foundation) complete.** The repository contains the product and architecture
-> documentation, engineering standards and a verified Docker infrastructure environment. No
-> application code exists yet. See [docs/CURRENT.md](docs/CURRENT.md).
+> **Status: Phase 1 (core platform) in progress.** The development stack runs: web shell, API health
+> endpoints, worker processes, database roles and migrations. No production agent or business feature
+> exists yet. See [docs/CURRENT.md](docs/CURRENT.md).
 
 ## Quick start
 
@@ -19,11 +19,11 @@ Requires only Docker (with Compose v2) and Git.
 git clone https://github.com/anirbancodes69/growth-pilot-ai.git
 cd growth-pilot-ai
 docker compose up --build -d     # or: make up
-make ps                          # postgres (pgvector), redis, mailpit → healthy
+make ps                          # all services healthy (deps and migrate exit 0)
 ```
 
-Today this starts the infrastructure services (PostgreSQL 17 + pgvector, Redis, Mailpit). Application
-services are added in Phase 1. Details: [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md).
+Then open http://127.0.0.1:3000 (web) or http://127.0.0.1:3001/health/ready (API). Run `make test`,
+`make lint` and `make typecheck` — all inside Docker. Details: [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md).
 
 ## Production agents
 

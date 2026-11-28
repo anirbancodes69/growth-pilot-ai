@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@growthpilot/config": "workspace:*",
+    "@growthpilot/db": "workspace:*",
     "@growthpilot/platform": "workspace:*",
     "@growthpilot/shared": "workspace:*",
     "@nestjs/common": "12.6.3",

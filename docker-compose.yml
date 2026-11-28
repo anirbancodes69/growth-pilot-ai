@@ -27,6 +27,8 @@ x-node-service: &node-service
   depends_on:
     deps:
       condition: service_completed_successfully
+    migrate:
+      condition: service_completed_successfully
     postgres:
       condition: service_healthy
     redis:
@@ -38,7 +40,8 @@ x-node-env: &node-env
   NODE_ENV: development
   LOG_LEVEL: ${LOG_LEVEL:-info}
   EXTERNAL_COMMUNICATION_ENABLED: ${EXTERNAL_COMMUNICATION_ENABLED:-false}
-  DATABASE_URL: postgres://${POSTGRES_USER:-growthpilot}:${POSTGRES_PASSWORD:-growthpilot_local_dev_only}@postgres:5432/${POSTGRES_DB:-growthpilot}
+  # Least-privilege application role: data access only, subject to row-level security.
+  DATABASE_URL: postgres://growthpilot_app:${DB_APP_PASSWORD:-growthpilot_app_local_only}@postgres:5432/${POSTGRES_DB:-growthpilot}
   REDIS_URL: redis://redis:6379
 
 x-heartbeat-healthcheck: &heartbeat-healthcheck
@@ -66,6 +69,33 @@ services:
     volumes:
       - ./:/workspace
       - pnpm-store:/pnpm-store
+    networks:
+      - backend
+
+  migrate:
+    # One-off: creates roles/extensions (admin), then applies migrations (owner).
+    image: growthpilot/toolbox:dev
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    working_dir: /workspace/packages/db
+    command: ["node", "--conditions=development", "--import", "@swc-node/register/esm-register", "src/cli/migrate.ts"]
+    environment:
+      NODE_ENV: development
+      DATABASE_ADMIN_URL: postgres://${POSTGRES_USER:-growthpilot}:${POSTGRES_PASSWORD:-growthpilot_local_dev_only}@postgres:5432/${POSTGRES_DB:-growthpilot}
+      DATABASE_OWNER_URL: postgres://growthpilot_owner:${DB_OWNER_PASSWORD:-growthpilot_owner_local_only}@postgres:5432/${POSTGRES_DB:-growthpilot}
+      DATABASE_URL: postgres://growthpilot_app:${DB_APP_PASSWORD:-growthpilot_app_local_only}@postgres:5432/${POSTGRES_DB:-growthpilot}
+      DATABASE_READONLY_URL: postgres://growthpilot_readonly:${DB_READONLY_PASSWORD:-growthpilot_readonly_local_only}@postgres:5432/${POSTGRES_DB:-growthpilot}
+    volumes:
+      - ./:/workspace
+    depends_on:
+      deps:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
     networks:
       - backend
 

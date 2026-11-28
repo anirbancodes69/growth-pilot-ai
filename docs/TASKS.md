@@ -67,14 +67,14 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** TESTING_STRATEGY §7, LOCAL_DEVELOPMENT, CONTRIBUTING.
 
 ### GP-1.06 — Database package and migrations
-- **Status:** NOT_STARTED · **Depends on:** GP-1.04, GP-1.05
-- **Scope:** `packages/db` with Drizzle; roles `growthpilot_owner/app/readonly`; `withTenant(tx, tenantId)` helper using `SET LOCAL`; migration runner as one-off `migrate` Compose service; `make migrate`; RLS migration template.
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.04, GP-1.05
+- **Scope:** `packages/db` with Drizzle; roles `growthpilot_owner/app/readonly`; `withTenant(db, tenantId, work)` helper (transaction-local setting); migration runner as one-off `migrate` Compose service; `make migrate`; RLS migration template.
 - **Acceptance:** `make migrate` applies migrations idempotently; api connects as `growthpilot_app`; app role cannot `ALTER` or bypass RLS.
 - **Tests:** integration: role privileges (SEC-AC-2); `withTenant` sets/clears context per transaction (no leak across pooled connections).
 - **Docs:** DATABASE_DESIGN §2, §6.
 
 ### GP-1.07 — Identity and tenancy schema
-- **Status:** NOT_STARTED · **Depends on:** GP-1.06
+- **Status:** READY · **Depends on:** GP-1.06
 - **Scope:** `tenants`, `users`, `memberships`, `sessions`, `audit_logs`, `idempotency_keys` with constraints, indexes and RLS.
 - **Acceptance:** cross-tenant access impossible for all tenant tables.
 - **Tests:** generic tenant-isolation suite enumerating tenant tables from catalog (SEC-AC-1).
@@ -95,7 +95,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** SECURITY §4, API_DESIGN.
 
 ### GP-1.10 — Contracts package
-- **Status:** NOT_STARTED · **Depends on:** GP-1.04
+- **Status:** READY · **Depends on:** GP-1.04
 - **Scope:** `packages/contracts`: event envelope + Phase 1 events (`APPROVAL_REQUESTED`, `APPROVAL_RESOLVED`), problem+json error schema, task/workflow DTOs, JSON Schema generation, compatibility checker.
 - **Acceptance:** contract snapshots generated; incompatible change without version bump fails CI.
 - **Tests:** contract tests.

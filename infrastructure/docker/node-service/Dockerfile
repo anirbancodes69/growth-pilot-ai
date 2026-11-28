@@ -28,9 +28,9 @@ FROM base AS build
 ARG APP
 # Manifests first so dependency installation is cached until they change.
 COPY --from=pruner /repo/out/json/ ./
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store,sharing=locked pnpm install --frozen-lockfile
 COPY --from=pruner /repo/out/full/ ./
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store,sharing=locked \
     pnpm exec turbo run build --filter="${APP}" \
  && pnpm --filter="${APP}" deploy --prod --legacy /out
 

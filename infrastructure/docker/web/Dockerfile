@@ -20,7 +20,7 @@ RUN turbo prune @growthpilot/web --docker
 
 FROM base AS build
 COPY --from=pruner /repo/out/json/ ./
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store,sharing=locked pnpm install --frozen-lockfile
 COPY --from=pruner /repo/out/full/ ./
 RUN pnpm exec turbo run build --filter=@growthpilot/web
 

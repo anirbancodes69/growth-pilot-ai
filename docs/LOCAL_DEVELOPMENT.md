@@ -28,7 +28,7 @@ Optional: `cp .env.example .env` to override ports or credentials (local-only va
 
 | Service | Address (host) | Credentials (dev only) |
 |---|---|---|
-| PostgreSQL | `127.0.0.1:5432`, db `growthpilot` | `growthpilot` / `growthpilot_local_dev_only` |
+| PostgreSQL | `127.0.0.1:5432`, db `growthpilot` | admin `growthpilot` / `growthpilot_local_dev_only`; apps use `growthpilot_app` (`DB_*_PASSWORD` in `.env.example`) |
 | Redis | `127.0.0.1:6379` | none (dev) |
 | Mailpit UI | http://127.0.0.1:8025 | — |
 | Mailpit SMTP | `127.0.0.1:1025` | any |
@@ -62,14 +62,15 @@ with invalid configuration logs the failing variables and waits for a file chang
 | `make images` | Build the production images (nothing is deployed) | no |
 | `make test-unit` | Unit tests (Vitest) for every workspace; no database needed | no |
 | `make tools-shell` | Shell in the toolbox (node, pnpm, turbo available) | no |
-| `make migrate` | Apply migrations — *Phase 1 (GP-1.06)* | modifies schema |
+| `make migrate` | Create roles/extensions and apply pending migrations (also runs automatically on `make up`) | modifies schema |
+| `make db-generate NAME=x` | Generate a SQL migration from schema changes (review before commit) | adds files |
 | `make seed` | Seed dev data — *Phase 1 (GP-1.09)* | adds data |
 | `make test` | Unit, integration and contract tests in the isolated, offline test stack | no (ephemeral data) |
 | `make secrets-scan` | gitleaks over the Git history | no |
 | `make ci-lint` | Lint GitHub Actions workflows | no |
 | `make clean` | **DESTRUCTIVE**: removes containers **and volumes** (all local DB/Redis data). Prompts for the word `delete` | **YES** |
 
-`migrate` and `seed` currently print which task implements them and exit with status 2; they never report false success.
+`seed` currently prints which task implements it and exits with status 2; it never reports false success.
 
 ### Toolchain notes (GP-1.01)
 

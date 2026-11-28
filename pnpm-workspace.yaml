@@ -9,3 +9,5 @@ packages:
 # postinstall check is not needed.
 allowBuilds:
   '@swc/core': false
+  # drizzle-kit's bundler also ships prebuilt binaries as optional dependencies.
+  esbuild: false

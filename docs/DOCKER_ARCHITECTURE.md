@@ -13,6 +13,7 @@ Related: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) · [CONTAINER_SECURITY.md]
 | `Makefile` infrastructure targets (`up`, `down`, `ps`, `logs`, `shell`, `psql`, `redis-cli`, `config`, `clean`) | **IMPLEMENTED**; `config`, `up`, `ps`, `down` VERIFIED |
 | `toolbox` service (profile `tools`; Node 26.13.1, pnpm 12.23.0, git; non-root) + `make install/lint/format/typecheck/test-unit/tools-shell` | **VERIFIED** 2026-11-29 (GP-1.01): runs as UID 1000, `cap_drop: ALL`; lint/typecheck/unit tests pass from a fresh clone with no host Node |
 | Dev services `deps`, `api`, `agent-runtime`, `scheduler` (hot reload, health checks, non-root, `cap_drop: ALL`) | **VERIFIED** 2026-11-29 (GP-1.02): healthy via `make up`; API 503 while Redis is down; reload on app and package edits; clean SIGTERM exit |
+| Dev service `migrate` + least-privilege app role | **VERIFIED** 2026-11-29 (GP-1.06): runs before apps; apps connect as `growthpilot_app`; readiness includes migrations |
 | Dev service `web` (Next.js, hot reload, `edge` network only) | **VERIFIED** 2026-11-29 (GP-1.03): healthy; cannot resolve `postgres`/`redis`; shows API status; reloads on edit |
 | `web` production image + `make test-e2e` (`api-e2e`, `web-e2e`, `e2e-runner`) | **VERIFIED** 2026-11-29: 3 Playwright tests pass against production images on the offline test network |
 | Production images `api`, `agent-runtime`, `scheduler` (`make images`) | **VERIFIED** 2026-11-29: healthy with read-only rootfs, UID 1000, no dev dependencies or npm. Not deployed |
@@ -31,7 +32,7 @@ No Node.js, pnpm, PostgreSQL or Redis on the host — all run in containers.
 | `postgres` | `pgvector/pgvector:0.8.1-pg17` | ✓ | ✓ (`postgres-test`) | ✓ (or RDS) | backend | Named volume `postgres-data` |
 | `redis` | `redis:7.4.6-alpine` | ✓ | ✓ | ✓ | backend | AOF on; `noeviction` (BullMQ requirement) |
 | `mailpit` | `axllent/mailpit:v1.27` | ✓ | ✓ | — | backend | Never in production |
-| `migrate` | app image (`api` build, `migrate` command) | ✓ (one-off) | ✓ | ✓ (one-off) | backend | Runs as `growthpilot_owner` |
+| `migrate` | dev: toolbox image; e2e/prod: `api` image, `dist/cli/migrate.js` | ✓ (one-off) | ✓ (`migrate-e2e`) | ✓ (one-off) | backend | Bootstraps roles (admin), migrates as `growthpilot_owner` |
 | `api` | `growthpilot/api` | ✓ | ✓ | ✓ | edge, backend | NestJS; `/health/live`, `/health/ready` |
 | `web` | `growthpilot/web` | ✓ | e2e | ✓ | edge | Next.js; talks to `api` |
 | `agent-runtime` | `growthpilot/agent-runtime` | ✓ | ✓ | ✓ (N replicas) | backend, egress, inspector | Graceful shutdown drains jobs |
@@ -63,7 +64,8 @@ Health: `api` checks its own `/health/ready`; background processes refresh `/tmp
 PostgreSQL and Redis respond, and the health check tests its age.
 
 Standards: pinned base image versions, `--frozen-lockfile`, BuildKit cache mounts, no secrets in build
-args, non-root runtime user, Compose `init: true` for signal handling, explicit `HEALTHCHECK`, no dev
+args, pnpm cache mounts with `sharing=locked` (parallel builds sharing the store hung once without it),
+non-root runtime user, Compose `init: true` for signal handling, explicit `HEALTHCHECK`, no dev
 dependencies at runtime. Distroless runtime is an option evaluated in GP-1.24.
 
 ## 4. Compose environments

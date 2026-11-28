@@ -1,11 +1,12 @@
 # GrowthPilot AI — Current Development State
 
-**Last updated:** 2026-11-29 · **Current phase:** Phase 1 (Core Platform) — in progress
+**Last updated:** 2026-11-29 · **Current phase:** Phase 1 (Core Platform) — in progress (6 of 24 tasks)
 
 ## Where we are
 
-Phase 0 (Foundation) is complete and published. **GP-1.01 — Monorepo scaffold and containerised
-toolchain** is complete on `feature/GP-1.01-monorepo-scaffold` (awaiting review/merge into `develop`).
+Phase 0 is complete. GP-1.01 is in review ([PR #1](https://github.com/anirbancodes69/growth-pilot-ai/pull/1),
+into `develop`). GP-1.02 to GP-1.06 are complete on `feature/GP-1.02-1.06-platform-foundations`,
+which is stacked on the GP-1.01 branch.
 
 ## What exists
 
@@ -13,27 +14,26 @@ toolchain** is complete on `feature/GP-1.01-monorepo-scaffold` (awaiting review/
 |---|---|
 | Product & architecture docs | DOCUMENTED (see [README.md](README.md) index) |
 | Agent specs (8) | DOCUMENTED — no agent implemented |
-| Docker dev infra (PostgreSQL 17 + pgvector 0.8.1, Redis 7.4.6, Mailpit 1.27) | IMPLEMENTED + VERIFIED 2026-11-28 |
-| Docker test infra (tmpfs, isolated) | IMPLEMENTED + VERIFIED 2026-11-28 |
-| Monorepo (pnpm 12 + Turborepo, TS 6.0 strict, ESLint 10 + Prettier) | IMPLEMENTED + VERIFIED 2026-11-29 (GP-1.01) |
-| Toolbox container (Node 26.13.1) | IMPLEMENTED + VERIFIED: `make lint`, `make typecheck`, `make test-unit` pass with no host Node |
-| `@growthpilot/shared` | UUIDv7 generator with 14 passing unit tests |
-| Makefile | Infra + toolchain targets work; `migrate`, `seed`, `test` exit 2 with the implementing task ID |
-| Application services (web, api, agent-runtime, scheduler) | DOCUMENTED only |
-| Production Compose / deployment | DOCUMENTED only; nothing deployed |
-| Tests | Unit tests only (`make test-unit`); integration/CI arrive in GP-1.05 |
-| CI | None yet (GP-1.05) |
-
-## Decisions
-
-- **OD-001 resolved 2026-11-28:** first-party server-side session authentication ([ADR-0016](decisions/0016-first-party-session-authentication.md)). GP-1.08 is no longer blocked.
-- Remaining open decisions are needed later: OD-002 and OD-005 before Phase 2 live runs; see [DECISIONS.md](DECISIONS.md).
+| Docker dev stack: postgres, redis, mailpit, deps, migrate, web, api, agent-runtime, scheduler | IMPLEMENTED + VERIFIED 2026-11-29 |
+| `web` | Shell page showing API status; no sign-in yet |
+| `api` | Health endpoints only |
+| `agent-runtime`, `scheduler` | Boot, health and shutdown only; **no job processing** |
+| Shared packages | `config`, `shared`, `platform`, `db`, `testing` |
+| Database | Roles, migrations and tenant-isolation helpers; **no business tables** |
+| Tests | `make test` (unit, integration, contract) and `make test-e2e` pass locally |
+| CI | Workflow written ([ci.yml](../.github/workflows/ci.yml)); **not yet run on GitHub** |
+| Production images | Build and run locally (`make images`); nothing deployed |
 
 ## Next task
 
-Merge GP-1.01, then **GP-1.04 (config & shared foundations)** — recommended next because GP-1.05 (tests/CI) depends on it. GP-1.02 and GP-1.03 are also READY ([TASKS.md](TASKS.md)).
+**GP-1.07 — Identity and tenancy schema** (READY). GP-1.10 (contracts) is also READY.
+
+## Blockers / pending owner decisions
+
+None for Phase 1. OD-002 and OD-005 are needed before Phase 2 live runs ([DECISIONS.md](DECISIONS.md)).
 
 ## Branch state
 
-- `main` and `develop` are pushed to `origin` (both at the Phase 0 foundation commit `e779b2c`).
-- `feature/GP-1.01-monorepo-scaffold`: GP-1.01 complete, local, not yet pushed.
+- `main`, `develop`: Phase 0 (`e779b2c`).
+- `feature/GP-1.01-monorepo-scaffold`: pushed, PR #1 open.
+- `feature/GP-1.02-1.06-platform-foundations`: local, not pushed.

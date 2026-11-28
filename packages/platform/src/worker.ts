@@ -1,4 +1,5 @@
 import { EnvValidationError, loadEnv } from '@growthpilot/config/env';
+import { migrationsCheck } from '@growthpilot/db';
 import { createLogger } from '@growthpilot/shared';
 import { z } from 'zod';
 
@@ -27,6 +28,7 @@ export async function startWorker(service: string): Promise<void> {
   const dependencies = [
     postgresDependency(env.DATABASE_URL, logger),
     redisDependency(env.REDIS_URL, logger),
+    migrationsCheck(env.DATABASE_URL),
   ];
   const heartbeat = startHeartbeat({ file: env.HEARTBEAT_FILE, checks: dependencies, logger });
   registerShutdown({
