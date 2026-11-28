@@ -1,5 +1,6 @@
 export * from './api/auth.js';
 export * from './api/tasks.js';
+export * from './api/tenants.js';
 export * from './common.js';
 export { findBreakingChanges } from './compatibility.js';
 export * from './enums.js';
@@ -12,5 +13,6 @@ export {
   UnknownEventError,
   type DomainEvent,
 } from './events/registry.js';
+export * from './permissions.js';
 export * from './problem.js';
 export { PUBLISHED_CONTRACTS, type PublishedContract } from './registry.js';

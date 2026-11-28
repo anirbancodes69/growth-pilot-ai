@@ -53,8 +53,8 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 | `POST /auth/register` | Create user (no automatic sign-in; closed by default in production) | public (rate-limited) | 1 |
 | `POST /auth/login` / `POST /auth/logout` | Session lifecycle | public / any | 1 |
 | `GET /auth/me` | Current user, memberships, active tenant | any | 1 |
-| `POST /tenants` | Create tenant (caller becomes OWNER) | authenticated | 1 |
-| `GET /tenants/current` · `PATCH /tenants/current` | Read/update tenant settings (ICP, services, jurisdictions, autonomy default, budgets) | V / O,A | 1 |
+| `POST /tenants` | Create tenant (caller becomes OWNER; session rotated, new CSRF token returned) | authenticated | 1 |
+| `GET /tenants/current` · `PATCH /tenants/current` | Read/update the tenant profile: name, autonomy default (only 1 until Phase 3), monthly budget. ICP, services and jurisdiction settings arrive in GP-2.05 | V / O,A | 1 |
 | `GET/POST/PATCH/DELETE /tenants/current/members` | Membership management | O,A | 3 |
 
 ### Agents & control plane

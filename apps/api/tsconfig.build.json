@@ -8,5 +8,5 @@
     "declaration": true,
     "sourceMap": true
   },
-  "exclude": ["src/**/*.test.ts", "src/testing/**"]
+  "exclude": ["src/**/*.test.ts", "src/testing/**", "src/cli/seed.ts", "src/seed.ts"]
 }

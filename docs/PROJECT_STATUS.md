@@ -34,7 +34,7 @@
 | ID | Item | Introduced | Reason | Payback trigger | Status |
 |---|---|---|---|---|---|
 | TD-01 | Redis has no password in dev | Phase 0 | Loopback-only, isolated network; simpler local setup | Required in GP-1.24 (prod) | Accepted |
-| TD-02 | `make seed` is still a stub | Phase 0 | No data model yet; fails loudly (exit 2). Other targets paid back in GP-1.01/1.05/1.06 | GP-1.09 | Accepted |
+| TD-02 | Application `make` targets were stubs | Phase 0 | All implemented by GP-1.09 | — | Closed |
 | TD-03 | Infra image versions pinned by tag, not digest (toolbox base is digest-pinned) | Phase 0 | Readability in dev | Digests for production in GP-1.24 | Accepted |
 | TD-04 | Toolbox UID differs from Linux host/CI UID | GP-1.01 | Fixed in GP-1.05 via `HOST_UID`/`HOST_GID`; confirmed by a green run on a Linux GitHub runner 2026-11-29 | — | Closed |
 | TD-05 | Typed linting pins TypeScript to 6.0.x (TS 7 available) | GP-1.01 | typescript-eslint supports TS < 6.1 only (ADR-0017) | When typescript-eslint supports TS 7 | Accepted |

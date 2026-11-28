@@ -13,6 +13,12 @@ import {
   taskResponseSchema,
   workflowRunResponseSchema,
 } from './api/tasks.js';
+import {
+  createTenantRequestSchema,
+  createTenantResponseSchema,
+  tenantResponseSchema,
+  updateTenantRequestSchema,
+} from './api/tenants.js';
 import { EVENT_DEFINITIONS } from './events/registry.js';
 import { problemDetailsSchema } from './problem.js';
 
@@ -43,6 +49,10 @@ export const PUBLISHED_CONTRACTS: readonly PublishedContract[] = [
   api('login.request', loginRequestSchema, 'input'),
   api('login.response', loginResponseSchema, 'output'),
   api('session.response', sessionResponseSchema, 'output'),
+  api('create-tenant.request', createTenantRequestSchema, 'input'),
+  api('create-tenant.response', createTenantResponseSchema, 'output'),
+  api('update-tenant.request', updateTenantRequestSchema, 'input'),
+  api('tenant.response', tenantResponseSchema, 'output'),
   api('create-task.request', createTaskRequestSchema, 'input'),
   api('task.response', taskResponseSchema, 'output'),
   api('create-workflow-run.request', createWorkflowRunRequestSchema, 'input'),

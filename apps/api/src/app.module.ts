@@ -12,6 +12,9 @@ import type { AuthSettings } from './auth/settings.js';
 import { HealthController } from './health/health.controller.js';
 import { HealthService } from './health/health.service.js';
 import { SecurityGuard } from './http/security.guard.js';
+import { TenantAccessService } from './tenants/tenant-access.service.js';
+import { TenantsController } from './tenants/tenants.controller.js';
+import { TenantsService } from './tenants/tenants.service.js';
 import { AUTH_SETTINGS, CLOCK, DATABASE, HEALTH_CHECKS, LOGGER, REDIS } from './tokens.js';
 
 export interface AppDependencies {
@@ -29,11 +32,13 @@ export class AppModule {
   static register(dependencies: AppDependencies): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController],
+      controllers: [HealthController, AuthController, TenantsController],
       providers: [
         HealthService,
         AuthService,
         RateLimiter,
+        TenantAccessService,
+        TenantsService,
         { provide: APP_GUARD, useClass: SecurityGuard },
         { provide: LOGGER, useValue: dependencies.logger },
         { provide: HEALTH_CHECKS, useValue: dependencies.healthChecks },

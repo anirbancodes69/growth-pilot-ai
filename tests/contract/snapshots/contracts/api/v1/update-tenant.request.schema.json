@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "defaultAutonomyLevel": {
+      "const": 1,
+      "type": "number"
+    },
+    "monthlyBudgetMicros": {
+      "anyOf": [
+        {
+          "pattern": "^(0|[1-9]\\d{0,17})$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "name": {
+      "maxLength": 100,
+      "minLength": 2,
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

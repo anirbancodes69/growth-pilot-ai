@@ -1,4 +1,11 @@
+import type { Role } from '@growthpilot/contracts';
+
 import type { Principal } from '../auth/auth.service.js';
+
+export interface TenantContext {
+  readonly tenantId: string;
+  readonly role: Role;
+}
 
 /** The parts of the Express request the API relies on. */
 export interface ApiRequest {
@@ -12,4 +19,6 @@ export interface ApiRequest {
   traceId?: string;
   /** Set by the security guard after authentication. */
   principal?: Principal;
+  /** Set by the security guard on tenant-scoped routes. */
+  tenant?: TenantContext;
 }

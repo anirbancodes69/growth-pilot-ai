@@ -88,7 +88,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** SECURITY §3, API_DESIGN.
 
 ### GP-1.09 — Tenants, RBAC and seed data
-- **Status:** READY · **Depends on:** GP-1.08 · **Reqs:** FR-TEN-1/2, FR-RBAC-1
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.08 · **Reqs:** FR-TEN-1/2, FR-RBAC-1
 - **Scope:** `POST /tenants`, `GET/PATCH /tenants/current`, `X-Tenant-Id` verification, permission guard (fail closed), role matrix; `make seed` (dev user + tenant).
 - **Acceptance:** PRD MVP criterion 2; route without permission metadata fails tests (SEC-AC-3).
 - **Tests:** RBAC matrix tests; header spoofing test.

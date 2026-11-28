@@ -76,13 +76,14 @@ Delete `cookies.txt` afterwards; it holds a live session token.
 | `make tools-shell` | Shell in the toolbox (node, pnpm, turbo available) | no |
 | `make migrate` | Create roles/extensions and apply pending migrations (also runs automatically on `make up`) | modifies schema |
 | `make db-generate NAME=x` | Generate a SQL migration from schema changes (review before commit) | adds files |
-| `make seed` | Seed dev data — *Phase 1 (GP-1.09)* | adds data |
+| `make seed` | Create a development owner and tenant (idempotent; refuses production) | adds data |
 | `make test` | Unit, integration and contract tests in the isolated, offline test stack | no (ephemeral data) |
 | `make secrets-scan` | gitleaks over the Git history | no |
 | `make ci-lint` | Lint GitHub Actions workflows | no |
 | `make clean` | **DESTRUCTIVE**: removes containers **and volumes** (all local DB/Redis data). Prompts for the word `delete` | **YES** |
 
-`seed` currently prints which task implements it and exits with status 2; it never reports false success.
+Development sign-in after `make seed`: `owner@growthpilot.test` / `growthpilot-local-dev`
+(`SEED_EMAIL`, `SEED_PASSWORD` in `.env.example`). These credentials are for local use only.
 
 ### Toolchain notes (GP-1.01)
 

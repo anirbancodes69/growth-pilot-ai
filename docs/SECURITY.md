@@ -1,6 +1,6 @@
 # GrowthPilot AI — Security Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** authentication IMPLEMENTED (GP-1.08); later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** authentication (GP-1.08) and RBAC (GP-1.09) IMPLEMENTED; later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
 
 Related: [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §2 · [INTEGRATIONS.md](INTEGRATIONS.md) §3 · [runbooks/security-incident.md](runbooks/security-incident.md)
 
@@ -67,10 +67,18 @@ change (FR-AUTH-3) and no MFA; consider the `__Host-` cookie prefix. Behind a re
 | Manage members | ✓ | ✓ (not owners) | | |
 | Delete tenant / export all data | ✓ | | | |
 
-Enforced by NestJS guards on every route (deny if no permission declared), and repeated in the
-policy engine for agent actions. **Agent identity** is separate from user identity: agents act as
-`subject.kind='agent'` with permissions from their version allow-list and tenant config — never with
-the permissions of the user who started the run.
+**IMPLEMENTED** (GP-1.09): the matrix is code (`ROLE_PERMISSIONS` in `@growthpilot/contracts`),
+tested against this table. One global guard requires every route to declare `@Public()`,
+`@Authenticated()` or `@RequirePermission(...)` and refuses undeclared routes; a test also pins the list
+of public routes. On permission routes the tenant is chosen by `X-Tenant-Id` (or the session's active
+tenant) **only among the caller's own memberships**, re-checked on every request; suspended tenants are
+refused, and foreign and nonexistent tenants get the same 403. Tenant creation rotates the session
+without extending its lifetime. "Admins may not manage owners" is enforced when membership management
+arrives (Phase 3).
+
+Agent actions will be checked by the policy engine (GP-1.15). **Agent identity** is separate from user
+identity: agents act as `subject.kind='agent'` with permissions from their version allow-list and
+tenant config — never with the permissions of the user who started the run.
 
 ## 5. Tenant isolation
 Application scoping + PostgreSQL RLS (`FORCE ROW LEVEL SECURITY`) + composite tenant FKs + non-bypass DB role.

@@ -42,6 +42,7 @@ export interface Principal {
   readonly userId: string;
   readonly email: string;
   readonly activeTenantId: string | null;
+  readonly expiresAt: Date;
 }
 
 export interface NewSession {
@@ -134,14 +135,28 @@ export class AuthService {
     return { session, userId: user.id, activeTenantId };
   }
 
-  async createSession(
+  /**
+   * Replaces the caller's session after a change of privilege. The new session
+   * keeps the original absolute expiry, so rotating never extends a sign-in.
+   */
+  async rotate(
+    principal: Principal,
+    activeTenantId: string,
+    client: ClientInfo,
+  ): Promise<NewSession> {
+    await this.revokeByToken(principal.sessionToken);
+    return this.createSession(principal.userId, activeTenantId, client, principal.expiresAt);
+  }
+
+  private async createSession(
     userId: string,
     activeTenantId: string | null,
     client: ClientInfo,
+    absoluteExpiry?: Date,
   ): Promise<NewSession> {
     const token = createSessionToken();
     const now = this.clock();
-    const expiresAt = new Date(now + this.settings.sessionAbsoluteMs);
+    const expiresAt = absoluteExpiry ?? new Date(now + this.settings.sessionAbsoluteMs);
     await this.database.db.insert(sessions).values({
       id: uuidv7(),
       userId,
@@ -182,6 +197,7 @@ export class AuthService {
       userId: session.userId,
       email: row.email,
       activeTenantId: session.activeTenantId,
+      expiresAt: session.expiresAt,
     };
   }
 
