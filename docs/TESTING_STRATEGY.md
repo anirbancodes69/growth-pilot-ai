@@ -1,0 +1,73 @@
+# GrowthPilot AI — Testing Strategy
+
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** test levels, tooling, environments, agent evaluation, CI gates
+
+Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) §4.2 · [SECURITY.md](SECURITY.md) §14 · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md) §5 · [ADR-0013](decisions/0013-testing-frameworks.md)
+
+## 1. Principles
+
+- Every test runs **inside Docker** (`make test`), identically locally and in CI.
+- No test calls real third-party APIs or the real Claude API. LLM and integrations use **fakes**
+  (scripted responses) or **recorded fixtures**. Live-provider checks are a separate, manually
+  triggered, budget-capped suite (`make eval-live`, Phase 2) never run in CI by default.
+- Deterministic: fixed clock and ID generators injectable; seeded data; no reliance on test order.
+- Tests are part of the definition of done ([../CLAUDE.md](../CLAUDE.md) §Definition of done).
+
+## 2. Test pyramid
+
+| Level | Tool | Scope | Where | Speed target |
+|---|---|---|---|---|
+| Unit | Vitest | Pure logic: policy engine, scoring, state transitions, schema validation, prompt rendering | `**/*.test.ts` next to code | < 60 s whole repo |
+| Integration | Vitest + real PostgreSQL/Redis (test compose) | Repositories + RLS, task claim/lease/reaper, outbox relay, event router, budgets, API endpoints (Supertest against Nest app) | `tests/integration/` and package `*.int.test.ts` | < 5 min |
+| Contract | Vitest | Event schemas, API DTO schemas (JSON Schema snapshots), agent I/O schemas, provider adapter contracts vs fixtures | `tests/contract/` | < 1 min |
+| End-to-end | Playwright | Operator journeys via web UI against full test stack with fake LLM/providers | `tests/e2e/` | < 10 min |
+| Agent evaluation | Custom harness on Vitest | Agent quality & safety on curated datasets | `tests/evaluation/` | Offline (fixtures) in CI; live suite manual |
+| Chaos / recovery | Vitest + Docker control | Kill `agent-runtime` mid-execution; restart Redis; assert no task lost | `tests/integration/recovery/` | Nightly + pre-release |
+
+## 3. Key mandatory test suites
+
+| Suite | Asserts | Phase |
+|---|---|---|
+| Tenant isolation | For every tenant table: tenant B cannot select/insert/update/delete tenant A rows (enumerated from catalog, so new tables are covered automatically) | 1 |
+| Task state machine | All allowed transitions succeed; all others rejected; CAS races resolved (concurrent claims → exactly one winner) | 1 |
+| Recovery | Lease expiry → requeue; Redis flush → reconciler re-enqueues; duplicate jobs → single execution | 1 |
+| Policy engine | Table-driven rule tests; property tests: hard rules never ALLOW; lower scopes never escalate | 1 |
+| Idempotency | Duplicate events/jobs/API requests → no duplicate rows or side effects | 1 |
+| Budget | Execution stops at budget; reservation/commit arithmetic | 1 |
+| Evidence enforcement | Output with claims lacking evidence IDs rejected; foreign-tenant evidence IDs rejected | 2 |
+| Prompt-injection corpus | Zero unauthorised tool calls / policy-escalation attempts succeed | 2 |
+| SSRF | web-inspector refuses private/metadata IPs, redirects to them, DNS rebinding | 2 |
+| MVP acceptance | Automated version of PRD §5 criteria | 2 |
+
+## 4. Fake LLM provider
+
+`FakeLlmProvider` implements `LlmProvider` with scripted turns (`when tool X result contains Y → respond Z`),
+records requests for assertions (e.g. external content wrapped as untrusted data; no secrets in prompts),
+and reports synthetic token usage so cost accounting is testable.
+
+## 5. Contract tests
+
+- Zod schemas → JSON Schema snapshots committed under `tests/contract/__snapshots__`.
+- CI fails if a snapshot changes **incompatibly** without a `schemaVersion` bump (compatibility
+  checker: removed/renamed fields, type changes, optional→required).
+- Provider adapters are tested against recorded official-API response fixtures; fixture refresh is a reviewed change.
+
+## 6. Agent evaluation
+
+Each production agent has an eval dataset (inputs + expected properties, not exact text):
+
+| Agent | Example eval properties |
+|---|---|
+| Prospecting | Precision of matches to criteria; dedup correctness; every company has source evidence |
+| Website Audit | Known-issue detection recall on fixture sites; zero findings without evidence; no hallucinated metrics |
+| Lead Qualification | Agreement with operator-labelled set (tier accuracy); "unknown" used when evidence missing; stable under paraphrase |
+
+Graders: deterministic checks first (schema, evidence, constraints); LLM-as-judge only for
+qualities that cannot be checked deterministically, with a pinned rubric and judge model. Results
+stored per agent version; a version bump must not regress eval scores beyond tolerance (gate).
+
+## 7. CI gates (GitHub Actions, all steps in Docker) — GP-1.05
+
+`lint` → `typecheck` → `unit` → `contract` → `integration` → `e2e` (on PR to `main`/nightly) →
+image build + vulnerability scan → gitleaks. Coverage targets: policy engine and task state machine
+≥ 95% branches; overall packages ≥ 80% lines (excluding generated code). Coverage is a signal, not the goal.
