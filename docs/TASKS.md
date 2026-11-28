@@ -74,14 +74,14 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** DATABASE_DESIGN §2, §6.
 
 ### GP-1.07 — Identity and tenancy schema
-- **Status:** READY · **Depends on:** GP-1.06
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.06
 - **Scope:** `tenants`, `users`, `memberships`, `sessions`, `audit_logs`, `idempotency_keys` with constraints, indexes and RLS.
 - **Acceptance:** cross-tenant access impossible for all tenant tables.
 - **Tests:** generic tenant-isolation suite enumerating tenant tables from catalog (SEC-AC-1).
 - **Docs:** DATABASE_DESIGN §4.1.
 
 ### GP-1.08 — Authentication
-- **Status:** NOT_STARTED · **Depends on:** GP-1.07 · **Reqs:** FR-AUTH-1/2 · **Decision:** OD-001 resolved → [ADR-0016](decisions/0016-first-party-session-authentication.md)
+- **Status:** READY · **Depends on:** GP-1.07 · **Reqs:** FR-AUTH-1/2 · **Decision:** OD-001 resolved → [ADR-0016](decisions/0016-first-party-session-authentication.md)
 - **Scope:** register/login/logout/me; argon2id; session cookies; CSRF; rate limits; audit log entries.
 - **Acceptance:** PRD MVP criterion 1.
 - **Tests:** integration (Supertest): happy paths, wrong password, rate limit, expired/revoked session, CSRF rejection.
@@ -102,7 +102,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** EVENT_CONTRACTS, API_DESIGN.
 
 ### GP-1.11 — Execution and control schema
-- **Status:** NOT_STARTED · **Depends on:** GP-1.07
+- **Status:** READY · **Depends on:** GP-1.07
 - **Scope:** `agents`, `agent_versions`, `tenant_agent_configs`, `workflow_runs`, `tasks`, `agent_executions`, `execution_steps`, `tool_calls`, `policy_decisions`, `approvals`, `events`, `event_consumptions`, `usage_records`, `schedules` (DATABASE_DESIGN §4.2–4.3).
 - **Acceptance:** migrations apply; all tenant tables under RLS; required indexes exist.
 - **Tests:** isolation suite covers new tables automatically; constraint tests (dedupe key uniqueness, attempt uniqueness).
@@ -145,7 +145,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 ### GP-1.17 — Outbox relay and event router
 - **Status:** NOT_STARTED · **Depends on:** GP-1.10, GP-1.14
-- **Scope:** `events` append API (producer check), relay (SKIP LOCKED batches), `events` queue, router with subscriptions, `event_consumptions` dedupe, failure handling.
+- **Scope:** ADR for the cross-tenant read the relay needs under forced RLS (DATABASE_DESIGN §2.4); `events` append API (producer check), relay (SKIP LOCKED batches), `events` queue, router with subscriptions, `event_consumptions` dedupe, failure handling.
 - **Acceptance:** FR-EVT-1; duplicate delivery produces one downstream task.
 - **Tests:** integration: transactional atomicity (rollback → no event), duplicate publish, out-of-order tolerance.
 - **Docs:** EVENT_CONTRACTS, ORCHESTRATION §4.

@@ -1,6 +1,6 @@
 # GrowthPilot AI — Database Design
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** roles, migrations and isolation helpers IMPLEMENTED (GP-1.06); tables DOCUMENTED · **Authoritative for:** tables, keys, constraints, indexes, tenant isolation, migrations, transactions
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** roles, migrations, isolation (GP-1.06) and identity tables §4.1 (GP-1.07) IMPLEMENTED; later tables DOCUMENTED · **Authoritative for:** tables, keys, constraints, indexes, tenant isolation, migrations, transactions
 
 Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [AGENT_MEMORY.md](AGENT_MEMORY.md) · [ADR-0004](decisions/0004-postgresql-system-of-record.md) · [ADR-0007](decisions/0007-tenant-isolation-rls.md) · [ADR-0011](decisions/0011-drizzle-orm-sql-migrations.md)
 
@@ -36,10 +36,16 @@ Defence in depth ([ADR-0007](decisions/0007-tenant-isolation-rls.md)):
    (DML only, **no** `BYPASSRLS`, used by api/runtime/scheduler), `growthpilot_readonly` (analytics/support, RLS applies).
    The bootstrap step creates them and refuses to continue if one is over-privileged. Tables created by
    the owner grant data access to these roles through default privileges.
-   System jobs that legitimately span tenants (reaper, relay) select only non-sensitive columns from
-   dedicated `SECURITY DEFINER` functions, then act per tenant with `SET LOCAL`.
-5. **Tests:** `packages/db/src/tenant-isolation.int.test.ts` proves the template, roles and `withTenant`
-   on a probe table (IMPLEMENTED); from GP-1.07 a catalog-enumerating suite covers every real tenant table.
+   System jobs that legitimately span tenants (outbox relay, lease reaper) need a narrow cross-tenant
+   read. Because RLS is **forced**, a `SECURITY DEFINER` function owned by `growthpilot_owner` is still
+   restricted; the mechanism (for example a dedicated system role with column-limited policies) is
+   decided by ADR in GP-1.17, before the relay is built. They then act per tenant with `withTenant`.
+5. **User context:** `withUser(db, userId, work)` allows reading the signed-in user's own memberships
+   and tenants, nothing else ([ADR-0018](decisions/0018-user-scoped-rls-for-identity.md)).
+6. **Tests (IMPLEMENTED):** `tenant-isolation.int.test.ts` (template, roles, contexts);
+   `schema-guards.int.test.ts` reads the catalog and fails on a table that is unclassified, lacks forced
+   RLS, or has a uniqueness rule or foreign key without `tenant_id`; `isolation.int.test.ts` attempts
+   cross-tenant read, insert, update and delete on every tenant table and fails if one has no fixture.
 
 ## 3. Entity-relationship diagram (MVP + Phase 3–4 core)
 
@@ -95,6 +101,11 @@ definitions are written in the migration for each task.
 | `users` | 1 | `id`, `email citext UNIQUE`, `password_hash` (argon2id), `email_verified_at`, `status`. **Not tenant-scoped** (a user may join many tenants); no RLS, accessed only by auth module |
 | `memberships` | 1 | `id`, `tenant_id`, `user_id`, `role (OWNER/ADMIN/OPERATOR/VIEWER)`, `UNIQUE(tenant_id, user_id)` |
 | `sessions` | 1 | `id`, `user_id`, `token_hash UNIQUE`, `active_tenant_id`, `expires_at`, `idle_expires_at`, `revoked_at`, `ip`, `user_agent`; `ix(user_id)` |
+
+As built: `tenants` is isolated by its own `id`; `users` and `sessions` are global (listed in
+`testing-catalog.ts`); `audit_logs.tenant_id` is nullable for platform events, which applications can
+insert but not read, and the application role cannot update or delete audit rows. `sessions` stores
+only the SHA-256 of the token.
 
 **Roles/permissions tables are intentionally omitted.** Four fixed roles with a code-defined
 permission matrix ([SECURITY.md](SECURITY.md) §4) cover Phases 1–5; `roles`/`permissions` tables are

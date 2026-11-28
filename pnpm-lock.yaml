@@ -384,6 +384,9 @@ importers:
       '@growthpilot/config':
         specifier: workspace:*
         version: link:../config
+      '@growthpilot/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@growthpilot/shared':
         specifier: workspace:*
         version: link:../shared
