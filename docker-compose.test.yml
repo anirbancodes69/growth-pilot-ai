@@ -8,7 +8,8 @@
 # the network, which is `internal` (no internet access). Dependencies are
 # installed beforehand by `make test`. See docs/TESTING_STRATEGY.md.
 #
-# Usage:  make test
+# Usage:  make test        (unit, integration, contract)
+#         make test-e2e    (Playwright against the production api and web images)
 
 name: growthpilot-test
 
@@ -93,6 +94,81 @@ services:
       redis-test:
         condition: service_healthy
       mailpit-test:
+        condition: service_healthy
+    networks:
+      - test
+
+  # ---- End-to-end (profile e2e): production images + a real browser -------
+  api-e2e:
+    profiles: ["e2e"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/node-service/Dockerfile
+      args:
+        APP: "@growthpilot/api"
+    image: growthpilot/api:e2e
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      DATABASE_URL: postgres://growthpilot_test:growthpilot_test_only@postgres-test:5432/growthpilot_test
+      REDIS_URL: redis://redis-test:6379
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+    networks:
+      - test
+
+  web-e2e:
+    profiles: ["e2e"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web/Dockerfile
+    image: growthpilot/web:e2e
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/apps/web/.next/cache:uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      API_BASE_URL: http://api-e2e:3001
+    depends_on:
+      api-e2e:
+        condition: service_healthy
+    networks:
+      - test
+
+  e2e-runner:
+    profiles: ["e2e"]
+    # Browser version must match @playwright/test in tests/package.json.
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    working_dir: /workspace/tests
+    command: ["node_modules/.bin/playwright", "test"]
+    environment:
+      HOME: /tmp
+      CI: "${CI-}"
+      E2E_BASE_URL: http://web-e2e:3000
+    volumes:
+      - ./:/workspace:ro
+    depends_on:
+      web-e2e:
         condition: service_healthy
     networks:
       - test

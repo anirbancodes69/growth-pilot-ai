@@ -46,7 +46,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** DOCKER_ARCHITECTURE §0 status, LOCAL_DEVELOPMENT.
 
 ### GP-1.03 — Web container skeleton (Next.js + Tailwind)
-- **Status:** READY · **Depends on:** GP-1.01
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.01
 - **Scope:** `apps/web` Next.js App Router + Tailwind, dev + runtime targets, health route, API base URL config.
 - **Acceptance:** http://127.0.0.1:3000 serves the shell in dev with hot reload; production build succeeds in Docker.
 - **Tests:** build in CI; smoke Playwright test (placeholder page renders) once GP-1.05 exists.

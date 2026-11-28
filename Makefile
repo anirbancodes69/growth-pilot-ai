@@ -90,6 +90,14 @@ test: ## Unit, integration and contract tests in the isolated test stack
 	$(COMPOSE_TEST) --profile runner down --remove-orphans; \
 	exit $$rc
 
+.PHONY: test-e2e
+test-e2e: ## Browser tests against the production api and web images (offline stack)
+	$(TOOLBOX) sh -c '$(PNPM_SYNC)'
+	@rc=0; $(COMPOSE_TEST) --profile e2e run --rm --build e2e-runner || rc=$$?; \
+	if [ $$rc -ne 0 ]; then $(COMPOSE_TEST) --profile e2e logs --tail=50 api-e2e web-e2e; fi; \
+	$(COMPOSE_TEST) --profile e2e --profile runner down --remove-orphans; \
+	exit $$rc
+
 .PHONY: secrets-scan
 secrets-scan: ## Scan the Git history for secrets (gitleaks)
 	$(COMPOSE) --profile tools run --rm gitleaks
@@ -137,6 +145,7 @@ images: ## Build the production images
 	  docker build -f infrastructure/docker/node-service/Dockerfile \
 	    --build-arg APP=@growthpilot/$$service -t growthpilot/$$service:local . ; \
 	done
+	docker build -f infrastructure/docker/web/Dockerfile -t growthpilot/web:local .
 
 # ---------------------------------------------------------------------------
 # Validation

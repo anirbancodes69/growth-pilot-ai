@@ -36,3 +36,5 @@ jobs:
         run: make test
       - name: Build production images
         run: make images
+      - name: End-to-end tests
+        run: make test-e2e

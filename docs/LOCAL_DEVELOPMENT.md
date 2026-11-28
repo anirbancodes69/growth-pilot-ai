@@ -32,10 +32,11 @@ Optional: `cp .env.example .env` to override ports or credentials (local-only va
 | Redis | `127.0.0.1:6379` | none (dev) |
 | Mailpit UI | http://127.0.0.1:8025 | — |
 | Mailpit SMTP | `127.0.0.1:1025` | any |
+| Web UI | http://127.0.0.1:3000 | — |
 | API health | http://127.0.0.1:3001/health/ready | — |
 
 The same command runs the one-off `deps` service (installs dependencies; shows `Exited (0)`), then
-`api` (http://127.0.0.1:3001), `agent-runtime` and `scheduler` with hot reload. In watch mode a service
+`web` (http://127.0.0.1:3000), `api` (http://127.0.0.1:3001), `agent-runtime` and `scheduler` with hot reload. In watch mode a service
 with invalid configuration logs the failing variables and waits for a file change; its health check fails.
 
 ## 3. Command reference
@@ -57,6 +58,7 @@ with invalid configuration logs the failing variables and waits for a file chang
 | `make lint` | ESLint (type-aware) + Prettier check, inside Docker | no |
 | `make format` | Apply Prettier formatting | rewrites files |
 | `make typecheck` | `tsc` for every workspace via Turborepo, inside Docker | no |
+| `make test-e2e` | Playwright browser tests against production images (first run downloads a ~2 GB image) | no (ephemeral data) |
 | `make images` | Build the production images (nothing is deployed) | no |
 | `make test-unit` | Unit tests (Vitest) for every workspace; no database needed | no |
 | `make tools-shell` | Shell in the toolbox (node, pnpm, turbo available) | no |

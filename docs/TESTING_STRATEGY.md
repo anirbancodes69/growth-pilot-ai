@@ -75,10 +75,11 @@ stored per agent version; a version bump must not regress eval scores beyond tol
 
 Implemented in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (runs on pull requests and
 pushes to `main`/`develop`): `make config` → `ci-lint` (actionlint) → `secrets-scan` (gitleaks) →
-`lint` → `typecheck` → `test`.
+`lint` → `typecheck` → `test` → `images` → `test-e2e` (Playwright smoke tests in `tests/e2e/`,
+run against the production `web` and `api` images).
 
 Added by later tasks: production image build + vulnerability scan (GP-1.24), end-to-end tests
-(GP-1.03 smoke test; journeys in GP-1.22), contract compatibility check (GP-1.10).
+(journeys in GP-1.22), contract compatibility check (GP-1.10).
 
 Coverage targets: policy engine and task state machine ≥ 95% branches; overall packages ≥ 80% lines
 (excluding generated code), enforced once those modules exist. Coverage is a signal, not the goal.

@@ -48,6 +48,7 @@ export function createEslintConfig({ tsconfigRootDir }) {
         '**/.next/**',
         '**/.turbo/**',
         '**/coverage/**',
+        '**/next-env.d.ts',
         'docs/**',
         '.claude/**',
       ],
