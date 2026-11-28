@@ -102,14 +102,14 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** EVENT_CONTRACTS, API_DESIGN.
 
 ### GP-1.11 — Execution and control schema
-- **Status:** READY · **Depends on:** GP-1.07
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.07
 - **Scope:** `agents`, `agent_versions`, `tenant_agent_configs`, `workflow_runs`, `tasks`, `agent_executions`, `execution_steps`, `tool_calls`, `policy_decisions`, `approvals`, `events`, `event_consumptions`, `usage_records`, `schedules` (DATABASE_DESIGN §4.2–4.3).
 - **Acceptance:** migrations apply; all tenant tables under RLS; required indexes exist.
 - **Tests:** isolation suite covers new tables automatically; constraint tests (dedupe key uniqueness, attempt uniqueness).
 - **Docs:** DATABASE_DESIGN.
 
 ### GP-1.12 — Agent SDK
-- **Status:** NOT_STARTED · **Depends on:** GP-1.10
+- **Status:** READY · **Depends on:** GP-1.10
 - **Scope:** `defineAgent()`, `Tool` interface + action classes, `ExecutionContext`, `LlmProvider` interface; `AnthropicProvider` (official `@anthropic-ai/sdk`, structured outputs, `tool_choice: auto`, explicit effort, refusal handling, streaming, prompt-caching layout, usage capture); `FakeLlmProvider`; untrusted-content wrapper; prompt file loading + hashing.
 - **Acceptance:** an agent can be defined and run against the fake provider in a unit test end-to-end (tool call → result → structured final output validated).
 - **Tests:** unit tests incl. schema → JSON Schema compatibility with structured outputs; refusal path; parallel tool results in one message.
@@ -152,7 +152,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 ### GP-1.18 — Scheduler service
 - **Status:** NOT_STARTED · **Depends on:** GP-1.16, GP-1.17
-- **Scope:** leader election (advisory lock), lease reaper, reconciler (Redis loss), retry dispatcher, cron engine over `schedules`, approval expiry, retention job skeleton.
+- **Scope:** retention privileges (DATABASE_DESIGN §4.3 "As built"); leader election (advisory lock), lease reaper, reconciler (Redis loss), retry dispatcher, cron engine over `schedules`, approval expiry, retention job skeleton.
 - **Acceptance:** Redis `FLUSHALL` during a run → all QUEUED tasks re-enqueued and completed; only one active scheduler with two replicas.
 - **Tests:** integration recovery tests.
 - **Docs:** ORCHESTRATION §11.

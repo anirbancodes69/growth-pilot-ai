@@ -7,7 +7,7 @@
 | Milestone | Phase | Status | Tasks done / total | Notes |
 |---|---|---|---|---|
 | M0 Foundation | 0 | COMPLETED | 8 / 8 | Docs, ADRs, Docker infra verified |
-| M1 Core platform | 1 | IN_PROGRESS | 6 / 24 | GP-1.01 merged (PR #1); GP-1.02–1.06 done, in review (PR #3, CI green); GP-1.07 and GP-1.10 READY |
+| M1 Core platform | 1 | IN_PROGRESS | 11 / 24 | GP-1.01–1.06 merged; GP-1.07–1.11 on a feature branch; GP-1.12 READY |
 | M2 MVP (v0.1.0) | 2 | NOT_STARTED | 0 / 14 | GP-2.02 blocked on OD-002; GP-2.12 on OD-005 |
 | M3 Sales workflows | 3 | NOT_STARTED | epics | Needs OD-003, OD-007, OD-011 |
 | M4 Commercial workflows | 4 | NOT_STARTED | epics | |
@@ -26,6 +26,7 @@
 | R-06 | Lead quality too low to win clients | Medium | High | Evidence requirements, eval sets, operator overrides feed calibration | Founder | Open |
 | R-07 | Over-engineering slows delivery for a solo operator | Medium | Medium | Modular monolith, deferred Temporal/K8s/Prometheus, diagnostic agent instead of framework-first | Engineering | Open |
 | R-08 | Self-built orchestration has subtle recovery bugs | Medium | Medium | CAS state machine, chaos tests, Temporal revisit triggers | Engineering | Open |
+| R-11 | Cross-tenant system jobs (relay, reaper) cannot use `SECURITY DEFINER` under forced RLS; a careless workaround would weaken isolation | Medium | High | ADR in GP-1.17 before building the relay; narrow role and column-limited access | Engineering | Open |
 | R-09 | Gmail restricted scopes require costly verification for SaaS | High (for SaaS) | Medium | Single-tenant internal use first; evaluate alternatives in OD-003 | Founder | Open |
 | R-10 | Model/API behaviour changes (model retirements, API drift) | Medium | Medium | Model IDs in config, provider interface, eval gates on version bumps | Engineering | Open |
 

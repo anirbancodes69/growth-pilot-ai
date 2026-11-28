@@ -5,7 +5,14 @@ import type pg from 'pg';
  * Tables that are not owned by a tenant. Adding to this list removes a table from
  * every isolation check, so each entry needs a reason in docs/DATABASE_DESIGN.md.
  */
-export const GLOBAL_TABLES: readonly string[] = ['users', 'sessions'];
+export const GLOBAL_TABLES: readonly string[] = [
+  // Accounts and sign-ins span tenants; auth module only.
+  'users',
+  'sessions',
+  // The platform's agent registry is the same for every tenant.
+  'agents',
+  'agent_versions',
+];
 
 /** Tenant tables whose tenant_id may be NULL (platform-level records). */
 export const NULLABLE_TENANT_TABLES: readonly string[] = ['audit_logs'];

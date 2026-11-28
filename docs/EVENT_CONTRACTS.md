@@ -76,7 +76,7 @@ the outbox append API checks `eventType ∈ producer.emits` (agents declare `emi
   out-of-order events (use `occurredAt` and current DB state, not event order, to decide).
 - **Retries:** event-router failures retry with backoff (max 10); then the consumption is marked
   `FAILED` and appears on the dead-letter dashboard.
-- **Duplicates:** consumers dedupe on `(event_id, consumer)` in `event_consumptions`; downstream task
+- **Duplicates:** consumers dedupe on `(tenant_id, event_id, consumer)` in `event_consumptions`; downstream task
   creation additionally dedupes on `dedupe_key`.
 - **Retention:** events retained 2 years (they double as the domain event log); published flag
   enables relay cleanup without deletion.

@@ -7,9 +7,9 @@ their websites, qualify leads with evidence, run outreach under policy, manage r
 proposals and analyse what works. Agents run independently and are governed by a central control plane
 (registry, tasks, policy engine, budgets, approvals), with every execution observable and auditable.
 
-> **Status: Phase 1 (core platform) in progress.** The development stack runs: web shell, API health
-> endpoints, worker processes, database roles and migrations. No production agent or business feature
-> exists yet. See [docs/CURRENT.md](docs/CURRENT.md).
+> **Status: Phase 1 (core platform) in progress.** The development stack runs with sign-in, tenants,
+> role-based access and a tenant-isolated database for agent execution state. No production agent or
+> business feature exists yet. See [docs/CURRENT.md](docs/CURRENT.md).
 
 ## Quick start
 
@@ -23,7 +23,7 @@ make ps                          # all services healthy (deps and migrate exit 0
 ```
 
 Then open http://127.0.0.1:3000 (web) or http://127.0.0.1:3001/health/ready (API). Run `make test`,
-`make lint` and `make typecheck` — all inside Docker. Details: [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md).
+`make lint` and `make typecheck` — all inside Docker. `make seed` creates a local development login. Details: [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md).
 
 ## Production agents
 

@@ -71,7 +71,7 @@ budget: notify. At 100%: stop new work at that level (`BUDGET_EXHAUSTED`), never
 ## 6. Tracking
 
 - **Per call:** `usage_records` row with tokens by type (input, output, cache read, cache write),
-  model, unit price, cost, price source.
+  model, price per million units, cost, price source.
 - **Per execution / task / run / agent / tenant:** aggregates (materialised daily for dashboards).
 - **Unit economics:** cost per qualified lead, per sent message, per proposal, per won deal (Growth Analyst, Phase 4).
 
