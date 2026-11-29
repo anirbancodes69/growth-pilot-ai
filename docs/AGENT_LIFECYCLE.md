@@ -1,6 +1,6 @@
 # GrowthPilot AI — Agent Task & Execution Lifecycle
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** task, execution and approval state machines; retries; recovery; cancellation
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** task and execution lifecycle IMPLEMENTED (GP-1.14–1.16); approval resolution and reaper DOCUMENTED · **Authoritative for:** task, execution and approval state machines; retries; recovery; cancellation
 
 Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [runbooks/stuck-or-dead-lettered-tasks.md](runbooks/stuck-or-dead-lettered-tasks.md)
 
@@ -20,8 +20,9 @@ Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) · [ORCHESTRATION.md](OR
 
 `agent_executions` fulfils the role of "task attempts"; there is no separate `task_attempts` table.
 
-Workflow run statuses: `PENDING`, `RUNNING`, `SUCCEEDED`, `FAILED`, `CANCELLED` (transition rules are
-defined with the task service, GP-1.14).
+Workflow run statuses are derived from the run's tasks whenever one changes: `PENDING` until a task
+is first attempted, `RUNNING` while any task is unfinished, then `FAILED` if any task failed or was
+dead-lettered, `CANCELLED` if all were cancelled, otherwise `SUCCEEDED`. Cancelling a run is final.
 
 ## 2. Agent task state machine
 
@@ -44,6 +45,7 @@ stateDiagram-v2
   RUNNING --> CANCELLED: cooperative cancel at checkpoint
   RETRY_SCHEDULED --> CANCELLED
   DEAD_LETTERED --> QUEUED: manual retry (operator)
+  DEAD_LETTERED --> CANCELLED: discarded (operator)
   FAILED --> QUEUED: manual retry (operator)
   SUCCEEDED --> [*]
   CANCELLED --> [*]
@@ -63,8 +65,8 @@ stateDiagram-v2
 
 \* Terminal for automation; an operator may manually retry (creates a new execution, same task).
 
-All transitions go through `TaskService.transition(taskId, from, to)` which performs a
-**compare-and-set** (`UPDATE … WHERE id=$1 AND status=$from`). A transition that loses the race is a
+Allowed transitions are declared once (`TASK_TRANSITIONS`, `@growthpilot/control-plane`). Every change
+is made under a row lock or as a **compare-and-set** (`UPDATE … WHERE id=$1 AND status=$from`). A transition that loses the race is a
 no-op — this is the core of concurrency safety.
 
 ## 3. Execution lifecycle
@@ -91,6 +93,10 @@ Execution statuses: `RUNNING`, `SUCCEEDED`, `FAILED`, `TIMED_OUT`, `CANCELLED`, 
 | Lease | 60 s, heartbeat every 20 s | Reaper marks execution `ABANDONED`, task back to `QUEUED` (counts as an attempt) |
 | Approval wait | Tenant policy (default 7 days) | Approval `EXPIRED` → task `CANCELLED` (reason recorded) |
 
+A resumed attempt continues the recorded turns of the preceding interrupted or retryably failed
+attempts of the same agent version. After a non-retryable failure, or a version change, the
+conversation starts afresh.
+
 ## 5. Failure classification & retries
 
 | Class | Examples | Handling |
@@ -115,7 +121,7 @@ and resume from the last checkpoint rather than restarting from scratch.
 
 | Failure | Recovery |
 |---|---|
-| Worker process crash | Lease expires → reaper → `QUEUED` → another worker resumes from checkpoint |
+| Worker process crash | Lease expires → another worker takes the redelivered job, marks the old execution `ABANDONED` and resumes from the checkpoint (IMPLEMENTED); the reaper (GP-1.18) covers a lost job |
 | Whole host restart | Same as above after containers restart (`restart: unless-stopped`) |
 | Redis data loss | Reconciler re-enqueues every `QUEUED`/due `RETRY_SCHEDULED` task from PostgreSQL |
 | Duplicate job delivery | CAS claim fails for the duplicate; it is acked and dropped |

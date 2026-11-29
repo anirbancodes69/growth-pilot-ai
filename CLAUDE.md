@@ -27,7 +27,7 @@ anything from `.claude/` into application code.
 
 ## Current state
 
-Phase 1 in progress (GP-1.01–1.11 done). Check `docs/CURRENT.md` and `docs/TASKS.md` before
+Phase 1 in progress (GP-1.01–1.16 done). Check `docs/CURRENT.md` and `docs/TASKS.md` before
 starting work. Do not claim features exist that are only documented.
 
 ## Architecture essentials
@@ -44,7 +44,7 @@ starting work. Do not claim features exist that are only documented.
 
 ```
 apps/web  apps/api  services/agent-runtime  services/scheduler  services/web-inspector
-packages/{config,shared,platform,testing,db,contracts,policy,agent-sdk,agents,integrations}   (first six exist)
+packages/{config,shared,platform,testing,db,contracts,policy,control-plane,agent-sdk,agents,integrations}   (all but integrations exist)
 infrastructure/docker  tests/{integration,contract,e2e,evaluation}  docs/  .claude/  scripts/
 ```
 

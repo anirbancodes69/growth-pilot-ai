@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 import { agentKeySchema, microsSchema, timestampSchema, uuidSchema } from '../common.js';
-import { TASK_STATUSES, WORKFLOW_RUN_STATUSES } from '../enums.js';
+import { EXECUTION_STATUSES, TASK_STATUSES, WORKFLOW_RUN_STATUSES } from '../enums.js';
 
-/** Request and response contracts for tasks and workflow runs (implemented in GP-1.14). */
+/** Request and response contracts for tasks and workflow runs. */
 export const createTaskRequestSchema = z.strictObject({
   agentKey: agentKeySchema,
   /** Validated again against the agent's own input schema. */
@@ -45,3 +45,66 @@ export const workflowRunResponseSchema = z.object({
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });
+
+const errorSummarySchema = z.object({
+  name: z.string(),
+  message: z.string(),
+  retryable: z.boolean(),
+});
+
+export const executionSummarySchema = z.object({
+  id: uuidSchema,
+  attempt: z.number().int().min(1),
+  status: z.enum(EXECUTION_STATUSES),
+  startedAt: timestampSchema,
+  finishedAt: timestampSchema.nullable(),
+  inputTokens: z.number().int().min(0),
+  outputTokens: z.number().int().min(0),
+  error: errorSummarySchema.nullable(),
+});
+
+export const taskDetailResponseSchema = taskResponseSchema.extend({
+  cancelRequested: z.boolean(),
+  lastError: errorSummarySchema.nullable(),
+  executions: z.array(executionSummarySchema),
+});
+
+const pageLimit = z.coerce.number().int().min(1).max(200).default(50);
+const cursor = z.string().min(1).max(100).optional();
+
+export const listTasksQuerySchema = z.strictObject({
+  status: z.enum(TASK_STATUSES).optional(),
+  agentKey: agentKeySchema.optional(),
+  workflowRunId: uuidSchema.optional(),
+  limit: pageLimit,
+  cursor,
+});
+
+export const taskListResponseSchema = z.object({
+  data: z.array(taskResponseSchema),
+  nextCursor: z.string().nullable(),
+});
+
+export const listWorkflowRunsQuerySchema = z.strictObject({
+  status: z.enum(WORKFLOW_RUN_STATUSES).optional(),
+  limit: pageLimit,
+  cursor,
+});
+
+export const workflowRunListResponseSchema = z.object({
+  data: z.array(workflowRunResponseSchema),
+  nextCursor: z.string().nullable(),
+});
+
+export const workflowRunDetailResponseSchema = workflowRunResponseSchema.extend({
+  tasks: z.array(taskResponseSchema),
+});
+
+export type CreateTaskRequest = z.output<typeof createTaskRequestSchema>;
+export type CreateWorkflowRunRequest = z.output<typeof createWorkflowRunRequestSchema>;
+export type TaskResponse = z.infer<typeof taskResponseSchema>;
+export type TaskDetailResponse = z.infer<typeof taskDetailResponseSchema>;
+export type ListTasksQuery = z.output<typeof listTasksQuerySchema>;
+export type WorkflowRunResponse = z.infer<typeof workflowRunResponseSchema>;
+export type WorkflowRunDetailResponse = z.infer<typeof workflowRunDetailResponseSchema>;
+export type ListWorkflowRunsQuery = z.output<typeof listWorkflowRunsQuerySchema>;

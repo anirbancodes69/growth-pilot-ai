@@ -51,6 +51,24 @@ curl -s -b cookies.txt http://127.0.0.1:3001/api/v1/auth/me
 
 Delete `cookies.txt` afterwards; it holds a live session token.
 
+### Run the diagnostic agent (GP-1.16)
+
+Signed in as above and with a tenant (`make seed` creates one for `owner@growthpilot.test`):
+
+```sh
+curl -s -c cookies.txt -X POST http://127.0.0.1:3001/api/v1/auth/login \
+  -H 'content-type: application/json' \
+  -d '{"email":"owner@growthpilot.test","password":"growthpilot-local-dev"}'
+CSRF=$(awk '$6=="gp_csrf"{print $7}' cookies.txt)
+curl -s -b cookies.txt -X POST http://127.0.0.1:3001/api/v1/workflow-runs \
+  -H 'content-type: application/json' -H "x-csrf-token: $CSRF" -H "idempotency-key: demo-$(date +%s)" \
+  -d '{"kind":"diagnostic_run","input":{"message":"hello","steps":2},"budgetMicros":"1000000"}'
+curl -s -b cookies.txt http://127.0.0.1:3001/api/v1/tasks
+```
+
+Input options: `fail` (`once`, `always`, `refuse`), `delayMs`, `requestApproval`. No model or API key
+is used.
+
 ## 3. Command reference
 
 | Command | Effect | Destructive? |

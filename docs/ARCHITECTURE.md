@@ -1,6 +1,6 @@
 # GrowthPilot AI — System Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** components, boundaries, tech stack, cross-cutting design
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** core platform partly IMPLEMENTED (see CURRENT.md) · **Authoritative for:** components, boundaries, tech stack, cross-cutting design
 
 Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [SECURITY.md](SECURITY.md) · [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) · [DECISIONS.md](DECISIONS.md)
 
@@ -105,6 +105,7 @@ packages/
   testing/              test-stack config, polling and contract-snapshot helpers
   contracts/            Zod schemas: event envelope + events, API DTOs, agent I/O, error format
   db/                   Drizzle schema, migrations, tenant-scoped transaction helper
+  control-plane/        Agent registry, task service, tool gateway (shared by api and workers)
   policy/               Policy engine (pure, deterministic, heavily tested)
   agent-sdk/            defineAgent(), Tool interface, LlmProvider interface + Anthropic/fake providers, execution context
   agents/               Production agent definitions (one folder per agent key)

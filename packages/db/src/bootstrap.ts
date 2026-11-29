@@ -57,9 +57,9 @@ export async function bootstrapDatabase({ adminUrl, passwords }: BootstrapOption
 
     const current = await client.query<{ name: string }>('select current_database() as name');
     const database = client.escapeIdentifier(current.rows[0]?.name ?? '');
-    const { owner, app, readonly } = DATABASE_ROLES;
+    const { owner, app, worker, readonly } = DATABASE_ROLES;
     await client.query(`grant connect, create on database ${database} to ${owner}`);
-    await client.query(`grant connect on database ${database} to ${app}, ${readonly}`);
+    await client.query(`grant connect on database ${database} to ${app}, ${worker}, ${readonly}`);
     await client.query(`grant usage, create on schema public to ${owner} with grant option`);
   } finally {
     await client.end();

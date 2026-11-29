@@ -1,6 +1,12 @@
 import type { z } from 'zod';
 
 import {
+  agentListResponseSchema,
+  agentResponseSchema,
+  agentVersionListResponseSchema,
+  updateAgentConfigRequestSchema,
+} from './api/agents.js';
+import {
   loginRequestSchema,
   loginResponseSchema,
   registerRequestSchema,
@@ -10,7 +16,13 @@ import {
 import {
   createTaskRequestSchema,
   createWorkflowRunRequestSchema,
+  listTasksQuerySchema,
+  listWorkflowRunsQuerySchema,
+  taskDetailResponseSchema,
+  taskListResponseSchema,
   taskResponseSchema,
+  workflowRunDetailResponseSchema,
+  workflowRunListResponseSchema,
   workflowRunResponseSchema,
 } from './api/tasks.js';
 import {
@@ -53,8 +65,18 @@ export const PUBLISHED_CONTRACTS: readonly PublishedContract[] = [
   api('create-tenant.response', createTenantResponseSchema, 'output'),
   api('update-tenant.request', updateTenantRequestSchema, 'input'),
   api('tenant.response', tenantResponseSchema, 'output'),
+  api('agent.response', agentResponseSchema, 'output'),
+  api('agent-list.response', agentListResponseSchema, 'output'),
+  api('agent-version-list.response', agentVersionListResponseSchema, 'output'),
+  api('update-agent-config.request', updateAgentConfigRequestSchema, 'input'),
   api('create-task.request', createTaskRequestSchema, 'input'),
   api('task.response', taskResponseSchema, 'output'),
   api('create-workflow-run.request', createWorkflowRunRequestSchema, 'input'),
   api('workflow-run.response', workflowRunResponseSchema, 'output'),
+  api('list-tasks.query', listTasksQuerySchema, 'input'),
+  api('task-detail.response', taskDetailResponseSchema, 'output'),
+  api('task-list.response', taskListResponseSchema, 'output'),
+  api('list-workflow-runs.query', listWorkflowRunsQuerySchema, 'input'),
+  api('workflow-run-detail.response', workflowRunDetailResponseSchema, 'output'),
+  api('workflow-run-list.response', workflowRunListResponseSchema, 'output'),
 ];

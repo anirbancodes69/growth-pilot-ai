@@ -9,7 +9,7 @@
     "node": ">=26.13.1 <27"
   },
   "scripts": {
-    "lint": "eslint . && prettier --check .",
+    "lint": "NODE_OPTIONS=--max-old-space-size=4096 eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "turbo run typecheck build",
     "test": "vitest run",

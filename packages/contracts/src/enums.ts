@@ -108,4 +108,5 @@ export const ENTITY_TYPES = [
 export type Role = (typeof ROLES)[number];
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 export type ActionClass = (typeof ACTION_CLASSES)[number];
+export type PolicyDecisionKind = (typeof POLICY_DECISIONS)[number];
 export type EntityType = (typeof ENTITY_TYPES)[number];

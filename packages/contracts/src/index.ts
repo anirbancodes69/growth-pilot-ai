@@ -1,3 +1,4 @@
+export * from './api/agents.js';
 export * from './api/auth.js';
 export * from './api/tasks.js';
 export * from './api/tenants.js';

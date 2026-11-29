@@ -21,8 +21,8 @@ describe('password hashing', () => {
   });
 
   it('treats visually identical Unicode forms as the same password', async () => {
-    const stored = await hashPassword('café passphrase');
-    await expect(verifyPassword('café passphrase', stored)).resolves.toBe(true);
+    const stored = await hashPassword('caf\u00E9 passphrase');
+    await expect(verifyPassword('cafe\u0301 passphrase', stored)).resolves.toBe(true);
   });
 
   it.each(['', 'plaintext', '$argon2i$v=19$m=1,t=1,p=1$YWJj$YWJj'])(

@@ -14,7 +14,7 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DA
 | Tenant context | Derived from the session's active membership. Clients send `X-Tenant-Id`; the API verifies it matches an active membership for the user and rejects mismatches (403). Tenant ID is never trusted from a body |
 | Authentication | Server-side session; `gp_session` cookie: `HttpOnly; Secure; SameSite=Lax; Path=/` (Secure relaxed only on `localhost` in dev) |
 | CSRF | `X-CSRF-Token` (value of the `gp_csrf` cookie, verified against the session) on authenticated state-changing requests; JSON bodies only; `SameSite` and `Origin` checks ([SECURITY.md](SECURITY.md) §3) |
-| Idempotency | `Idempotency-Key` header accepted (and required for workflow-run and task creation); replays return the stored response for 24 h |
+| Idempotency | `Idempotency-Key` header required for workflow-run and task creation; replays return the stored response for 24 h; reuse for a different request returns `IDEMPOTENCY_MISMATCH` |
 | Pagination | Cursor-based: `?limit=50&cursor=<opaque>` → `{ data: [...], nextCursor }`; max limit 200 |
 | Filtering/sorting | Explicit allow-listed query params per endpoint (`?status=RUNNING&agentKey=prospecting&sort=-createdAt`) |
 | Rate limits | Per IP for auth endpoints; per user+tenant for others; `429` with `Retry-After` |
@@ -61,16 +61,16 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 
 | Method & path | Purpose | Roles | Phase |
 |---|---|---|---|
-| `GET /agents` | Registry: agents, current versions, capabilities, tools, health | V | 1 |
+| `GET /agents` | Registry: agents, current versions, capabilities, tools, tenant settings (health arrives with GP-1.21) | V | 1 |
 | `GET /agents/{key}` · `GET /agents/{key}/versions` | Detail & version history | V | 1 |
-| `PATCH /agents/{key}/config` | Enable/disable, autonomy override, budget, tool restrictions | O,A | 1 |
+| `PATCH /agents/{key}/config` | Enable/disable, autonomy override (only 1 until Phase 3), daily budget, disabled tools, pinned version | O,A | 1 |
 | `POST /workflow-runs` | Start a workflow run (e.g. `prospecting_run`) | O,A,P | 2 (`diagnostic_run` in 1) |
 | `GET /workflow-runs` · `GET /workflow-runs/{id}` | List/detail incl. task graph, spend | V | 1 |
 | `POST /workflow-runs/{id}/cancel` | Cancel run and descendants | O,A,P | 1 |
 | `POST /tasks` | Create a single agent task | O,A,P | 1 |
 | `GET /tasks` · `GET /tasks/{id}` | List/detail (status, attempts, output) | V | 1 |
 | `POST /tasks/{id}/cancel` · `POST /tasks/{id}/retry` | Cancel; manual retry of FAILED/DEAD_LETTERED | O,A,P | 1 |
-| `GET /executions/{id}` · `GET /executions/{id}/steps` | Execution detail, steps, tool calls, policy decisions, usage | V | 1 |
+| `GET /executions/{id}` · `GET /executions/{id}/steps` | Execution detail, steps, tool calls, policy decisions, usage (GP-1.22; `GET /tasks/{id}` already lists executions) | V | 1 |
 | `GET /approvals?status=PENDING` · `GET /approvals/{id}` | Approval inbox | V | 1 |
 | `POST /approvals/{id}/approve` · `POST /approvals/{id}/reject` | Resolve with reason | O,A,P (action-class dependent; FINANCIAL/CONTRACTUAL: O only) | 1 |
 | `GET /events?correlationId=` | Event log for a run | V | 1 |

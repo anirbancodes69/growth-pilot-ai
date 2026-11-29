@@ -109,63 +109,63 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** DATABASE_DESIGN.
 
 ### GP-1.12 — Agent SDK
-- **Status:** READY · **Depends on:** GP-1.10
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.10
 - **Scope:** `defineAgent()`, `Tool` interface + action classes, `ExecutionContext`, `LlmProvider` interface; `AnthropicProvider` (official `@anthropic-ai/sdk`, structured outputs, `tool_choice: auto`, explicit effort, refusal handling, streaming, prompt-caching layout, usage capture); `FakeLlmProvider`; untrusted-content wrapper; prompt file loading + hashing.
 - **Acceptance:** an agent can be defined and run against the fake provider in a unit test end-to-end (tool call → result → structured final output validated).
 - **Tests:** unit tests incl. schema → JSON Schema compatibility with structured outputs; refusal path; parallel tool results in one message.
 - **Docs:** AGENT_ARCHITECTURE §2–3.
 
 ### GP-1.13 — Agent registry
-- **Status:** NOT_STARTED · **Depends on:** GP-1.11, GP-1.12
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.11, GP-1.12
 - **Scope:** sync code definitions → `agents`/`agent_versions` at runtime start (immutable versions; mismatch for same version = startup error); `GET /agents`, `GET /agents/{key}`, `PATCH /agents/{key}/config`.
 - **Acceptance:** PRD MVP criterion 3 (for agents present).
 - **Tests:** integration: sync idempotency, version immutability, tenant config.
 - **Docs:** AGENT_ARCHITECTURE, API_DESIGN.
 
 ### GP-1.14 — Task service and workflow runs
-- **Status:** NOT_STARTED · **Depends on:** GP-1.11, GP-1.13
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.11, GP-1.13
 - **Scope:** create task/run (validation against agent input schema, dedupe, depth, run caps), CAS transitions, cancel (incl. transitive), manual retry; REST endpoints with idempotency keys.
 - **Acceptance:** PRD MVP criterion 4 (diagnostic run); FR-TASK-1/2/3/6.
 - **Tests:** state-machine unit tests (all transitions); concurrency test for CAS; idempotent creation.
 - **Docs:** AGENT_LIFECYCLE, API_DESIGN.
 
 ### GP-1.15 — Policy engine and Tool Gateway
-- **Status:** NOT_STARTED · **Depends on:** GP-1.11, GP-1.12
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.11, GP-1.12
 - **Scope:** `packages/policy` per AUTONOMY_POLICY §4 (pure, default deny, hard rules, scopes, `POLICY_VERSION`); Tool Gateway that loads facts, evaluates, persists `policy_decisions`, executes with idempotency keys, records `tool_calls`.
 - **Acceptance:** SEC-AC-4, SEC-AC-5.
 - **Tests:** table-driven rule tests; property tests (never escalates; hard rules never ALLOW); gateway integration.
 - **Docs:** AUTONOMY_POLICY.
 
 ### GP-1.16 — Agent runtime worker
-- **Status:** NOT_STARTED · **Depends on:** GP-1.14, GP-1.15
-- **Scope:** a separate database role for worker processes without access to `users` or `sessions` (SECURITY §15 SR-01); BullMQ consumers per `agent.<key>` (respect `AGENT_QUEUES`), claim/lease/heartbeat, execution loop with checkpoints, resume from steps, timeouts, cooperative cancellation, retry classification, graceful shutdown.
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.14, GP-1.15
+- **Scope:** a separate database role for worker processes without access to `users` or `sessions` (SECURITY §15 SR-01, ADR-0019); BullMQ consumers per `agent.<key>` (respect `AGENT_QUEUES`), claim/lease/heartbeat, execution loop with checkpoints, resume from steps, timeouts, cooperative cancellation, retry classification, graceful shutdown.
 - **Acceptance:** FR-TASK-4/5; MVP criteria 9 & 13 for the diagnostic agent.
 - **Tests:** integration: happy path, retryable failure → retry, non-retryable → FAILED, exhausted → DEAD_LETTERED, cancel mid-run, kill worker → resume.
 - **Docs:** AGENT_LIFECYCLE, ORCHESTRATION.
 
 ### GP-1.17 — Outbox relay and event router
-- **Status:** NOT_STARTED · **Depends on:** GP-1.10, GP-1.14
-- **Scope:** ADR for the cross-tenant read the relay needs under forced RLS (DATABASE_DESIGN §2.4); `events` append API (producer check), relay (SKIP LOCKED batches), `events` queue, router with subscriptions, `event_consumptions` dedupe, failure handling.
+- **Status:** READY · **Depends on:** GP-1.10, GP-1.14
+- **Scope:** ADR for the cross-tenant read the relay needs under forced RLS (DATABASE_DESIGN §2.4); agent-requested tasks (`tasks.request`) with policy check and cycle guard (entity column on `tasks`); `events` append API (producer check), relay (SKIP LOCKED batches), `events` queue, router with subscriptions, `event_consumptions` dedupe, failure handling.
 - **Acceptance:** FR-EVT-1; duplicate delivery produces one downstream task.
 - **Tests:** integration: transactional atomicity (rollback → no event), duplicate publish, out-of-order tolerance.
 - **Docs:** EVENT_CONTRACTS, ORCHESTRATION §4.
 
 ### GP-1.18 — Scheduler service
 - **Status:** NOT_STARTED · **Depends on:** GP-1.16, GP-1.17
-- **Scope:** retention privileges (DATABASE_DESIGN §4.3 "As built"); leader election (advisory lock), lease reaper, reconciler (Redis loss), retry dispatcher, cron engine over `schedules`, approval expiry, retention job skeleton.
+- **Scope:** narrow the worker grant on `schedules` (SR-15); retention privileges (DATABASE_DESIGN §4.3 "As built"); leader election (advisory lock), lease reaper, reconciler (Redis loss), retry dispatcher, cron engine over `schedules`, approval expiry, retention job skeleton.
 - **Acceptance:** Redis `FLUSHALL` during a run → all QUEUED tasks re-enqueued and completed; only one active scheduler with two replicas.
 - **Tests:** integration recovery tests.
 - **Docs:** ORCHESTRATION §11.
 
 ### GP-1.19 — Approvals
-- **Status:** NOT_STARTED · **Depends on:** GP-1.15, GP-1.16
-- **Scope:** approval creation from REQUIRE_APPROVAL, payload hash binding, approve/reject endpoints (role by action class), resume/cancel task, expiry, audit.
+- **Status:** READY · **Depends on:** GP-1.15, GP-1.16
+- **Scope:** compare the input when a recorded call ID is reused (SR-16); approve/reject endpoints (role by action class), resume/cancel task, expiry, audit. (Approval creation, payload-hash binding and gateway handling of resolved approvals delivered in GP-1.15.)
 - **Acceptance:** FR-APR-1/2 using diagnostic agent's approval-requiring test tool.
 - **Tests:** integration: approve → resumes from checkpoint; reject → CANCELLED; tampered payload → new approval required.
 - **Docs:** AGENT_LIFECYCLE §8, API_DESIGN.
 
 ### GP-1.20 — Usage tracking and budgets
-- **Status:** NOT_STARTED · **Depends on:** GP-1.16
+- **Status:** READY · **Depends on:** GP-1.16
 - **Scope:** pricing table with provenance, `usage_records`, reserve/commit at execution/run/tenant levels, 80%/100% handling, `GET /usage`.
 - **Acceptance:** FR-USE-1, FR-BUD-1.
 - **Tests:** unit (arithmetic), integration (run stops at budget, no partial side effects).
@@ -187,14 +187,14 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 ### GP-1.23 — Diagnostic agent and Phase 1 end-to-end
 - **Status:** NOT_STARTED · **Depends on:** GP-1.16–GP-1.22
-- **Scope:** `system_diagnostic` agent (fake tools incl. one approval-requiring tool and one flaky tool); e2e + chaos tests (kill runtime, restart Redis).
+- **Scope:** extend the `system_diagnostic` agent (basic version with an approval-requiring tool delivered in GP-1.13; add a flaky tool); e2e + chaos tests (kill runtime, restart Redis).
 - **Acceptance:** Phase 1 exit criteria (DEVELOPMENT_ROADMAP).
 - **Tests:** e2e + recovery suite in `make test` (chaos nightly).
 - **Docs:** CURRENT, PROJECT_STATUS, CHANGELOG.
 
 ### GP-1.24 — Production image hardening and prod Compose draft
-- **Status:** NOT_STARTED · **Depends on:** GP-1.02, GP-1.03
-- **Scope:** HSTS at the proxy and `__Host-` cookie prefix (SECURITY §15); pinned digests, read-only rootfs, resource limits, Redis auth, `docker-compose.prod.yml` (no mounts, internal backend network, secrets files, log driver), image scan in CI.
+- **Status:** READY · **Depends on:** GP-1.02, GP-1.03
+- **Scope:** task-creation rate limit (SR-13), restrict `system_diagnostic` in production (SR-14), reject NUL characters at the API (SR-17); HSTS at the proxy and `__Host-` cookie prefix (SECURITY §15); pinned digests, read-only rootfs, resource limits, Redis auth, `docker-compose.prod.yml` (no mounts, internal backend network, secrets files, log driver), image scan in CI.
 - **Acceptance:** prod Compose starts locally with production images; SEC-AC-8/9.
 - **Tests:** compose lint script; image scan; non-root/read-only checks.
 - **Docs:** DOCKER_ARCHITECTURE §6, CONTAINER_SECURITY, DEPLOYMENT.

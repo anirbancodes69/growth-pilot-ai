@@ -2,6 +2,9 @@
 
 **Applies from:** Phase 1 (GP-1.16+) · **Last reviewed:** 2026-11-28 · Background: [../AGENT_LIFECYCLE.md](../AGENT_LIFECYCLE.md), [../ORCHESTRATION.md](../ORCHESTRATION.md)
 
+> Until the scheduler's reconciler exists (GP-1.18), a task whose queue job is lost stays `QUEUED` or
+> `RETRY_SCHEDULED`. Cancel it and create it again.
+
 ## 1. Triage
 
 | Observation | Likely cause | Check |

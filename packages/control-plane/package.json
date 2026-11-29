@@ -1,0 +1,43 @@
+{
+  "name": "@growthpilot/control-plane",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Control plane: agent registry, task service, tool gateway",
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@growthpilot/agent-sdk": "workspace:*",
+    "@growthpilot/contracts": "workspace:*",
+    "@growthpilot/db": "workspace:*",
+    "@growthpilot/policy": "workspace:*",
+    "@growthpilot/shared": "workspace:*",
+    "bullmq": "6.7.10",
+    "drizzle-orm": "0.45.4",
+    "ioredis": "6.1.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@growthpilot/agents": "workspace:*",
+    "@growthpilot/config": "workspace:*",
+    "@growthpilot/testing": "workspace:*",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}
