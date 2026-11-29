@@ -415,6 +415,7 @@ describe('asking for a task', () => {
         tenantId,
         executionId: options.executionId,
         workflowRunId: null,
+        rootTaskId: options.taskId,
         agent,
         lease: { taskId: options.taskId, owner: options.leaseOwner },
         signal: new AbortController().signal,

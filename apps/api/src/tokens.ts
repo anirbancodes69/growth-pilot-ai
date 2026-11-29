@@ -6,3 +6,4 @@ export const REDIS = Symbol('REDIS');
 export const AUTH_SETTINGS = Symbol('AUTH_SETTINGS');
 export const CLOCK = Symbol('CLOCK');
 export const TASK_SERVICE = Symbol('TASK_SERVICE');
+export const APPROVAL_SERVICE = Symbol('APPROVAL_SERVICE');

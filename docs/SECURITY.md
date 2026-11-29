@@ -60,7 +60,7 @@ change (FR-AUTH-3) and no MFA; consider the `__Host-` cookie prefix. Behind a re
 | Create workflow runs / tasks, cancel, retry | ✓ | ✓ | ✓ | |
 | Review leads | ✓ | ✓ | ✓ | |
 | Approve INTERNAL/EXTERNAL_COMMUNICATION approvals | ✓ | ✓ | ✓ | |
-| Approve FINANCIAL / CONTRACTUAL / pricing exceptions | ✓ | | | |
+| Approve FINANCIAL / CONTRACTUAL / IRREVERSIBLE / pricing exceptions | ✓ | | | |
 | Configure agents, budgets, autonomy (≤ L1) | ✓ | ✓ | | |
 | Authorise campaigns (L2), enable L3 | ✓ | | | |
 | Manage integrations | ✓ | ✓ | | |
@@ -195,7 +195,7 @@ vulnerabilities reported on this date). **This is not an independent review.**
 | SR-13 | Medium | Task creation has no rate limit and spending limits are not enforced; with a real model, cost is bounded only per execution | Open: GP-1.20, GP-1.24. Keep `LLM_PROVIDER=simulated` for untrusted users until then |
 | SR-14 | Low | Every tenant can run `system_diagnostic` with delays and forced failures, occupying worker slots | Open: restrict in production, GP-1.24 |
 | SR-15 | Low | The worker role may update every column of `schedules`, including what a schedule runs (nothing reads schedules yet) | Open: narrow the grant in GP-1.18 |
-| SR-16 | Low | A reused model call ID returns the recorded result without comparing the input. The Claude API issues unique IDs; the simulated provider repeats them when a conversation starts afresh | Open: GP-1.19 |
+| SR-16 | Low | A reused model call ID returns the recorded result without comparing the input. The Claude API issues unique IDs; the simulated provider repeats them when a conversation starts afresh | Fixed in GP-1.19: tool and input are compared; test |
 | SR-17 | Low | By inspection, not reproduced: a NUL character in task input or output cannot be stored as `jsonb`, giving a server error instead of a validation error | Open: GP-1.24 |
 | SR-18 | Low | By inspection, not reproduced: model-provider errors are logged with their cause, whose message may quote response text | Open: review before the first real model use |
 

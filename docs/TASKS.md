@@ -158,7 +158,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** ORCHESTRATION §11.
 
 ### GP-1.19 — Approvals
-- **Status:** READY · **Depends on:** GP-1.15, GP-1.16
+- **Status:** COMPLETED (2026-11-30) · **Depends on:** GP-1.15, GP-1.16
 - **Scope:** compare the input when a recorded call ID is reused (SR-16); approve/reject endpoints (role by action class), resume/cancel task, expiry, audit. (Approval creation, payload-hash binding and gateway handling of resolved approvals delivered in GP-1.15.)
 - **Acceptance:** FR-APR-1/2 using diagnostic agent's approval-requiring test tool.
 - **Tests:** integration: approve → resumes from checkpoint; reject → CANCELLED; tampered payload → new approval required.

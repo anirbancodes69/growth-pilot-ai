@@ -26,6 +26,7 @@ import {
 } from '@growthpilot/shared';
 import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 
+import { appendEvent, APPROVAL_PRODUCER } from './events.js';
 import { requestHash, withIdempotency } from './idempotency.js';
 import {
   decodeCursor,
@@ -562,7 +563,7 @@ export class TaskService {
       )
       .returning({ id: tasks.id });
     if (cancelled.length > 0) {
-      await tx
+      const withdrawn = await tx
         .update(approvals)
         .set({ status: 'CANCELLED', resolvedAt: now })
         .where(
@@ -573,7 +574,24 @@ export class TaskService {
             ),
             eq(approvals.status, 'PENDING'),
           ),
-        );
+        )
+        .returning({ id: approvals.id, tenantId: approvals.tenantId, taskId: approvals.taskId });
+      for (const approval of withdrawn) {
+        const [task] = await tx.select().from(tasks).where(eq(tasks.id, approval.taskId));
+        if (!task) continue;
+        await appendEvent(tx, {
+          tenantId: approval.tenantId,
+          producer: APPROVAL_PRODUCER,
+          draft: {
+            eventType: 'APPROVAL_RESOLVED',
+            schemaVersion: 1,
+            entityRefs: [{ type: 'approval', id: approval.id }],
+            payload: { approvalId: approval.id, decision: 'CANCELLED', taskId: task.id },
+          },
+          correlationId: task.workflowRunId ?? task.rootTaskId,
+          causationId: task.id,
+        });
+      }
     }
   }
 

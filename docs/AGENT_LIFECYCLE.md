@@ -1,6 +1,6 @@
 # GrowthPilot AI — Agent Task & Execution Lifecycle
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** task and execution lifecycle IMPLEMENTED (GP-1.14–1.16); approval resolution and reaper DOCUMENTED · **Authoritative for:** task, execution and approval state machines; retries; recovery; cancellation
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** task, execution and approval lifecycle IMPLEMENTED (GP-1.14–1.19); expiry job and reaper DOCUMENTED · **Authoritative for:** task, execution and approval state machines; retries; recovery; cancellation
 
 Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [runbooks/stuck-or-dead-lettered-tasks.md](runbooks/stuck-or-dead-lettered-tasks.md)
 
@@ -135,3 +135,16 @@ and resume from the last checkpoint rather than restarting from scratch.
 (tool key, validated input, preview), the policy decision that required it, requester (agent +
 execution), approver, decision reason and timestamps. Approval applies only to that exact action
 payload (hash-bound); if the agent's input changes, a new approval is required.
+
+**As built (GP-1.19).** `GET /approvals` and `GET /approvals/{id}` show the exact action, the agent
+and version, and the policy reason. `approve` and `reject` require a reason. The decision, the task's
+next state, `APPROVAL_RESOLVED` and the audit entry commit together; a resumed task is then queued.
+
+| Situation | Result |
+|---|---|
+| Approved, nothing else pending | Task `QUEUED`; it resumes from its checkpoint, and the pause does not use up an attempt |
+| Rejected or expired | Task `CANCELLED` (`ApprovalNotGranted`); the waiting call is recorded as `DENIED` |
+| Decided before the execution has recorded that it paused | The task moves on when the execution ends |
+| Decided after the expiry time | The approval is recorded `EXPIRED` and the request is refused |
+| Stored action no longer matches its hash | Refused |
+| Task cancelled | Pending approvals become `CANCELLED` |

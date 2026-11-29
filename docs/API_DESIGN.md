@@ -1,6 +1,6 @@
 # GrowthPilot AI — API Design
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** conventions partly IMPLEMENTED; see CURRENT.md · **Authoritative for:** REST conventions, auth transport, error format, resource catalogue
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** conventions partly IMPLEMENTED; see CURRENT.md · **Authoritative for:** REST conventions, auth transport, error format, resource catalogue
 
 Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md)
 
@@ -71,8 +71,8 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 | `GET /tasks` · `GET /tasks/{id}` | List/detail (status, attempts, output) | V | 1 |
 | `POST /tasks/{id}/cancel` · `POST /tasks/{id}/retry` | Cancel; manual retry of FAILED/DEAD_LETTERED | O,A,P | 1 |
 | `GET /executions/{id}` · `GET /executions/{id}/steps` | Execution detail, steps, tool calls, policy decisions, usage (GP-1.22; `GET /tasks/{id}` already lists executions) | V | 1 |
-| `GET /approvals?status=PENDING` · `GET /approvals/{id}` | Approval inbox | V | 1 |
-| `POST /approvals/{id}/approve` · `POST /approvals/{id}/reject` | Resolve with reason | O,A,P (action-class dependent; FINANCIAL/CONTRACTUAL: O only) | 1 |
+| `GET /approvals?status=PENDING` · `GET /approvals/{id}` | Approval inbox: action, agent, policy reason, whether the caller may decide | V | 1 |
+| `POST /approvals/{id}/approve` · `POST /approvals/{id}/reject` | Resolve with `{ reason }`; `409` if already decided or expired | O,A,P (`FINANCIAL`, `CONTRACTUAL`, `IRREVERSIBLE`, pricing exceptions: O only) | 1 |
 | `GET /events?correlationId=` | Event log for a run | V | 1 |
 | `GET /monitoring/agents` · `GET /monitoring/queues` | Health, success rate, latency, queue depth, cost | V | 1 |
 | `GET /usage?from&to&groupBy=agent` | Usage & cost | O,A | 1 |

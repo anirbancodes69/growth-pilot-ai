@@ -20,8 +20,9 @@ import {
 import { AppError, InternalError, uuidv7, type Clock, type Logger } from '@growthpilot/shared';
 import { and, desc, eq } from 'drizzle-orm';
 
+import { approvalPayloadHash } from './approvals.js';
+import { appendEvent, APPROVAL_PRODUCER } from './events.js';
 import { assertLease, type Lease } from './lease.js';
-import { canonicalJson, sha256Hex } from './registry.js';
 import { assessFollowUp } from './task-guards.js';
 import type { TaskService } from './task-service.js';
 
@@ -68,6 +69,7 @@ export interface GatewayExecution {
   readonly tenantId: string;
   readonly executionId: string;
   readonly workflowRunId: string | null;
+  readonly rootTaskId: string;
   readonly agent: AgentDefinition;
   readonly lease: Lease;
   readonly signal: AbortSignal;
@@ -135,7 +137,7 @@ export class ToolGateway {
       input,
       execution.tenantId,
     );
-    const payloadHash = sha256Hex(canonicalJson({ tool: tool.key, input }));
+    const payloadHash = approvalPayloadHash({ tool: tool.key, input });
 
     const prepared = await withTenant(
       this.dependencies.database.db,
@@ -148,6 +150,14 @@ export class ToolGateway {
           .where(eq(toolCalls.idempotencyKey, idempotencyKey))
           .for('update');
         if (existing) {
+          // A recorded result answers only the call that produced it.
+          const recorded = approvalPayloadHash({ tool: existing.toolKey, input: existing.input });
+          if (recorded !== payloadHash) {
+            return {
+              run: false,
+              outcome: result('This call ID was already used for a different action.', true),
+            };
+          }
           return this.resume(tx, execution, tool, existing, { risk, input, payloadHash });
         }
 
@@ -181,6 +191,7 @@ export class ToolGateway {
 
         const approvalId = uuidv7();
         const now = this.dependencies.clock();
+        const expiresAt = new Date(now + APPROVAL_LIFETIME_MS);
         await tx.insert(approvals).values({
           id: approvalId,
           tenantId: execution.tenantId,
@@ -191,7 +202,24 @@ export class ToolGateway {
           actionPayload: { tool: tool.key, input },
           payloadHash,
           requestedAt: new Date(now),
-          expiresAt: new Date(now + APPROVAL_LIFETIME_MS),
+          expiresAt,
+        });
+        await appendEvent(tx, {
+          tenantId: execution.tenantId,
+          producer: APPROVAL_PRODUCER,
+          draft: {
+            eventType: 'APPROVAL_REQUESTED',
+            schemaVersion: 1,
+            entityRefs: [{ type: 'approval', id: approvalId }],
+            payload: {
+              approvalId,
+              actionClass: tool.actionClass,
+              subjectRef: { type: 'tool_call', id: callRowId },
+              expiresAt: expiresAt.toISOString(),
+            },
+          },
+          correlationId: execution.workflowRunId ?? execution.rootTaskId,
+          causationId: execution.lease.taskId,
         });
         return { run: false, outcome: { kind: 'approval_required', approvalId } };
       },

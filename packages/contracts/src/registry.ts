@@ -7,6 +7,12 @@ import {
   updateAgentConfigRequestSchema,
 } from './api/agents.js';
 import {
+  approvalListResponseSchema,
+  approvalResponseSchema,
+  listApprovalsQuerySchema,
+  resolveApprovalRequestSchema,
+} from './api/approvals.js';
+import {
   loginRequestSchema,
   loginResponseSchema,
   registerRequestSchema,
@@ -79,4 +85,8 @@ export const PUBLISHED_CONTRACTS: readonly PublishedContract[] = [
   api('list-workflow-runs.query', listWorkflowRunsQuerySchema, 'input'),
   api('workflow-run-detail.response', workflowRunDetailResponseSchema, 'output'),
   api('workflow-run-list.response', workflowRunListResponseSchema, 'output'),
+  api('approval.response', approvalResponseSchema, 'output'),
+  api('approval-list.response', approvalListResponseSchema, 'output'),
+  api('list-approvals.query', listApprovalsQuerySchema, 'input'),
+  api('resolve-approval.request', resolveApprovalRequestSchema, 'input'),
 ];

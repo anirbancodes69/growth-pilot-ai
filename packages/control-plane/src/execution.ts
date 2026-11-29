@@ -6,6 +6,7 @@ import { AppError, InternalError, RateLimitedError, uuidv7 } from '@growthpilot/
 import { and, asc, desc, eq, gt, ne, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 
+import { afterApprovals, NOT_APPROVED, refuseWaitingCalls } from './approvals.js';
 import { appendEvent } from './events.js';
 import { assertLease, type Lease } from './lease.js';
 import { refreshRunStatus } from './run-status.js';
@@ -425,10 +426,19 @@ export function endExecution(
         return finish('SUCCEEDED', { status: 'SUCCEEDED' }, { output: ending.output });
       case 'cancelled':
         return finish('CANCELLED', { status: 'CANCELLED' });
-      case 'suspended':
-        return row.cancelRequestedAt
-          ? finish('CANCELLED', { status: 'CANCELLED' })
-          : finish('SUSPENDED', { status: 'WAITING_APPROVAL' });
+      case 'suspended': {
+        if (row.cancelRequestedAt) return finish('CANCELLED', { status: 'CANCELLED' });
+        // A person may have decided while the execution was still pausing.
+        const next = await afterApprovals(tx, task.taskId);
+        if (next === 'RESUME') {
+          return finish('SUSPENDED', { status: 'QUEUED' }, { maxAttempts: row.maxAttempts + 1 });
+        }
+        if (next === 'CANCEL') {
+          await refuseWaitingCalls(tx, task.taskId);
+          return finish('SUSPENDED', { status: 'CANCELLED' }, {}, NOT_APPROVED);
+        }
+        return finish('SUSPENDED', { status: 'WAITING_APPROVAL' });
+      }
       case 'released':
         return row.cancelRequestedAt
           ? finish('CANCELLED', { status: 'CANCELLED' })

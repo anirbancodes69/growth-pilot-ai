@@ -6,6 +6,7 @@ import { createSimulatedProvider } from '@growthpilot/agent-sdk';
 import { AGENTS, SUBSCRIPTIONS } from '@growthpilot/agents';
 import {
   agentQueueName,
+  ApprovalService,
   createEventQueue,
   createTaskQueue,
   relayEvents,
@@ -99,6 +100,13 @@ async function start(options: Partial<RuntimeOptions> = {}): Promise<AgentRuntim
 
 const actor = { kind: 'system', id: 'test' } as const;
 
+const ownerOf = async (tenant: string) =>
+  (
+    await rows<{ user_id: string }>('select user_id from memberships where tenant_id = $1', [
+      tenant,
+    ])
+  )[0]?.user_id ?? '';
+
 async function createRun(input: object): Promise<{ runId: string; taskId: string }> {
   const run = await service.createWorkflowRun(
     tenantId,
@@ -179,6 +187,43 @@ describe('running a task', () => {
     const done = await waitForStatus(taskId, 'SUCCEEDED');
     expect(done.executions).toHaveLength(1);
     expect(await echoCalls(taskId)).toHaveLength(1);
+  });
+
+  it.each([
+    ['APPROVED', 'SUCCEEDED'],
+    ['REJECTED', 'CANCELLED'],
+  ] as const)('after a payment is %s the task ends %s', async (outcome, status) => {
+    await start();
+    const { taskId } = await createRun({ message: 'pay', steps: 2, requestApproval: true });
+    await waitForStatus(taskId, 'WAITING_APPROVAL');
+    const approvals = new ApprovalService({
+      database: appDatabase,
+      dispatch: (tenant, id) => service.dispatch(tenant, id),
+      clock: Date.now,
+    });
+    const owner = { userId: await ownerOf(tenantId), role: 'OWNER' } as const;
+    const [pending] = (
+      await approvals.list(tenantId, { status: 'PENDING', limit: 10 }, owner)
+    ).data.filter((approval) => approval.taskId === taskId);
+
+    await approvals.resolve(tenantId, pending?.id ?? '', outcome, 'checked', owner);
+    const done = await waitForStatus(taskId, status);
+
+    // Nothing done before the pause was repeated.
+    expect(await echoCalls(taskId)).toHaveLength(2);
+    if (outcome === 'APPROVED') {
+      expect(done.output).toEqual({ echoed: ['pay (1)', 'pay (2)'], completed: true });
+      expect(done.executions.map((execution) => execution.status)).toEqual([
+        'SUSPENDED',
+        'SUCCEEDED',
+      ]);
+    }
+    const payments = await rows<{ status: string }>(
+      `select c.status from tool_calls c join agent_executions e on e.id = c.execution_id
+        where e.task_id = $1 and c.tool_key = 'diagnostic.simulate_payment'`,
+      [taskId],
+    );
+    expect(payments).toEqual([{ status: outcome === 'APPROVED' ? 'SUCCEEDED' : 'DENIED' }]);
   });
 
   it('follows events and task requests until the chain ends', async () => {

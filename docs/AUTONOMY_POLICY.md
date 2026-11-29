@@ -1,6 +1,6 @@
 # GrowthPilot AI — Autonomy & Policy Engine
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** policy engine and Tool Gateway IMPLEMENTED (GP-1.15); campaigns, recipient rules and approval resolution DOCUMENTED · **Authoritative for:** autonomy levels, approval requirements, policy engine semantics
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** policy engine, Tool Gateway and approval resolution IMPLEMENTED (GP-1.15, 1.19); campaigns and recipient rules DOCUMENTED · **Authoritative for:** autonomy levels, approval requirements, policy engine semantics
 
 Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) §4 · [SECURITY.md](SECURITY.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [ADR-0008](decisions/0008-central-policy-engine.md)
 
@@ -116,6 +116,9 @@ engine exhaustively unit-testable (table-driven tests per rule; property tests f
   governed by role permissions and the Task Service's validation.
 - A recorded call that is about to run again (after approval or interruption) is decided again; an
   approval is bound to the payload hash and never overrides a denial that applies now.
+- Only an owner may decide `FINANCIAL`, `CONTRACTUAL`, `IRREVERSIBLE` and pricing-exception
+  approvals; operators and administrators may decide the others.
+- A recorded call answers only the same tool and input; a reused call ID with anything else is refused.
 - An interrupted or timed-out call with effects that is not idempotent is **never repeated**: the task
   fails for a person to check.
 

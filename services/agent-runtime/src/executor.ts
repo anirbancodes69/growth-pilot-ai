@@ -167,6 +167,7 @@ export class TaskExecutor {
             tenantId: task.tenantId,
             executionId: task.executionId,
             workflowRunId: task.workflowRunId,
+            rootTaskId: task.rootTaskId,
             agent,
             lease: task.lease,
             signal,

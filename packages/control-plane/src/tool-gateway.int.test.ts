@@ -113,6 +113,7 @@ beforeEach(async () => {
     tenantId: tenant.tenantId,
     executionId: tenant.executionId,
     workflowRunId: tenant.workflowRunId,
+    rootTaskId: tenant.taskId,
     agent,
     lease: { taskId: tenant.taskId, owner: 'me' },
     signal: controller.signal,
@@ -300,9 +301,22 @@ describe('approval', () => {
     await invoke(call);
     await resolve(call, 'APPROVED');
     await expect(invoke({ ...call, input: { value: '999999' } })).resolves.toMatchObject({
-      content: 'The action differs from the one that was approved.',
+      content: 'This call ID was already used for a different action.',
     });
     expect(executed).toEqual([]);
+    // The approval still covers exactly what was approved.
+    await invoke(call);
+    expect(executed).toEqual(['test.pay:100']);
+  });
+
+  it('does not answer a different call with a recorded result', async () => {
+    const call = callOf(tools.read, 'first');
+    await invoke(call);
+    await expect(invoke({ ...call, input: { value: 'second' } })).resolves.toMatchObject({
+      content: 'This call ID was already used for a different action.',
+      isError: true,
+    });
+    expect(executed).toEqual(['test.read:first']);
   });
 
   it('still applies denials that arose after the approval', async () => {
