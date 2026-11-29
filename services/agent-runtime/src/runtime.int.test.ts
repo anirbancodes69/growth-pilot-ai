@@ -447,7 +447,7 @@ describe('approval', () => {
       { id: expect.any(String) as string, status: 'PENDING', action_class: 'FINANCIAL' },
     ]);
 
-    // The approval API arrives in GP-1.19; this performs its effect.
+    // Performs the effect of an approval directly, without the approval service.
     await admin.query(
       "update approvals set status = 'APPROVED', resolved_at = now() where task_id = $1",
       [taskId],

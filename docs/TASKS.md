@@ -1,6 +1,6 @@
 # GrowthPilot AI — Engineering Task Backlog
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Authoritative for:** engineering task IDs, scope, dependencies, acceptance, status
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Authoritative for:** engineering task IDs, scope, dependencies, acceptance, status
 
 Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) · [CURRENT.md](CURRENT.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md)
 
@@ -179,7 +179,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** OBSERVABILITY.
 
 ### GP-1.22 — Operator web UI (Phase 1 scope)
-- **Status:** NOT_STARTED · **Depends on:** GP-1.03, GP-1.09, GP-1.13, GP-1.14, GP-1.19, GP-1.21
+- **Status:** READY · **Depends on:** GP-1.03, GP-1.09, GP-1.13, GP-1.14, GP-1.19, GP-1.21
 - **Scope:** login/register, tenant creation, agents list/config, workflow runs + task graph, execution detail (steps, tool calls, policy decisions, tokens, cost), approvals inbox, dead-letter view, agent health dashboard.
 - **Acceptance:** MVP criteria 10 & 14 for diagnostic runs.
 - **Tests:** Playwright journeys.
