@@ -17,7 +17,7 @@ import type { EnqueueRequest, TaskQueue } from './queue.js';
 import { syncAgentDefinitions } from './registry.js';
 import { relayEvents } from './relay.js';
 import { routeEvent } from './router.js';
-import { MAX_TASK_DEPTH } from './task-guards.js';
+import { MAX_CHAIN_TASKS, MAX_TASK_DEPTH } from './task-guards.js';
 import { TaskService } from './task-service.js';
 import { ToolGateway } from './tool-gateway.js';
 
@@ -470,6 +470,39 @@ describe('asking for a task', () => {
     await admin.query('update workflow_runs set max_tasks = 1 where id = $1', [parent.runId]);
     const outcome = await requestTask(request, parent);
     expect(outcome).toMatchObject({ content: 'Denied by policy: LOOP_GUARD' });
+  });
+
+  it('limits how far a chain outside any run can fan out', async () => {
+    const created = await service.createTask(
+      tenantId,
+      { agentKey: agent.key, input: { message: 'root' } },
+      `key-${uuidv7()}`,
+      actor,
+    );
+    const follow = (index: number) =>
+      workerService.createFollowUp(
+        tenantId,
+        {
+          parentTaskId: created.id,
+          agentKey: agent.key,
+          input: { message: 'child' },
+          dedupeKey: `fan:${String(index)}`,
+        },
+        { kind: 'agent', id: agent.key },
+      );
+    await admin.query(
+      `insert into tasks (id, tenant_id, agent_key, input, parent_task_id, root_task_id, depth,
+         max_attempts, created_by_kind)
+       select gen_random_uuid(), $1, $2, '{}', $3, $3, 1, 3, 'agent' from generate_series(1, $4)`,
+      [tenantId, agent.key, created.id, MAX_CHAIN_TASKS - 3],
+    );
+    // Two places remain, however many ask at once.
+    const outcomes = await Promise.allSettled([1, 2, 3, 4, 5].map(follow));
+
+    expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(2);
+    expect(await rows('select 1 from tasks where root_task_id = $1', [created.id])).toHaveLength(
+      MAX_CHAIN_TASKS,
+    );
   });
 
   it.each([

@@ -183,6 +183,32 @@ retries, platform-admin access. Execution history (steps, tool calls, policy dec
 
 ## 15. Review log
 
+### 2026-11-30 — GP-1.17 to GP-1.21 (events, approvals, scheduler, budgets, observability)
+
+Method: `/security-review-checklist` run by the same Claude Code session that wrote the code, with
+privilege tests on the database, a licence listing of new packages and `pnpm audit --prod` (no known
+vulnerabilities reported on this date). **This is not an independent review.**
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| SR-19 | Medium | A task outside a workflow run could ask for follow-ups that ask for more: depth was limited but not the total, and tenant budgets are unset by default | Fixed: at most 100 tasks per such chain; test |
+| SR-20 | Low | Through SQL, the worker role can start runs and root tasks with a budget of its choosing and reset a run's recorded spend | Accepted ([ADR-0019](decisions/0019-separate-worker-database-role.md)): tenant and agent budgets are computed from append-only usage records |
+| SR-21 | Low | The system role's policy allows deleting any execution step older than 30 days; only the retention query limits it to finished tasks | Accepted: scheduler only, identifiers only |
+| SR-22 | Low | An operator can get an agent paused for their tenant by creating tasks that fail | Accepted: operators may already cancel work; an owner or administrator resumes |
+| SR-23 | Low | A model call that fails or is cancelled part-way is not charged to any budget, though the provider may bill it | Open: set a provider-side limit |
+| SR-24 | Low | An agent chooses the entity of a task it requests, so it can avoid the cycle guard | Accepted: the depth, run and chain limits still apply |
+| SR-25 | Low | The local Jaeger UI has no authentication | Accepted: development only, loopback only, no content in spans |
+
+Checked and found as intended: the system role reads identifiers, states and times only; the worker
+role still cannot approve or reject (it may expire an overdue approval), resume a paused agent,
+change a schedule's target or write in a person's name; new endpoints declare permissions and are
+tenant-scoped; spans and logs carry no inputs, outputs or error messages; the API does not accept a
+client's trace context.
+
+Not reviewed: dependency source code, load and resource exhaustion, prompt-injection behaviour
+against a real model (the Claude API provider has not called the real API), production network and
+host configuration, and the web UI.
+
 ### 2026-11-29 — GP-1.12 to GP-1.16 (agent framework, registry, tasks, policy, runtime)
 
 Method: `/security-review-checklist` run by the same Claude Code session that wrote the code, with

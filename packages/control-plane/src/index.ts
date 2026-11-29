@@ -18,7 +18,7 @@ export {
   type ScheduleTarget,
   type TaskServiceDependencies,
 } from './task-service.js';
-export { assessFollowUp, MAX_TASK_DEPTH, type FollowUp } from './task-guards.js';
+export { assessFollowUp, MAX_CHAIN_TASKS, MAX_TASK_DEPTH, type FollowUp } from './task-guards.js';
 export {
   ApprovalService,
   approvalPayloadHash,

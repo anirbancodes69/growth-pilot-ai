@@ -126,6 +126,7 @@ facts and the policy engine decides; the call is allowed only if **all** hold:
 | Causation chain | Each task stores `parent_task_id`, `root_task_id`, `depth`; events carry `correlation_id` + `causation_id` |
 | Depth limit | Creation rejected when `depth > MAX_DEPTH` |
 | Per-run caps | Max tasks and max cost per workflow run; a wall-clock limit per run is not built |
+| Chain cap | A chain outside any workflow run holds at most 100 tasks |
 | Dedupe keys | Same subscription on same entity cannot create a second task |
 | Cycle check | Creation rejected if the same agent and primary entity already appear in the task's ancestor chain (`tasks.primary_entity_type/id`) |
 | Rate limits | Global and per-tenant concurrency per agent (built). A task-creation rate limit is not built (GP-1.24) |

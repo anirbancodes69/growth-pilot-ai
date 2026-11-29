@@ -37,7 +37,7 @@ import {
 } from './mapping.js';
 import type { TaskQueue } from './queue.js';
 import { refreshRunStatus } from './run-status.js';
-import { assessFollowUp, MAX_TASK_DEPTH, type FollowUp } from './task-guards.js';
+import { assessFollowUp, MAX_CHAIN_TASKS, MAX_TASK_DEPTH, type FollowUp } from './task-guards.js';
 import { currentTraceparent } from './tracing.js';
 import { isFinished } from './task-state.js';
 
@@ -535,6 +535,16 @@ export class TaskService {
       }
       lineage = { parentTaskId: parent.id, rootTaskId: parent.rootTaskId, depth: parent.depth + 1 };
       workflowRunId = parent.workflowRunId;
+      if (!workflowRunId) {
+        // One creator per chain at a time, so that the chain limit is exact.
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtext(${`chain:${tenantId}:${parent.rootTaskId}`}))`,
+        );
+        const size = await tx.$count(tasks, eq(tasks.rootTaskId, parent.rootTaskId));
+        if (size >= MAX_CHAIN_TASKS) {
+          throw new ConflictError('The task chain reached its size limit (loop guard)');
+        }
+      }
     }
     if (workflowRunId) {
       // Locking the run makes the task limit exact under concurrency.

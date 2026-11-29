@@ -8,6 +8,11 @@ const { tasks, tenantAgentConfigs, workflowRuns } = schema;
 
 /** Longest chain of tasks creating tasks. */
 export const MAX_TASK_DEPTH = 6;
+/**
+ * Most tasks one chain may hold when it belongs to no workflow run; a run sets its
+ * own limit. Depth alone does not bound a chain that fans out.
+ */
+export const MAX_CHAIN_TASKS = 100;
 
 export interface FollowUp {
   readonly parentTaskId: string;
@@ -70,6 +75,9 @@ export async function assessFollowUp(
     }
     const count = await tx.$count(tasks, eq(tasks.workflowRunId, parent.workflowRunId));
     if (count >= run.maxTasks) return { kind: 'loop', reason: 'task_limit' };
+  } else {
+    const count = await tx.$count(tasks, eq(tasks.rootTaskId, parent.rootTaskId));
+    if (count >= MAX_CHAIN_TASKS) return { kind: 'loop', reason: 'task_limit' };
   }
 
   const [config] = await tx
