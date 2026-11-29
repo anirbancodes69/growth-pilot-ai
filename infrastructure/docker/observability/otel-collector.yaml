@@ -10,7 +10,7 @@ processors:
     timeout: 1s
 
 exporters:
-  otlp_http/jaeger:
+  otlphttp/jaeger:
     endpoint: http://jaeger:4318
 
 service:
@@ -18,4 +18,4 @@ service:
     traces:
       receivers: [otlp]
       processors: [batch]
-      exporters: [otlp_http/jaeger]
+      exporters: [otlphttp/jaeger]

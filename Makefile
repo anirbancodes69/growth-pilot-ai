@@ -35,6 +35,9 @@ up: ## Build (if needed) and start the dev environment, wait until healthy
 
 .PHONY: observability
 observability: ## Start the dev environment with tracing (Jaeger UI: http://127.0.0.1:16686)
+	@# A bad configuration would otherwise only show as a restarting container.
+	$(COMPOSE) --profile observability run --rm --no-deps otel-collector \
+	  validate --config=/etc/otelcol/config.yaml
 	OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 \
 	$(COMPOSE) --profile observability up --build -d --wait
 
