@@ -10,6 +10,7 @@ import {
   type ClaimedTask,
   type Ended,
   type Ending,
+  type Meter,
 } from '@growthpilot/control-plane';
 import type { Database } from '@growthpilot/db';
 import { InternalError, TimeoutError, type Logger } from '@growthpilot/shared';
@@ -24,6 +25,8 @@ export interface ExecutorDependencies {
   readonly database: Database;
   readonly gateway: ToolGateway;
   readonly models: ModelResolver;
+  /** Limits and records what model calls cost. */
+  readonly meter: Meter;
   readonly workerId: string;
   readonly leaseMs: number;
   readonly logger: Logger;
@@ -146,7 +149,18 @@ export class TaskExecutor {
       throw new InternalError('The stored task input no longer matches the agent’s schema');
     }
     const history: Turn[] = await loadHistory(database, task);
-    const { llm, model } = models(agent, { input: input.data, attempt: task.attempt });
+    const choice = models(agent, { input: input.data, attempt: task.attempt });
+    const { model } = choice;
+    const llm = this.dependencies.meter.wrap(choice.llm, {
+      tenantId: task.tenantId,
+      taskId: task.taskId,
+      rootTaskId: task.rootTaskId,
+      executionId: task.executionId,
+      workflowRunId: task.workflowRunId,
+      agentKey: agent.key,
+      executionLimitMicros: BigInt(agent.limits.maxCostMicros),
+      executionTimeoutMs: agent.limits.timeoutMs,
+    });
 
     let stepNo = 0;
     let lastRecorded = performance.now();

@@ -84,6 +84,8 @@ export const USAGE_UNITS = [
 ] as const;
 export const PRICE_SOURCES = ['VERIFIED', 'ESTIMATED'] as const;
 export const SCHEDULE_TARGET_KINDS = ['workflow_run', 'task'] as const;
+export const BUDGET_SCOPES = ['workflow_run', 'agent_day', 'tenant_month'] as const;
+export const USAGE_GROUPINGS = ['agent', 'model', 'day', 'workflow_run'] as const;
 
 export const ENTITY_TYPES = [
   'tenant',

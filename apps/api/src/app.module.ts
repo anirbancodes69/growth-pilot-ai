@@ -20,6 +20,7 @@ import { TenantAccessService } from './tenants/tenant-access.service.js';
 import { TenantsController } from './tenants/tenants.controller.js';
 import { TenantsService } from './tenants/tenants.service.js';
 import { TasksController, WorkflowRunsController } from './tasks/tasks.controller.js';
+import { UsageController } from './usage/usage.controller.js';
 import {
   APPROVAL_SERVICE,
   AUTH_SETTINGS,
@@ -64,6 +65,7 @@ export class AppModule {
         TasksController,
         WorkflowRunsController,
         ApprovalsController,
+        UsageController,
       ],
       providers: [
         HealthService,

@@ -160,10 +160,11 @@ for the tenant. See [runbooks/stuck-or-dead-lettered-tasks.md](runbooks/stuck-or
 
 ## 10. Budgets (execution side)
 
-Before each model or paid tool call the runtime **reserves** an estimated cost against
-(execution → workflow run → tenant daily/monthly) budgets; after the call it **commits** the actual
-cost from `usage` and releases the remainder. If any reservation fails the execution stops cleanly:
-task `CANCELLED` with reason `BUDGET_EXHAUSTED`, operator notified. See [COST_MODEL.md](COST_MODEL.md) §5.
+Before each model call the runtime **reserves** the worst-case cost against the execution, workflow
+run, agent-day and tenant-month budgets; after the call it **commits** the actual cost from `usage`.
+If a reservation does not fit, no call is made and the task is `CANCELLED`
+(`BudgetExhaustedError`). Follow-up tasks are not created in a run that has spent its budget. See
+[COST_MODEL.md](COST_MODEL.md) §5.
 
 ## 11. Scheduler responsibilities
 

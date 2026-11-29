@@ -21,7 +21,7 @@ import {
   ValidationError,
   type Clock,
 } from '@growthpilot/shared';
-import { and, desc, eq, lt } from 'drizzle-orm';
+import { and, desc, eq, lt, sql } from 'drizzle-orm';
 
 import { appendEvent, APPROVAL_PRODUCER } from './events.js';
 import { decodeCursor, encodeCursor } from './mapping.js';
@@ -302,6 +302,9 @@ export class ApprovalService {
         agentKey: tasks.agentKey,
         agentVersion: agentVersions.version,
         reasonCode: policyDecisions.reasonCode,
+        taskCostMicros: sql<string>`(
+          select coalesce(sum(e.cost_micros), 0)::text from agent_executions e
+           where e.task_id = ${tasks.id})`,
       })
       .from(approvals)
       .innerJoin(tasks, eq(tasks.id, approvals.taskId))
@@ -316,6 +319,7 @@ function toResponse(
     agentKey: string;
     agentVersion: string | null;
     reasonCode: string;
+    taskCostMicros: string;
   },
   viewer: Viewer,
 ): ApprovalResponse {
@@ -329,6 +333,7 @@ function toResponse(
     actionClass: approval.actionClass,
     action: approval.actionPayload as ApprovalResponse['action'],
     reasonCode: row.reasonCode,
+    taskCostMicros: row.taskCostMicros,
     canResolve:
       approval.status === 'PENDING' &&
       mayResolve(viewer.role, approval.actionClass, row.reasonCode),

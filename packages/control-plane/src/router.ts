@@ -28,6 +28,16 @@ export interface RouterDependencies {
   readonly logger: Logger;
 }
 
+/** Assessments that are a policy refusal, and how each is recorded. */
+const REFUSALS: Partial<Record<string, { reasonCode: string; policyId: string }>> = {
+  loop: { reasonCode: 'LOOP_GUARD', policyId: 'deny.loop_guard' },
+  target_disabled: {
+    reasonCode: 'TARGET_AGENT_DISABLED',
+    policyId: 'integrity.delegation_target',
+  },
+  budget_exhausted: { reasonCode: 'BUDGET_EXHAUSTED', policyId: 'deny.budget' },
+};
+
 type EventRow = typeof events.$inferSelect;
 
 const toEnvelope = (row: EventRow): DomainEvent =>
@@ -117,7 +127,8 @@ async function consume(
       dedupeKey: `${consumer}:${wanted.entity.id}:v${String(subscription.schemaVersion)}`,
     };
     const assessment = await assessFollowUp(tx, followUp);
-    if (assessment.kind === 'loop' || assessment.kind === 'target_disabled') {
+    const refusal = assessment.kind in REFUSALS ? REFUSALS[assessment.kind] : undefined;
+    if (refusal) {
       // A deliberate refusal, recorded where policy refusals are looked for.
       await tx.insert(policyDecisions).values({
         id: uuidv7(),
@@ -127,8 +138,8 @@ async function consume(
         actionClass: 'INTERNAL_WRITE',
         resourceRef: { eventId: job.eventId, agentKey },
         decision: 'DENY',
-        reasonCode: assessment.kind === 'loop' ? 'LOOP_GUARD' : 'TARGET_AGENT_DISABLED',
-        policyIds: [assessment.kind === 'loop' ? 'deny.loop_guard' : 'integrity.delegation_target'],
+        reasonCode: refusal.reasonCode,
+        policyIds: [refusal.policyId],
         policyVersion: POLICY_VERSION,
         effectiveAutonomyLevel: 1,
       });

@@ -75,7 +75,7 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 | `POST /approvals/{id}/approve` · `POST /approvals/{id}/reject` | Resolve with `{ reason }`; `409` if already decided or expired | O,A,P (`FINANCIAL`, `CONTRACTUAL`, `IRREVERSIBLE`, pricing exceptions: O only) | 1 |
 | `GET /events?correlationId=` | Event log for a run | V | 1 |
 | `GET /monitoring/agents` · `GET /monitoring/queues` | Health, success rate, latency, queue depth, cost | V | 1 |
-| `GET /usage?from&to&groupBy=agent` | Usage & cost | O,A | 1 |
+| `GET /usage?from&to&groupBy=agent\|model\|day\|workflow_run` | Tokens and cost, default last 30 days, at most 366 | O,A | 1 |
 | `GET/POST/PATCH /schedules` | Recurring runs | O,A | 5 (engine 1) |
 
 ### Business data

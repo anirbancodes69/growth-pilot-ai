@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { approvalRequestedV1, approvalResolvedV1 } from './approval.js';
+import { budgetThresholdReachedV1 } from './budget.js';
 import { diagnosticCompletedV1 } from './diagnostic.js';
 
 /**
@@ -11,6 +12,7 @@ export const EVENT_DEFINITIONS = [
   approvalRequestedV1,
   approvalResolvedV1,
   diagnosticCompletedV1,
+  budgetThresholdReachedV1,
 ] as const;
 
 export const domainEventSchema = z.union(EVENT_DEFINITIONS.map((definition) => definition.schema));

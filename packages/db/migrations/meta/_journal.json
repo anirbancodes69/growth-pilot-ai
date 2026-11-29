@@ -92,6 +92,20 @@
       "when": 1795988699718,
       "tag": "0012_scheduler_security",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795989218098,
+      "tag": "0013_budget_reservations",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795989218376,
+      "tag": "0014_budget_security",
+      "breakpoints": true
     }
   ]
 }

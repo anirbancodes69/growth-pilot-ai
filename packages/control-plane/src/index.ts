@@ -49,6 +49,19 @@ export {
   type Maintenance,
 } from './maintenance.js';
 export { nextRun, runDueSchedules } from './schedules.js';
+export { Meter, estimateInputTokens, type MeterDependencies, type MeterScope } from './metering.js';
+export {
+  costOf,
+  hasPrice,
+  PRICE_BOOK,
+  worstCaseCost,
+  type Cost,
+  type CostLine,
+  type ModelPrice,
+  type PriceBook,
+  type Rates,
+} from './pricing.js';
+export { summarizeUsage } from './usage.js';
 export { canTransition, FINISHED_STATUSES, isFinished, TASK_TRANSITIONS } from './task-state.js';
 export { assertLease, LeaseLostError, type Lease } from './lease.js';
 export {

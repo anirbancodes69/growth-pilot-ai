@@ -171,7 +171,9 @@ export class TaskService {
           ? `Loop guard: ${assessment.reason}`
           : assessment.kind === 'target_disabled'
             ? 'This agent is disabled'
-            : 'The task chain was cancelled',
+            : assessment.kind === 'budget_exhausted'
+              ? 'The workflow run budget is exhausted'
+              : 'The task chain was cancelled',
       );
     }
     const row = await this.insertTask(
@@ -662,6 +664,7 @@ export class TaskService {
         finishedAt: execution.finishedAt?.toISOString() ?? null,
         inputTokens: execution.inputTokens,
         outputTokens: execution.outputTokens,
+        costMicros: execution.costMicros.toString(),
         error: errorSummary(execution.error),
       })),
     };

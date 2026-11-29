@@ -140,6 +140,7 @@ added only when tenant-defined custom roles are required (Phase 6, if demanded).
 | `events` | 1 | `id` (= eventId), `tenant_id`, `event_type`, `schema_version`, `source jsonb`, `correlation_id`, `causation_id`, `entity_refs jsonb`, `payload jsonb`, `occurred_at`, `published_at NULL`. `ix(published_at) WHERE published_at IS NULL`; `ix(tenant_id, correlation_id)`; `ix(tenant_id, event_type, occurred_at)` |
 | `event_consumptions` | 1 | `event_id`, `consumer`, `tenant_id`, `status (PROCESSED/FAILED)`, `attempts`, `last_error`, `PK(tenant_id, event_id, consumer)` |
 | `usage_records` | 1 | `id`, `tenant_id`, `execution_id NULL`, `workflow_run_id NULL`, `agent_key`, `provider`, `resource` (model ID / API), `unit` (`input_token`, `output_token`, `cache_read_token`, `request`, …), `quantity`, `price_per_million_micros` (a single token costs less than one micro), `cost_micros`, `price_source (VERIFIED/ESTIMATED)`, `occurred_at`. `ix(tenant_id, occurred_at)`; `ix(tenant_id, agent_key, occurred_at)` |
+| `budget_reservations` | 1 | `id`, `tenant_id`, `execution_id`, `workflow_run_id NULL`, `agent_key`, `amount_micros`, `expires_at`. Money set aside for calls in progress; the API role may only read |
 | `schedules` | 1 | `id`, `tenant_id`, `cron`, `timezone`, `target_kind`, `target_input jsonb`, `enabled`, `next_run_at`, `last_run_at` |
 | `audit_logs` | 1 | `id`, `tenant_id NULL` (platform events), `actor_kind`, `actor_id`, `action`, `target_ref jsonb`, `metadata jsonb`, `ip`, `occurred_at`. Append-only (app role has INSERT/SELECT only) |
 | `idempotency_keys` | 1 | `tenant_id`, `key`, `request_hash`, `response jsonb`, `expires_at`, `PK(tenant_id, key)` |
@@ -200,7 +201,8 @@ name (migration `0012`).
 |---|---|
 | Create workflow run | `workflow_runs` + root `tasks` + `audit_logs` (dispatch after commit) |
 | Task claim | CAS update on `tasks` + insert `agent_executions` |
-| Step checkpoint | Insert `execution_steps` (+ `tool_calls` status) + `usage_records` |
+| Step checkpoint | Insert `execution_steps` (+ `tool_calls` status) |
+| Model call cost | `usage_records` + execution cost + run spend + reservation removed (before the checkpoint, and even if the lease was lost: the money is spent) |
 | Execution completion | Domain writes (companies/leads/audits/…) + `evidence_items` + `events` + `agent_executions` final + `tasks` status |
 | Approval resolution | `approvals` + `tasks` status + `events (APPROVAL_RESOLVED)` + `audit_logs` |
 | Event consumption | `event_consumptions` + created `tasks` (one transaction per subscription; dispatch after commit) |

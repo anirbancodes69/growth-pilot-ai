@@ -22,6 +22,8 @@ export type FollowUpAssessment =
   | { readonly kind: 'allowed' }
   | { readonly kind: 'loop'; readonly reason: 'depth' | 'cycle' | 'task_limit' }
   | { readonly kind: 'target_disabled' }
+  /** The workflow run has nothing left to spend. */
+  | { readonly kind: 'budget_exhausted' }
   /** The chain was cancelled; nothing further should start. */
   | { readonly kind: 'cancelled' };
 
@@ -59,10 +61,13 @@ export async function assessFollowUp(
 
   if (parent.workflowRunId) {
     const [run] = await tx
-      .select({ status: workflowRuns.status, maxTasks: workflowRuns.maxTasks })
+      .select()
       .from(workflowRuns)
       .where(eq(workflowRuns.id, parent.workflowRunId));
     if (!run || run.status === 'CANCELLED') return { kind: 'cancelled' };
+    if (run.spentMicros > 0n && run.spentMicros >= run.budgetMicros) {
+      return { kind: 'budget_exhausted' };
+    }
     const count = await tx.$count(tasks, eq(tasks.workflowRunId, parent.workflowRunId));
     if (count >= run.maxTasks) return { kind: 'loop', reason: 'task_limit' };
   }

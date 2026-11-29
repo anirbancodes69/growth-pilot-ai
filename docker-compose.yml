@@ -160,7 +160,7 @@ services:
       <<: *node-env
       DATABASE_URL: *worker-database-url
       # `simulated` runs only the diagnostic agent and costs nothing. `anthropic`
-      # calls the Claude API: spending limits are not enforced until GP-1.20.
+      # calls the Claude API and costs money, within the budgets (docs/COST_MODEL.md).
       LLM_PROVIDER: ${LLM_PROVIDER:-simulated}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       LLM_MODEL_FAST: ${LLM_MODEL_FAST:-}

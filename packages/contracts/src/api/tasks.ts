@@ -60,6 +60,7 @@ export const executionSummarySchema = z.object({
   finishedAt: timestampSchema.nullable(),
   inputTokens: z.number().int().min(0),
   outputTokens: z.number().int().min(0),
+  costMicros: microsSchema.optional(),
   error: errorSummarySchema.nullable(),
 });
 

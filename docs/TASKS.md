@@ -165,7 +165,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** AGENT_LIFECYCLE §8, API_DESIGN.
 
 ### GP-1.20 — Usage tracking and budgets
-- **Status:** READY · **Depends on:** GP-1.16
+- **Status:** COMPLETED (2026-11-30) · **Depends on:** GP-1.16
 - **Scope:** pricing table with provenance, `usage_records`, reserve/commit at execution/run/tenant levels, 80%/100% handling, `GET /usage`.
 - **Acceptance:** FR-USE-1, FR-BUD-1.
 - **Tests:** unit (arithmetic), integration (run stops at budget, no partial side effects).

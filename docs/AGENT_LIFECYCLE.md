@@ -62,7 +62,7 @@ stateDiagram-v2
 | `SUCCEEDED` | yes | Output validated and committed |
 | `FAILED` | yes* | Non-retryable failure (bad input, schema violation after repair, refusal, policy hard-deny) |
 | `DEAD_LETTERED` | yes* | Retryable failures exhausted all attempts |
-| `CANCELLED` | yes | Cancelled by operator, rejection, budget exhaustion or parent cancellation |
+| `CANCELLED` | yes | Cancelled by operator, rejection, budget exhaustion (`BudgetExhaustedError`) or parent cancellation |
 
 \* Terminal for automation; an operator may manually retry (creates a new execution, same task).
 

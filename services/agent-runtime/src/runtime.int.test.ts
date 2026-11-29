@@ -276,6 +276,33 @@ describe('running a task', () => {
     await system.close();
   });
 
+  it('stops a run when its budget cannot cover the next model call', async () => {
+    // One micro-USD per output token. A call reserves 2,000 (the agent's output
+    // limit) and the simulated model then reports using 20.
+    const price = { input: 0n, output: 1_000_000n, cacheWrite: 0n, cacheRead: 0n };
+    await start({ prices: { simulated: { rates: price, source: 'ESTIMATED' } } });
+    // Three calls fit; after them, less than one reservation remains.
+    const run = await service.createWorkflowRun(
+      tenantId,
+      { kind: 'diagnostic_run', input: { message: 'poor', steps: 5 }, budgetMicros: '2050' },
+      `key-${uuidv7()}`,
+      actor,
+    );
+    const taskId = run.tasks[0]?.id ?? '';
+    const stopped = await waitForStatus(taskId, 'CANCELLED');
+
+    expect(stopped.lastError).toMatchObject({ name: 'BudgetExhaustedError', retryable: false });
+    const spent = BigInt((await service.getWorkflowRun(tenantId, run.id)).spentMicros);
+    expect(spent).toBe(60n);
+    // Each tool call that was started also finished: nothing was left half done.
+    const calls = await echoCalls(taskId);
+    expect(calls).toHaveLength(3);
+    expect(calls.every((call) => call.status === 'SUCCEEDED')).toBe(true);
+    expect(
+      await rows('select 1 from budget_reservations where tenant_id = $1', [tenantId]),
+    ).toHaveLength(0);
+  });
+
   it('discards a malformed job instead of retrying it forever', async () => {
     await start();
     const raw = new Queue(agentQueueName('system_diagnostic'), { connection: redis, prefix });
@@ -346,7 +373,7 @@ describe('failures', () => {
 
   it('never stores the details of unexpected errors', async () => {
     const leaky: ModelResolver = () => ({
-      model: 'x',
+      model: 'simulated',
       llm: {
         name: 'leaky',
         complete: () => Promise.reject(new Error('connect postgres://u:hunter2@db')),
@@ -366,7 +393,7 @@ describe('failures', () => {
   it('times out an execution and retries it', async () => {
     // A model that never answers.
     const silent: ModelResolver = () => ({
-      model: 'x',
+      model: 'simulated',
       llm: {
         name: 'silent',
         complete: (_request, signal) =>

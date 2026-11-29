@@ -2,7 +2,13 @@
 // write is fenced by the lease, and all lease timing uses the database clock.
 import type { AgentDefinition, Turn } from '@growthpilot/agent-sdk';
 import { schema, withTenant, type Database, type TenantTransaction } from '@growthpilot/db';
-import { AppError, InternalError, RateLimitedError, uuidv7 } from '@growthpilot/shared';
+import {
+  AppError,
+  BudgetExhaustedError,
+  InternalError,
+  RateLimitedError,
+  uuidv7,
+} from '@growthpilot/shared';
 import { and, asc, desc, eq, gt, ne, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 
@@ -472,6 +478,10 @@ export function endExecution(
       case 'failed': {
         if (row.cancelRequestedAt) return finish('CANCELLED', { status: 'CANCELLED' });
         const error = errorRecord(ending.error);
+        // Out of money is a decision to stop, not a fault of the task.
+        if (ending.error instanceof BudgetExhaustedError) {
+          return finish('CANCELLED', { status: 'CANCELLED' }, {}, error);
+        }
         const executionStatus = ending.timedOut ? 'TIMED_OUT' : 'FAILED';
         if (!error.retryable) {
           return finish(executionStatus, { status: 'FAILED' }, {}, error);

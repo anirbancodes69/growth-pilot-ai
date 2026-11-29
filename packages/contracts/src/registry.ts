@@ -37,6 +37,7 @@ import {
   tenantResponseSchema,
   updateTenantRequestSchema,
 } from './api/tenants.js';
+import { usageQuerySchema, usageResponseSchema } from './api/usage.js';
 import { EVENT_DEFINITIONS } from './events/registry.js';
 import { problemDetailsSchema } from './problem.js';
 
@@ -89,4 +90,6 @@ export const PUBLISHED_CONTRACTS: readonly PublishedContract[] = [
   api('approval-list.response', approvalListResponseSchema, 'output'),
   api('list-approvals.query', listApprovalsQuerySchema, 'input'),
   api('resolve-approval.request', resolveApprovalRequestSchema, 'input'),
+  api('usage.query', usageQuerySchema, 'input'),
+  api('usage.response', usageResponseSchema, 'output'),
 ];

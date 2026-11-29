@@ -46,7 +46,7 @@ const models =
       })
     : simulatedModels;
 if (env.LLM_PROVIDER === 'anthropic') {
-  logger.warn('using the Claude API; spending limits are NOT enforced until GP-1.20');
+  logger.warn('using the Claude API: model calls cost money, within the configured budgets');
 }
 
 const runtime = await startRuntime({

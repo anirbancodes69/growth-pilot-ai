@@ -451,6 +451,42 @@ export const usageRecords = pgTable(
   ],
 );
 
+/**
+ * Money set aside for model calls in progress, so that concurrent calls cannot
+ * together exceed a budget. Removed when the call's cost is recorded.
+ */
+export const budgetReservations = pgTable(
+  'budget_reservations',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    executionId: uuid('execution_id').notNull(),
+    workflowRunId: uuid('workflow_run_id'),
+    agentKey: text('agent_key')
+      .notNull()
+      .references(() => agents.key),
+    amountMicros: micros('amount_micros').notNull(),
+    createdAt: createdAt(),
+    /** A reservation left by a crashed process stops counting after this. */
+    expiresAt: timestampColumn('expires_at').notNull(),
+  },
+  (t) => [
+    unique('uq_budget_reservations_tenant_id').on(t.tenantId, t.id),
+    foreignKey({
+      name: 'fk_budget_reservations_execution',
+      columns: [t.tenantId, t.executionId],
+      foreignColumns: [agentExecutions.tenantId, agentExecutions.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'fk_budget_reservations_workflow_run',
+      columns: [t.tenantId, t.workflowRunId],
+      foreignColumns: [workflowRuns.tenantId, workflowRuns.id],
+    }).onDelete('cascade'),
+    index('ix_budget_reservations_tenant').on(t.tenantId, t.expiresAt),
+    check('ck_budget_reservations_amount', sql`${t.amountMicros} >= 0`),
+  ],
+);
+
 export const schedules = pgTable(
   'schedules',
   {

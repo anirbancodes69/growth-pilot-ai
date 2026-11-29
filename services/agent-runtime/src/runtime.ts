@@ -3,11 +3,14 @@ import {
   agentQueueName,
   createTaskQueue,
   EVENT_QUEUE,
+  Meter,
+  PRICE_BOOK,
   routeEvent,
   syncAgentDefinitions,
   TaskService,
   ToolGateway,
   type EventJob,
+  type PriceBook,
   type TaskJob,
 } from '@growthpilot/control-plane';
 import type { Database } from '@growthpilot/db';
@@ -32,6 +35,8 @@ export interface RuntimeOptions {
   /** Which events create which tasks. */
   readonly subscriptions: readonly Subscription[];
   readonly models: ModelResolver;
+  /** What model calls cost; the published price list when unset. */
+  readonly prices?: PriceBook;
   readonly logger: Logger;
   readonly leaseMs: number;
   readonly externalCommunicationEnabled: boolean;
@@ -91,6 +96,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<AgentRuntim
       tasks,
     }),
     models: options.models,
+    meter: new Meter({ database, prices: options.prices ?? PRICE_BOOK, logger }),
     workerId,
     leaseMs,
     logger,

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { agentKeySchema, timestampSchema, uuidSchema } from '../common.js';
+import { agentKeySchema, microsSchema, timestampSchema, uuidSchema } from '../common.js';
 import { ACTION_CLASSES, APPROVAL_STATUSES } from '../enums.js';
 
 /** What a person needs to see to decide (docs/AUTONOMY_POLICY.md §4.4). */
@@ -15,6 +15,8 @@ export const approvalResponseSchema = z.object({
   action: z.object({ tool: z.string(), input: z.unknown() }),
   /** Why the policy engine requires a person. */
   reasonCode: z.string(),
+  /** What the task has cost so far. */
+  taskCostMicros: microsSchema,
   /** Whether the caller's role may decide this one. */
   canResolve: z.boolean(),
   requestedAt: timestampSchema,

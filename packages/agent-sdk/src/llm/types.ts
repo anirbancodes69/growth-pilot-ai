@@ -22,6 +22,12 @@ export interface Usage {
   readonly cacheWriteTokens: number;
 }
 
+/** One billed model call. A provider fallback can make several for one turn. */
+export interface Attempt {
+  readonly model: string;
+  readonly usage: Usage;
+}
+
 /** One turn of a conversation, in a form that can be stored and replayed. */
 export type Turn =
   | { readonly type: 'user'; readonly text: string; readonly repair?: boolean }
@@ -37,7 +43,10 @@ export type Turn =
       readonly stopReason: StopReason;
       /** The model that produced the turn (may differ after a provider fallback). */
       readonly model: string;
+      /** Of the call that produced the turn. */
       readonly usage: Usage;
+      /** Everything to be paid for, when that is more than `usage`. */
+      readonly billing?: readonly Attempt[];
       readonly refusalCategory?: string | null;
     }
   | { readonly type: 'tool_results'; readonly results: readonly ToolResult[] };

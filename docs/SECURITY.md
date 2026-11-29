@@ -57,6 +57,7 @@ change (FR-AUTH-3) and no MFA; consider the `__Host-` cookie prefix. Behind a re
 | Permission | OWNER | ADMIN | OPERATOR | VIEWER |
 |---|:-:|:-:|:-:|:-:|
 | View data, runs, executions | ✓ | ✓ | ✓ | ✓ |
+| View spend and token reports | ✓ | ✓ | | |
 | Create workflow runs / tasks, cancel, retry | ✓ | ✓ | ✓ | |
 | Review leads | ✓ | ✓ | ✓ | |
 | Approve INTERNAL/EXTERNAL_COMMUNICATION approvals | ✓ | ✓ | ✓ | |
@@ -192,7 +193,7 @@ vulnerabilities reported on this date). **This is not an independent review.**
 | SR-10 | High | The worker role could insert an approval that was already `APPROVED`, which the Tool Gateway would honour | Fixed: migration `0008` (restrictive insert policy); tests |
 | SR-11 | Low | The worker role could write audit entries attributed to a person | Fixed: migration `0008`; tests |
 | SR-12 | Low | A malformed queue job (needs write access to Redis) was retried every 5 seconds forever | Fixed: job data is validated and invalid jobs are dropped; test |
-| SR-13 | Medium | Task creation has no rate limit and spending limits are not enforced; with a real model, cost is bounded only per execution | Open: GP-1.20, GP-1.24. Keep `LLM_PROVIDER=simulated` for untrusted users until then |
+| SR-13 | Medium | Task creation has no rate limit and spending limits are not enforced; with a real model, cost is bounded only per execution | Budgets enforced since GP-1.20; rate limit open: GP-1.24. Set tenant monthly budgets before real model use |
 | SR-14 | Low | Every tenant can run `system_diagnostic` with delays and forced failures, occupying worker slots | Open: restrict in production, GP-1.24 |
 | SR-15 | Low | The worker role may update every column of `schedules`, including what a schedule runs (nothing reads schedules yet) | Fixed in GP-1.18: only `enabled`, run times and `updated_at`; test |
 | SR-16 | Low | A reused model call ID returns the recorded result without comparing the input. The Claude API issues unique IDs; the simulated provider repeats them when a conversation starts afresh | Fixed in GP-1.19: tool and input are compared; test |
