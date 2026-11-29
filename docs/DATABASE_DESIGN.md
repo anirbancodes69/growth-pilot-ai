@@ -1,6 +1,6 @@
 # GrowthPilot AI — Database Design
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** roles, migrations, isolation and tables §4.1–4.3 IMPLEMENTED (GP-1.06, 1.07, 1.11); business and integration tables DOCUMENTED · **Authoritative for:** tables, keys, constraints, indexes, tenant isolation, migrations, transactions
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** roles, migrations, isolation and tables §4.1–4.3 IMPLEMENTED (GP-1.06, 1.07, 1.11); business and integration tables DOCUMENTED · **Authoritative for:** tables, keys, constraints, indexes, tenant isolation, migrations, transactions
 
 Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [AGENT_MEMORY.md](AGENT_MEMORY.md) · [ADR-0004](decisions/0004-postgresql-system-of-record.md) · [ADR-0007](decisions/0007-tenant-isolation-rls.md) · [ADR-0011](decisions/0011-drizzle-orm-sql-migrations.md)
 
@@ -40,10 +40,10 @@ Defence in depth ([ADR-0007](decisions/0007-tenant-isolation-rls.md)):
    (analytics/support, RLS applies; no access to `users` or `sessions`).
    The bootstrap step creates them and refuses to continue if one is over-privileged. Tables created by
    the owner grant data access to these roles through default privileges.
-   System jobs that legitimately span tenants (outbox relay, lease reaper) need a narrow cross-tenant
-   read. Because RLS is **forced**, a `SECURITY DEFINER` function owned by `growthpilot_owner` is still
-   restricted; the mechanism (for example a dedicated system role with column-limited policies) is
-   decided by ADR in GP-1.17, before the relay is built. They then act per tenant with `withTenant`.
+   `growthpilot_system` (scheduler only) finds due work in any tenant: column grants on identifiers
+   and timestamps, with policies of its own
+   ([ADR-0020](decisions/0020-system-role-for-cross-tenant-discovery.md)). The work itself is then
+   done per tenant with `withTenant`.
 5. **User context:** `withUser(db, userId, work)` allows reading the signed-in user's own memberships
    and tenants, nothing else ([ADR-0018](decisions/0018-user-scoped-rls-for-identity.md)).
 6. **Tests (IMPLEMENTED):** `tenant-isolation.int.test.ts` (template, roles, contexts);
@@ -131,7 +131,7 @@ added only when tenant-defined custom roles are required (Phase 6, if demanded).
 | Table | Phase | Key columns & constraints |
 |---|---|---|
 | `workflow_runs` | 1 | `id`, `tenant_id`, `kind` (e.g. `prospecting_run`), `status`, `input jsonb`, `budget_micros`, `spent_micros`, `max_tasks`, `created_by`, `UNIQUE(tenant_id,id)` |
-| `tasks` | 1 | `id`, `tenant_id`, `workflow_run_id`, `agent_key`, `agent_version_id NULL` (resolved at claim), `status` (see lifecycle), `input jsonb`, `output jsonb`, `priority`, `dedupe_key`, `parent_task_id`, `root_task_id`, `depth`, `attempt_count`, `max_attempts`, `next_attempt_at`, `lease_owner`, `lease_expires_at`, `cancel_requested_at`, `last_error jsonb`, `created_by_kind/id`. `UNIQUE(tenant_id, dedupe_key)`; `ix(status, next_attempt_at)`; `ix(status, lease_expires_at) WHERE status='RUNNING'`; `ix(tenant_id, workflow_run_id)`; `ix(tenant_id, agent_key, status)` |
+| `tasks` | 1 | `id`, `tenant_id`, `workflow_run_id`, `agent_key`, `agent_version_id NULL` (resolved at claim), `status` (see lifecycle), `input jsonb`, `output jsonb`, `priority`, `dedupe_key`, `parent_task_id`, `root_task_id`, `depth`, `primary_entity_type/id NULL`, `attempt_count`, `max_attempts`, `next_attempt_at`, `lease_owner`, `lease_expires_at`, `cancel_requested_at`, `last_error jsonb`, `created_by_kind/id`. `UNIQUE(tenant_id, dedupe_key)`; `ix(status, next_attempt_at)`; `ix(status, lease_expires_at) WHERE status='RUNNING'`; `ix(tenant_id, workflow_run_id)`; `ix(tenant_id, agent_key, status)` |
 | `agent_executions` | 1 | `id`, `tenant_id`, `task_id`, `attempt`, `agent_version_id`, `model_config jsonb`, `status`, `started_at`, `finished_at`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cost_micros`, `error jsonb`, `trace_id`. `UNIQUE(tenant_id, task_id, attempt)`; one `RUNNING` row per task |
 | `execution_steps` | 1 | `id`, `tenant_id`, `execution_id`, `step_no`, `kind (MODEL_TURN/TOOL_RESULT/SYSTEM)`, `content jsonb` (request/response blocks; external content redacted to evidence refs where large), `tokens`, `latency_ms`. `UNIQUE(tenant_id, execution_id, step_no)` |
 | `tool_calls` | 1 | `id`, `tenant_id`, `execution_id`, `step_no`, `call_id`, `tool_key`, `action_class`, `input jsonb`, `status (STARTED/SUCCEEDED/FAILED/DENIED/AWAITING_APPROVAL)`, `output jsonb`, `idempotency_key` (`UNIQUE(tenant_id, idempotency_key)`), `policy_decision_id NOT NULL`, `cost_micros`, `latency_ms` |
@@ -193,12 +193,12 @@ way to purge `execution_steps` and old history; it may delete steps but not the 
 
 | Operation | Single transaction contains |
 |---|---|
-| Create workflow run | `workflow_runs` + root `tasks` + outbox `events`/dispatch + `audit_logs` |
+| Create workflow run | `workflow_runs` + root `tasks` + `audit_logs` (dispatch after commit) |
 | Task claim | CAS update on `tasks` + insert `agent_executions` |
 | Step checkpoint | Insert `execution_steps` (+ `tool_calls` status) + `usage_records` |
 | Execution completion | Domain writes (companies/leads/audits/…) + `evidence_items` + `events` + `agent_executions` final + `tasks` status |
 | Approval resolution | `approvals` + `tasks` status + `events (APPROVAL_RESOLVED)` + `audit_logs` |
-| Event consumption | `event_consumptions` insert + created `tasks` + dispatch outbox |
+| Event consumption | `event_consumptions` + created `tasks` (one transaction per subscription; dispatch after commit) |
 
 No transaction spans an LLM call or an external HTTP call.
 

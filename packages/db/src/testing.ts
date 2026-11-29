@@ -14,6 +14,7 @@ export interface TestDatabase {
   readonly ownerUrl: string;
   readonly appUrl: string;
   readonly workerUrl: string;
+  readonly systemUrl: string;
   readonly readonlyUrl: string;
   drop(): Promise<void>;
 }
@@ -49,6 +50,7 @@ export async function createTestDatabase(
     ownerUrl: urlFor(DATABASE_ROLES.owner),
     appUrl: urlFor(DATABASE_ROLES.app),
     workerUrl: urlFor(DATABASE_ROLES.worker),
+    systemUrl: urlFor(DATABASE_ROLES.system),
     readonlyUrl: urlFor(DATABASE_ROLES.readonly),
     drop: () => adminQuery(`drop database ${name} with (force)`),
   };
@@ -59,6 +61,7 @@ export async function createTestDatabase(
       owner: TEST_ROLE_PASSWORD,
       app: TEST_ROLE_PASSWORD,
       worker: TEST_ROLE_PASSWORD,
+      system: TEST_ROLE_PASSWORD,
       readonly: TEST_ROLE_PASSWORD,
     },
   });

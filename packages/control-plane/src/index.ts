@@ -10,13 +10,24 @@ export {
 } from './queue.js';
 export { refreshRunStatus } from './run-status.js';
 export {
-  MAX_TASK_DEPTH,
   TaskService,
   WORKFLOW_KINDS,
   type Actor,
+  type FollowUpTask,
   type NewTask,
   type TaskServiceDependencies,
 } from './task-service.js';
+export { assessFollowUp, MAX_TASK_DEPTH, type FollowUp } from './task-guards.js';
+export { appendEvent, APPROVAL_PRODUCER, type AppendEvent, type EventProducer } from './events.js';
+export {
+  createEventQueue,
+  EVENT_QUEUE,
+  MAX_EVENT_ATTEMPTS,
+  type EventJob,
+  type EventQueue,
+} from './event-queue.js';
+export { relayEvents, type RelayDependencies } from './relay.js';
+export { ROUTER_CONSUMER, routeEvent, type RouterDependencies } from './router.js';
 export { canTransition, FINISHED_STATUSES, isFinished, TASK_TRANSITIONS } from './task-state.js';
 export { assertLease, LeaseLostError, type Lease } from './lease.js';
 export {

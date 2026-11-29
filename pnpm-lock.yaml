@@ -383,6 +383,9 @@ importers:
       '@growthpilot/agent-sdk':
         specifier: workspace:*
         version: link:../agent-sdk
+      '@growthpilot/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@growthpilot/shared':
         specifier: workspace:*
         version: link:../shared
@@ -580,9 +583,6 @@ importers:
       '@growthpilot/config':
         specifier: workspace:*
         version: link:../config
-      '@growthpilot/db':
-        specifier: workspace:*
-        version: link:../db
       '@growthpilot/shared':
         specifier: workspace:*
         version: link:../shared
@@ -747,16 +747,31 @@ importers:
       '@growthpilot/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@growthpilot/control-plane':
+        specifier: workspace:*
+        version: link:../../packages/control-plane
+      '@growthpilot/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@growthpilot/platform':
         specifier: workspace:*
         version: link:../../packages/platform
       '@growthpilot/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      ioredis:
+        specifier: 6.1.0
+        version: 6.1.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@growthpilot/agents':
+        specifier: workspace:*
+        version: link:../../packages/agents
+      '@growthpilot/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
       '@swc-node/register':
         specifier: 1.12.1
         version: 1.12.1(@swc/core@1.16.22(@swc/helpers@0.5.23))(@swc/types@0.1.28)(typescript@6.0.3)
@@ -766,6 +781,15 @@ importers:
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      bullmq:
+        specifier: 6.7.10
+        version: 6.7.10(ioredis@6.1.0)(pg@8.23.1)
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
       typescript:
         specifier: 6.0.3
         version: 6.0.3

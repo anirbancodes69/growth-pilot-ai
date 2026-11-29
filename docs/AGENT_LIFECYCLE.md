@@ -1,6 +1,6 @@
 # GrowthPilot AI — Agent Task & Execution Lifecycle
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** task and execution lifecycle IMPLEMENTED (GP-1.14–1.16); approval resolution and reaper DOCUMENTED · **Authoritative for:** task, execution and approval state machines; retries; recovery; cancellation
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** task and execution lifecycle IMPLEMENTED (GP-1.14–1.16); approval resolution and reaper DOCUMENTED · **Authoritative for:** task, execution and approval state machines; retries; recovery; cancellation
 
 Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [runbooks/stuck-or-dead-lettered-tasks.md](runbooks/stuck-or-dead-lettered-tasks.md)
 
@@ -22,7 +22,8 @@ Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) · [ORCHESTRATION.md](OR
 
 Workflow run statuses are derived from the run's tasks whenever one changes: `PENDING` until a task
 is first attempted, `RUNNING` while any task is unfinished, then `FAILED` if any task failed or was
-dead-lettered, `CANCELLED` if all were cancelled, otherwise `SUCCEEDED`. Cancelling a run is final.
+dead-lettered, `CANCELLED` if all were cancelled, otherwise `SUCCEEDED`. A follow-up task created by an event can
+arrive after that and reopens the run. Cancelling a run is final.
 
 ## 2. Agent task state machine
 

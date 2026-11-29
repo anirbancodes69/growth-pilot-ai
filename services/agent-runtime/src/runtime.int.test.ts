@@ -3,10 +3,12 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { join } from 'node:path';
 
 import { createSimulatedProvider } from '@growthpilot/agent-sdk';
-import { AGENTS } from '@growthpilot/agents';
+import { AGENTS, SUBSCRIPTIONS } from '@growthpilot/agents';
 import {
   agentQueueName,
+  createEventQueue,
   createTaskQueue,
+  relayEvents,
   syncAgentDefinitions,
   TaskService,
   type TaskQueue,
@@ -83,6 +85,7 @@ async function start(options: Partial<RuntimeOptions> = {}): Promise<AgentRuntim
     database: workerDatabase,
     redisUrl: env.TEST_REDIS_URL,
     agents: AGENTS,
+    subscriptions: SUBSCRIPTIONS,
     models: simulatedModels,
     logger,
     leaseMs: 2_000,
@@ -176,6 +179,26 @@ describe('running a task', () => {
     const done = await waitForStatus(taskId, 'SUCCEEDED');
     expect(done.executions).toHaveLength(1);
     expect(await echoCalls(taskId)).toHaveLength(1);
+  });
+
+  it('follows events and task requests until the chain ends', async () => {
+    await start();
+    const system = createDatabase({ connectionString: testDatabase.systemUrl });
+    const events = createEventQueue({ connection: redis, logger, prefix });
+    const { runId } = await createRun({ message: 'chain', followUps: 2, delegations: 1 });
+
+    const finished = await waitFor(
+      async () => {
+        await relayEvents({ discovery: system, database: workerDatabase, queue: events, logger });
+        const run = await service.getWorkflowRun(tenantId, runId);
+        // The first task, two follow-ups from events and one that was requested.
+        return run.tasks.length === 4 && run.status === 'SUCCEEDED' ? run : undefined;
+      },
+      { timeoutMs: 30_000 },
+    );
+    expect(finished.tasks.map((item) => item.status)).toEqual(Array(4).fill('SUCCEEDED'));
+    await events.close();
+    await system.close();
   });
 
   it('discards a malformed job instead of retrying it forever', async () => {
@@ -288,6 +311,7 @@ describe('failures', () => {
       database: workerDatabase,
       redisUrl: env.TEST_REDIS_URL,
       agents: impatient.map((agent) => ({ ...agent, version: '1.0.1' })),
+      subscriptions: [],
       models: silent,
       logger,
       leaseMs: 2_000,

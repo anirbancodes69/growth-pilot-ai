@@ -144,14 +144,14 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** AGENT_LIFECYCLE, ORCHESTRATION.
 
 ### GP-1.17 — Outbox relay and event router
-- **Status:** READY · **Depends on:** GP-1.10, GP-1.14
+- **Status:** COMPLETED (2026-11-30) · **Depends on:** GP-1.10, GP-1.14
 - **Scope:** ADR for the cross-tenant read the relay needs under forced RLS (DATABASE_DESIGN §2.4); agent-requested tasks (`tasks.request`) with policy check and cycle guard (entity column on `tasks`); `events` append API (producer check), relay (SKIP LOCKED batches), `events` queue, router with subscriptions, `event_consumptions` dedupe, failure handling.
 - **Acceptance:** FR-EVT-1; duplicate delivery produces one downstream task.
 - **Tests:** integration: transactional atomicity (rollback → no event), duplicate publish, out-of-order tolerance.
 - **Docs:** EVENT_CONTRACTS, ORCHESTRATION §4.
 
 ### GP-1.18 — Scheduler service
-- **Status:** NOT_STARTED · **Depends on:** GP-1.16, GP-1.17
+- **Status:** READY · **Depends on:** GP-1.16, GP-1.17
 - **Scope:** narrow the worker grant on `schedules` (SR-15); retention privileges (DATABASE_DESIGN §4.3 "As built"); leader election (advisory lock), lease reaper, reconciler (Redis loss), retry dispatcher, cron engine over `schedules`, approval expiry, retention job skeleton.
 - **Acceptance:** Redis `FLUSHALL` during a run → all QUEUED tasks re-enqueued and completed; only one active scheduler with two replicas.
 - **Tests:** integration recovery tests.

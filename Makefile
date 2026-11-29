@@ -93,7 +93,7 @@ test: ## Unit, integration and contract tests in the isolated test stack
 test-e2e: ## Browser tests against the production api and web images (offline stack)
 	$(TOOLBOX) sh -c '$(PNPM_SYNC)'
 	@rc=0; $(COMPOSE_TEST) --profile e2e run --rm --build e2e-runner || rc=$$?; \
-	if [ $$rc -ne 0 ]; then $(COMPOSE_TEST) --profile e2e logs --tail=50 api-e2e web-e2e runtime-e2e; fi; \
+	if [ $$rc -ne 0 ]; then $(COMPOSE_TEST) --profile e2e logs --tail=50 api-e2e web-e2e runtime-e2e scheduler-e2e; fi; \
 	$(COMPOSE_TEST) --profile e2e --profile runner down --remove-orphans; \
 	exit $$rc
 

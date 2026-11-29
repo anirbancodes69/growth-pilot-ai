@@ -1,4 +1,4 @@
-import { AGENTS } from '@growthpilot/agents';
+import { AGENTS, SUBSCRIPTIONS } from '@growthpilot/agents';
 import { EnvValidationError, loadEnv } from '@growthpilot/config/env';
 import { createDatabase, migrationsCheck } from '@growthpilot/db';
 import {
@@ -53,6 +53,7 @@ const runtime = await startRuntime({
   database,
   redisUrl: env.REDIS_URL,
   agents: AGENTS,
+  subscriptions: SUBSCRIPTIONS,
   models,
   logger,
   leaseMs: env.TASK_LEASE_SECONDS * 1_000,

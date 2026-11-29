@@ -1,11 +1,12 @@
 // The persistent side of running a task (docs/AGENT_LIFECYCLE.md §3). Every
 // write is fenced by the lease, and all lease timing uses the database clock.
 import type { AgentDefinition, Turn } from '@growthpilot/agent-sdk';
-import { schema, withTenant, type Database } from '@growthpilot/db';
+import { schema, withTenant, type Database, type TenantTransaction } from '@growthpilot/db';
 import { AppError, InternalError, RateLimitedError, uuidv7 } from '@growthpilot/shared';
 import { and, asc, desc, eq, gt, ne, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 
+import { appendEvent } from './events.js';
 import { assertLease, type Lease } from './lease.js';
 import { refreshRunStatus } from './run-status.js';
 
@@ -29,6 +30,7 @@ export interface ClaimedTask {
   readonly workflowRunId: string | null;
   readonly attempt: number;
   readonly input: unknown;
+  readonly rootTaskId: string;
   readonly lease: Lease;
 }
 
@@ -224,6 +226,7 @@ export function claimTask(database: Database, request: ClaimRequest): Promise<Cl
         workflowRunId: task.workflowRunId,
         attempt,
         input: task.input,
+        rootTaskId: task.rootTaskId,
         lease: { taskId, owner },
       },
     };
@@ -350,6 +353,34 @@ export interface Ended {
   readonly retry?: { readonly attempt: number; readonly delayMs: number };
 }
 
+/** Announces a success, in the same transaction that records it. */
+async function publishEvents(
+  tx: TenantTransaction,
+  task: ClaimedTask,
+  agent: AgentDefinition,
+  output: unknown,
+): Promise<void> {
+  if (!agent.publishes) return;
+  const drafts = agent.publishes(agent.input.parse(task.input), output, { taskId: task.taskId });
+  for (const draft of drafts) {
+    await appendEvent(tx, {
+      tenantId: task.tenantId,
+      producer: {
+        source: {
+          kind: 'agent',
+          agentKey: agent.key,
+          agentVersion: agent.version,
+          executionId: task.executionId,
+        },
+        emits: agent.emits,
+      },
+      draft,
+      correlationId: task.workflowRunId ?? task.rootTaskId,
+      causationId: task.taskId,
+    });
+  }
+}
+
 /** Records how an execution ended: execution, task and run change together. */
 export function endExecution(
   database: Database,
@@ -390,6 +421,7 @@ export function endExecution(
     switch (ending.kind) {
       case 'succeeded':
         // The work is done, so a late cancellation request changes nothing.
+        await publishEvents(tx, task, agent, ending.output);
         return finish('SUCCEEDED', { status: 'SUCCEEDED' }, { output: ending.output });
       case 'cancelled':
         return finish('CANCELLED', { status: 'CANCELLED' });

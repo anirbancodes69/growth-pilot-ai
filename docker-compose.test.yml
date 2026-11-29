@@ -122,6 +122,7 @@ services:
       DATABASE_OWNER_URL: postgres://growthpilot_owner:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
       DATABASE_URL: postgres://growthpilot_app:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
       DATABASE_WORKER_URL: postgres://growthpilot_worker:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
+      DATABASE_SYSTEM_URL: postgres://growthpilot_system:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
       DATABASE_READONLY_URL: postgres://growthpilot_readonly:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
     depends_on:
       postgres-test:
@@ -192,6 +193,36 @@ services:
     networks:
       - test
 
+  scheduler-e2e:
+    profiles: ["e2e"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/node-service/Dockerfile
+      args:
+        APP: "@growthpilot/scheduler"
+    image: growthpilot/scheduler:e2e
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      DATABASE_URL: postgres://growthpilot_worker:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
+      DATABASE_SYSTEM_URL: postgres://growthpilot_system:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
+      REDIS_URL: redis://redis-test:6379
+    depends_on:
+      migrate-e2e:
+        condition: service_completed_successfully
+      postgres-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+    networks:
+      - test
+
   web-e2e:
     profiles: ["e2e"]
     build:
@@ -238,6 +269,8 @@ services:
       web-e2e:
         condition: service_healthy
       runtime-e2e:
+        condition: service_healthy
+      scheduler-e2e:
         condition: service_healthy
     networks:
       - test

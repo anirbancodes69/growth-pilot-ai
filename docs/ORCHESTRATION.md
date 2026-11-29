@@ -1,6 +1,6 @@
 # GrowthPilot AI — Orchestration & Coordination
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** task dispatch and agent runtime IMPLEMENTED (GP-1.14–1.16); events, subscriptions and scheduler DOCUMENTED · **Authoritative for:** task dispatch, event routing, collaboration rules, idempotency, loop prevention, budgets, Temporal evaluation
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** task dispatch, agent runtime, outbox relay, event routing and task requests IMPLEMENTED (GP-1.14–1.17); other scheduler jobs DOCUMENTED · **Authoritative for:** task dispatch, event routing, collaboration rules, idempotency, loop prevention, budgets, Temporal evaluation
 
 Related: [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md) · [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [ADR-0005](decisions/0005-bullmq-for-mvp-temporal-deferred.md) · [ADR-0006](decisions/0006-transactional-outbox.md)
 
@@ -76,7 +76,8 @@ replay; or operational incidents trace to our own orchestration code. Temporal a
 
 ## 4. Event routing & subscriptions
 
-Subscriptions are declared in code (`packages/agents/subscriptions.ts`) and versioned with the agents:
+Subscriptions are declared in code (`packages/agents/src/subscriptions.ts`) and versioned with the
+agents. Implemented: `DIAGNOSTIC_COMPLETED` → `system_diagnostic`. Planned:
 
 | Event | Subscriber agent | Condition | Phase |
 |---|---|---|---|
@@ -88,14 +89,27 @@ Subscriptions are declared in code (`packages/agents/subscriptions.ts`) and vers
 | `MEETING_REQUESTED` / interest signal | `proposal` | operator confirms opportunity | 4 |
 | `DEAL_WON` / `DEAL_LOST` / `CAMPAIGN_ANALYSED` triggers | `growth_analyst` | scheduled + on deal close | 4 |
 
-The event router, per event: record `(event_id, consumer)` in `event_consumptions` (unique) — if it
-already exists, skip; evaluate conditions; call `TaskService.createTask` with
-`dedupe_key = <subscription>:<entity_id>:<event schema major>`.
+**Delivery as built (GP-1.17).** An agent declares what a success announces (`publishes`); the
+events are recorded in the transaction that records the success. The scheduler's relay finds tenants
+with unpublished events (system role), then publishes each tenant's batch to the `events` queue and
+marks it, so delivery is at least once. The router in `agent-runtime` handles each subscription in its
+own transaction:
+
+1. lock `(event, consumer)`; skip if already processed or given up;
+2. apply the subscription's mapping, and the guards in §5–6;
+3. create the task with `dedupe_key = <consumer>:<entity_id>:v<event schema major>` and record the
+   consumption, together; dispatch after commit.
+
+A temporary failure is retried with exponential backoff, up to 10 deliveries; a failure that cannot
+succeed is recorded as `FAILED` at once. One subscription failing does not hold back the others. When
+every subscription is settled the router marks the event (`consumer = 'router'`). Only events caused
+by a task create tasks, as follow-ups of it. A follow-up that arrives after its workflow run finished
+reopens the run; a cancelled run stays closed.
 
 ## 5. Controlled collaboration
 
-Agents may request work from another agent via the `tasks.request` tool. The control plane allows it
-only if **all** hold:
+Agents may request work from an agent via the `tasks.request` tool. The Tool Gateway gathers the
+facts and the policy engine decides; the call is allowed only if **all** hold:
 
 1. Target is in the requesting agent's `mayRequest` list.
 2. Target agent is enabled for the tenant.
@@ -110,10 +124,10 @@ only if **all** hold:
 |---|---|
 | Causation chain | Each task stores `parent_task_id`, `root_task_id`, `depth`; events carry `correlation_id` + `causation_id` |
 | Depth limit | Creation rejected when `depth > MAX_DEPTH` |
-| Per-run caps | Max tasks, max cost, max wall-clock per workflow run |
+| Per-run caps | Max tasks and max cost per workflow run; a wall-clock limit per run is not built |
 | Dedupe keys | Same subscription on same entity cannot create a second task |
-| Cycle check | Creation rejected if the same `(agent_key, primary_entity_id)` already appears in the task's ancestor chain (needs an entity column on `tasks`; GP-1.17) |
-| Rate limits | Per tenant per agent task-creation rate (Redis token bucket), plus global concurrency per agent |
+| Cycle check | Creation rejected if the same agent and primary entity already appear in the task's ancestor chain (`tasks.primary_entity_type/id`) |
+| Rate limits | Global and per-tenant concurrency per agent (built). A task-creation rate limit is not built (GP-1.24) |
 
 Violations are recorded as policy decisions (`DENY`, reason `LOOP_GUARD`) and surface on the dashboard.
 

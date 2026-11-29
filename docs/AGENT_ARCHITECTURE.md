@@ -59,6 +59,9 @@ export const prospectingAgent = defineAgent({
 });
 ```
 
+An agent with a `mayRequest` list also lists the `tasks.request` tool. `publishes(input, output)`
+returns the events a successful task announces; each type must be in `emits`.
+
 | Required attribute (from requirements) | Where it lives |
 |---|---|
 | Unique identity, type, version | `key`, `type`, `version` → `agents`, `agent_versions` |

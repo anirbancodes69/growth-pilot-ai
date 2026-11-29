@@ -2,6 +2,7 @@ import {
   ACTION_CLASSES,
   ACTOR_KINDS,
   APPROVAL_STATUSES,
+  ENTITY_TYPES,
   EVENT_CONSUMPTION_STATUSES,
   EXECUTION_STATUSES,
   EXECUTION_STEP_KINDS,
@@ -98,6 +99,9 @@ export const tasks = pgTable(
     lastError: jsonb('last_error'),
     createdByKind: text('created_by_kind', { enum: ACTOR_KINDS }).notNull(),
     createdById: text('created_by_id'),
+    /** What the task is about; the same agent never handles it twice in one chain. */
+    primaryEntityType: text('primary_entity_type', { enum: ENTITY_TYPES }),
+    primaryEntityId: uuid('primary_entity_id'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -133,6 +137,11 @@ export const tasks = pgTable(
     index('ix_tasks_tenant_parent').on(t.tenantId, t.parentTaskId),
     index('ix_tasks_tenant_root').on(t.tenantId, t.rootTaskId),
     check('ck_tasks_status', oneOf(t.status, TASK_STATUSES)),
+    check('ck_tasks_entity_type', oneOf(t.primaryEntityType, ENTITY_TYPES)),
+    check(
+      'ck_tasks_entity_complete',
+      sql`(${t.primaryEntityType} IS NULL) = (${t.primaryEntityId} IS NULL)`,
+    ),
     check('ck_tasks_created_by_kind', oneOf(t.createdByKind, ACTOR_KINDS)),
     check('ck_tasks_attempts', sql`${t.attemptCount} >= 0 AND ${t.maxAttempts} >= 1`),
     // A root task has depth 0 and is its own root; a child has a greater depth.

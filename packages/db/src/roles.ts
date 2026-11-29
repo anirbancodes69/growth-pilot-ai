@@ -6,6 +6,8 @@ export const DATABASE_ROLES = {
   app: 'growthpilot_app',
   /** Used by agent-runtime and scheduler: only what running tasks needs. */
   worker: 'growthpilot_worker',
+  /** Used by the scheduler to find due work in any tenant and purge expired data (ADR-0020). */
+  system: 'growthpilot_system',
   /** Read-only analytics and support access, subject to RLS. */
   readonly: 'growthpilot_readonly',
 } as const;

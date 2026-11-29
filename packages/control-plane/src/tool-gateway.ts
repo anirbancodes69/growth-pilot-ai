@@ -1,10 +1,13 @@
 import {
   AmbiguousSideEffectError,
   isReadOnly,
+  REQUEST_TASK_TOOL_KEY,
+  requestTaskInputSchema,
   toolName,
   type AgentDefinition,
   type Tool,
   type ToolCall,
+  type ToolContext,
   type ToolOutcome,
 } from '@growthpilot/agent-sdk';
 import { schema, withTenant, type Database, type TenantTransaction } from '@growthpilot/db';
@@ -19,6 +22,8 @@ import { and, desc, eq } from 'drizzle-orm';
 
 import { assertLease, type Lease } from './lease.js';
 import { canonicalJson, sha256Hex } from './registry.js';
+import { assessFollowUp } from './task-guards.js';
+import type { TaskService } from './task-service.js';
 
 const { tenants, tenantAgentConfigs, workflowRuns, policyDecisions, toolCalls, approvals } = schema;
 
@@ -55,6 +60,8 @@ export interface ToolGatewayDependencies {
   readonly externalCommunicationEnabled: boolean;
   readonly clock: Clock;
   readonly assessRisk?: RiskAssessor;
+  /** Needed by agents that may ask for follow-up tasks. */
+  readonly tasks?: TaskService;
 }
 
 export interface GatewayExecution {
@@ -73,6 +80,9 @@ interface StoredResult {
   readonly content: string;
   readonly isError: boolean;
 }
+
+/** One requested call creates at most one task. */
+const requestDedupeKey = (idempotencyKey: string) => `request:${idempotencyKey}`;
 
 const result = (content: string, isError = false): ToolOutcome => ({
   kind: 'result',
@@ -137,9 +147,11 @@ export class ToolGateway {
           .from(toolCalls)
           .where(eq(toolCalls.idempotencyKey, idempotencyKey))
           .for('update');
-        if (existing) return this.resume(tx, execution, tool, existing, risk, payloadHash);
+        if (existing) {
+          return this.resume(tx, execution, tool, existing, { risk, input, payloadHash });
+        }
 
-        const decision = await this.decide(tx, execution, tool, risk);
+        const decision = await this.decide(tx, execution, tool, risk, input, idempotencyKey);
         const decisionId = await this.recordDecision(tx, execution, tool, decision);
         const callRowId = uuidv7();
         const denied = decision.decision === 'DENY';
@@ -199,8 +211,7 @@ export class ToolGateway {
     execution: GatewayExecution,
     tool: Tool,
     existing: CallRow,
-    risk: RiskFacts,
-    payloadHash: string,
+    { risk, input, payloadHash }: { risk: RiskFacts; input: unknown; payloadHash: string },
   ): Promise<Prepared | { ambiguous: true }> {
     const stored = () => {
       const output = existing.output as StoredResult | null;
@@ -228,7 +239,7 @@ export class ToolGateway {
       if (approval && approval.payloadHash !== payloadHash) {
         return refuse('The action differs from the one that was approved.');
       }
-      const decision = await this.decide(tx, execution, tool, risk);
+      const decision = await this.decide(tx, execution, tool, risk, input, existing.idempotencyKey);
       await this.recordDecision(tx, execution, tool, decision);
       // An approval never overrides a denial that applies now (suppression, disabled tool…).
       if (decision.decision === 'DENY') return refuse(this.denial(decision).content);
@@ -273,6 +284,26 @@ export class ToolGateway {
     }
   }
 
+  private taskRequests(
+    execution: GatewayExecution,
+    idempotencyKey: string,
+  ): Pick<ToolContext, 'requestTask'> {
+    const { tasks } = this.dependencies;
+    if (!tasks) return {};
+    return {
+      requestTask: (request) =>
+        tasks.createFollowUp(
+          execution.tenantId,
+          {
+            ...request,
+            parentTaskId: execution.lease.taskId,
+            dedupeKey: requestDedupeKey(idempotencyKey),
+          },
+          { kind: 'agent', id: execution.agent.key },
+        ),
+    };
+  }
+
   private denial(decision: PolicyDecision): StoredResult {
     return { content: `Denied by policy: ${decision.reasonCode}`, isError: true };
   }
@@ -282,6 +313,8 @@ export class ToolGateway {
     execution: GatewayExecution,
     tool: Tool,
     risk: RiskFacts,
+    input: unknown,
+    idempotencyKey: string,
   ): Promise<PolicyDecision> {
     const [tenant] = await tx.select().from(tenants).where(eq(tenants.id, execution.tenantId));
     const [config] = await tx
@@ -296,6 +329,7 @@ export class ToolGateway {
     const [run] = execution.workflowRunId
       ? await tx.select().from(workflowRuns).where(eq(workflowRuns.id, execution.workflowRunId))
       : [];
+    const delegation = await this.assessDelegation(tx, execution, tool, input, idempotencyKey);
     return evaluate({
       actionClass: tool.actionClass,
       facts: {
@@ -307,7 +341,8 @@ export class ToolGateway {
         resourceInTenant: true,
         externalCommunicationEnabled: this.dependencies.externalCommunicationEnabled,
         recipient: risk.recipient,
-        loopGuardTripped: false,
+        loopGuardTripped: delegation.loopGuardTripped,
+        delegation: delegation.facts,
         rateLimited: false,
         budgetRemainingMicros: run ? run.budgetMicros - run.spentMicros : null,
         pricingException: risk.pricingException,
@@ -321,6 +356,34 @@ export class ToolGateway {
         toolPolicy: 'default',
       },
     });
+  }
+
+  /** Facts about a request for another task; none for other tools. */
+  private async assessDelegation(
+    tx: TenantTransaction,
+    execution: GatewayExecution,
+    tool: Tool,
+    input: unknown,
+    idempotencyKey: string,
+  ): Promise<{ facts: PolicyFacts['delegation']; loopGuardTripped: boolean }> {
+    if (tool.key !== REQUEST_TASK_TOOL_KEY) return { facts: null, loopGuardTripped: false };
+    const request = requestTaskInputSchema.parse(input);
+    const assessment = await assessFollowUp(tx, {
+      parentTaskId: execution.lease.taskId,
+      agentKey: request.agentKey,
+      entity: request.entity,
+      dedupeKey: requestDedupeKey(idempotencyKey),
+    });
+    return {
+      facts: {
+        allowed:
+          this.dependencies.tasks !== undefined &&
+          execution.agent.mayRequest.includes(request.agentKey) &&
+          assessment.kind !== 'cancelled',
+        targetEnabled: assessment.kind !== 'target_disabled',
+      },
+      loopGuardTripped: assessment.kind === 'loop',
+    };
   }
 
   private async recordDecision(
@@ -397,6 +460,7 @@ export class ToolGateway {
           idempotencyKey,
           signal,
           logger: execution.logger,
+          ...this.taskRequests(execution, idempotencyKey),
         }),
         aborted,
       ]);

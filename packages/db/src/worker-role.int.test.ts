@@ -107,6 +107,29 @@ describe('growthpilot_worker', () => {
     expect(await asTenant(audit('user'))).toBe(DENIED);
   });
 
+  const newTask = (overrides: { parent?: string; createdBy?: string; status?: string }) => {
+    const parent = overrides.parent ?? `'${tenant.taskId}'`;
+    return `with new as (select gen_random_uuid() as id)
+      insert into tasks (id, tenant_id, agent_key, input, parent_task_id, root_task_id, depth,
+        max_attempts, created_by_kind, status)
+      select id, '${tenant.tenantId}', '${tenant.agentKey}', '{}', ${parent},
+        case when ${parent} is null then id else '${tenant.taskId}'::uuid end,
+        case when ${parent} is null then 0 else 1 end, 3,
+        '${overrides.createdBy ?? 'agent'}', '${overrides.status ?? 'PENDING'}' from new`;
+  };
+
+  it('may add a follow-up to an existing task', async () => {
+    expect(await asTenant(newTask({}))).toBe(1);
+  });
+
+  it.each([
+    ['a task with no parent', { parent: 'null' }],
+    ['a task in a person’s name', { createdBy: 'user' }],
+    ['a task that has already succeeded', { status: 'SUCCEEDED' }],
+  ])('cannot add %s', async (_label, overrides) => {
+    expect(await asTenant(newTask(overrides))).toBe(DENIED);
+  });
+
   it('still sees only the current tenant', async () => {
     await seedTenant(admin);
     expect(await asTenant('select * from tasks')).toBe(1);
