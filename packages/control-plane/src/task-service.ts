@@ -60,6 +60,14 @@ export interface NewTask extends Omit<CreateTaskRequest, 'workflowRunId'> {
   readonly entity?: EntityRef | undefined;
 }
 
+export type ScheduleTarget =
+  | {
+      readonly kind: 'task';
+      readonly agentKey: string;
+      readonly input: Record<string, unknown>;
+    }
+  | { readonly kind: 'workflow_run'; readonly request: CreateWorkflowRunRequest };
+
 export interface FollowUpTask extends FollowUp {
   readonly input: Readonly<Record<string, unknown>>;
 }
@@ -112,10 +120,7 @@ export class TaskService {
     idempotencyKey: string,
     actor: Actor,
   ): Promise<WorkflowRunDetailResponse> {
-    const kind = Object.hasOwn(WORKFLOW_KINDS, request.kind)
-      ? WORKFLOW_KINDS[request.kind]
-      : undefined;
-    if (!kind) throw invalid('kind', 'Unknown kind of workflow run');
+    const kind = this.workflowKind(request.kind);
 
     const { response, replayed } = await withTenant(this.db, tenantId, (tx) =>
       withIdempotency(
@@ -127,30 +132,13 @@ export class TaskService {
           now: this.dependencies.clock(),
         },
         async () => {
-          const runId = uuidv7();
-          await tx.insert(workflowRuns).values({
-            id: runId,
-            tenantId,
-            kind: request.kind,
-            input: request.input,
-            budgetMicros: BigInt(request.budgetMicros),
-            ...(request.maxTasks === undefined ? {} : { maxTasks: request.maxTasks }),
-            createdBy: actor.kind === 'user' ? actor.id : null,
-          });
+          const runId = await this.insertRun(tx, tenantId, request, actor);
           await this.insertTask(
             tx,
             tenantId,
             { agentKey: kind.rootAgent, input: request.input, workflowRunId: runId },
             actor,
           );
-          await recordAudit(tx, {
-            tenantId,
-            actorKind: actor.kind,
-            actorId: actor.id,
-            action: 'workflow_run.created',
-            targetRef: { type: 'workflow_run', id: runId },
-            ip: actor.ip ?? null,
-          });
           return this.runDetail(tx, runId);
         },
       ),
@@ -237,7 +225,33 @@ export class TaskService {
       });
     } catch (error) {
       this.dependencies.logger.error({ err: error, taskId, tenantId }, 'could not enqueue task');
+      return;
     }
+    await withTenant(this.db, tenantId, (tx) =>
+      tx.update(tasks).set({ dispatchedAt: new Date() }).where(eq(tasks.id, taskId)),
+    );
+  }
+
+  /**
+   * Creates the work of a schedule inside the caller's transaction, which must
+   * also move the schedule on, so that one firing creates exactly one thing.
+   * Dispatch the returned task after committing.
+   */
+  async insertScheduled(
+    tx: TenantTransaction,
+    tenantId: string,
+    target: ScheduleTarget,
+    actor: Actor,
+  ): Promise<string> {
+    if (target.kind === 'task') {
+      const { agentKey, input } = target;
+      return (await this.insertTask(tx, tenantId, { agentKey, input }, actor)).id;
+    }
+    const kind = this.workflowKind(target.request.kind);
+    const runId = await this.insertRun(tx, tenantId, target.request, actor);
+    const { input } = target.request;
+    const root = { agentKey: kind.rootAgent, input, workflowRunId: runId };
+    return (await this.insertTask(tx, tenantId, root, actor)).id;
   }
 
   getTask(tenantId: string, taskId: string): Promise<TaskDetailResponse> {
@@ -425,6 +439,39 @@ export class TaskService {
     });
     await this.dispatch(tenantId, taskId);
     return this.getTask(tenantId, taskId);
+  }
+
+  private workflowKind(name: string): { rootAgent: string } {
+    const kind = Object.hasOwn(WORKFLOW_KINDS, name) ? WORKFLOW_KINDS[name] : undefined;
+    if (!kind) throw invalid('kind', 'Unknown kind of workflow run');
+    return kind;
+  }
+
+  private async insertRun(
+    tx: TenantTransaction,
+    tenantId: string,
+    request: CreateWorkflowRunRequest,
+    actor: Actor,
+  ): Promise<string> {
+    const runId = uuidv7();
+    await tx.insert(workflowRuns).values({
+      id: runId,
+      tenantId,
+      kind: request.kind,
+      input: request.input,
+      budgetMicros: BigInt(request.budgetMicros),
+      ...(request.maxTasks === undefined ? {} : { maxTasks: request.maxTasks }),
+      createdBy: actor.kind === 'user' ? actor.id : null,
+    });
+    await recordAudit(tx, {
+      tenantId,
+      actorKind: actor.kind,
+      actorId: actor.id,
+      action: 'workflow_run.created',
+      targetRef: { type: 'workflow_run', id: runId },
+      ip: actor.ip ?? null,
+    });
+    return runId;
   }
 
   private get db() {

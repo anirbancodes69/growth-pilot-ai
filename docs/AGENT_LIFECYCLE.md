@@ -1,6 +1,6 @@
 # GrowthPilot AI — Agent Task & Execution Lifecycle
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** task, execution and approval lifecycle IMPLEMENTED (GP-1.14–1.19); expiry job and reaper DOCUMENTED · **Authoritative for:** task, execution and approval state machines; retries; recovery; cancellation
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** task, execution and approval lifecycle IMPLEMENTED (GP-1.14–1.19); including the scheduler's reaper and expiry (GP-1.18) · **Authoritative for:** task, execution and approval state machines; retries; recovery; cancellation
 
 Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [runbooks/stuck-or-dead-lettered-tasks.md](runbooks/stuck-or-dead-lettered-tasks.md)
 
@@ -122,12 +122,12 @@ and resume from the last checkpoint rather than restarting from scratch.
 
 | Failure | Recovery |
 |---|---|
-| Worker process crash | Lease expires → another worker takes the redelivered job, marks the old execution `ABANDONED` and resumes from the checkpoint (IMPLEMENTED); the reaper (GP-1.18) covers a lost job |
+| Worker process crash | Lease expires → another worker takes the redelivered job, marks the old execution `ABANDONED` and resumes from the checkpoint (IMPLEMENTED); the scheduler's reaper and reconciler cover a lost job (IMPLEMENTED) |
 | Whole host restart | Same as above after containers restart (`restart: unless-stopped`) |
-| Redis data loss | Reconciler re-enqueues every `QUEUED`/due `RETRY_SCHEDULED` task from PostgreSQL |
+| Redis data loss | The reconciler re-enqueues `PENDING`/`QUEUED`/overdue `RETRY_SCHEDULED` tasks and unrouted events from PostgreSQL (IMPLEMENTED) |
 | Duplicate job delivery | CAS claim fails for the duplicate; it is acked and dropped |
 | Crash after side effect, before step persisted | Tool idempotency key makes re-execution safe (provider-level idempotency where supported; otherwise a pre-write `tool_calls` row in state `STARTED` blocks re-execution and flags for human review) |
-| Approval granted while worker down | Approval resolution enqueues task in the same transaction (via outbox) |
+| Approval granted while worker down | The task is `QUEUED` with the decision; its job waits in the queue, or the reconciler adds it |
 
 ## 8. Approval lifecycle
 

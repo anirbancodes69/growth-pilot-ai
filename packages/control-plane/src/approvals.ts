@@ -113,6 +113,9 @@ export async function settleApproval(
     if (approval.status !== 'PENDING') {
       throw new ConflictError(`This approval is already ${approval.status}`);
     }
+    if (task.status !== 'WAITING_APPROVAL' && task.status !== 'RUNNING') {
+      throw new ConflictError('The task is no longer waiting for this approval');
+    }
     const payload = approval.actionPayload as { tool: string; input: unknown };
     if (approvalPayloadHash(payload) !== approval.payloadHash) {
       throw new ConflictError('The recorded action no longer matches what was requested');

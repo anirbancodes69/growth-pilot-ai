@@ -15,6 +15,7 @@ export {
   type Actor,
   type FollowUpTask,
   type NewTask,
+  type ScheduleTarget,
   type TaskServiceDependencies,
 } from './task-service.js';
 export { assessFollowUp, MAX_TASK_DEPTH, type FollowUp } from './task-guards.js';
@@ -38,6 +39,16 @@ export {
 } from './event-queue.js';
 export { relayEvents, type RelayDependencies } from './relay.js';
 export { ROUTER_CONSUMER, routeEvent, type RouterDependencies } from './router.js';
+export {
+  expireApprovals,
+  purgeExpired,
+  reapExpiredLeases,
+  reconcileEvents,
+  reconcileTasks,
+  unpublishedBefore,
+  type Maintenance,
+} from './maintenance.js';
+export { nextRun, runDueSchedules } from './schedules.js';
 export { canTransition, FINISHED_STATUSES, isFinished, TASK_TRANSITIONS } from './task-state.js';
 export { assertLease, LeaseLostError, type Lease } from './lease.js';
 export {

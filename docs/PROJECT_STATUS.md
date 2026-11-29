@@ -29,7 +29,7 @@
 | R-11 | Cross-tenant system jobs (relay, reaper) cannot use `SECURITY DEFINER` under forced RLS; a careless workaround would weaken isolation | Medium | High | ADR in GP-1.17 before building the relay; narrow role and column-limited access | Engineering | Open |
 | R-12 | Worker processes can read credentials tables (SR-01) | Low | High | Separate worker database role (GP-1.16, ADR-0019) | Engineering | Closed |
 | R-13 | Real model calls have no spending limit until GP-1.20 | Medium | Medium | Simulated provider by default; provider-side limit; do GP-1.20 before real runs | Engineering | Open |
-| R-14 | A lost queue job leaves a task waiting until the reconciler exists | Low | Medium | GP-1.18; runbook note | Engineering | Open |
+| R-14 | A lost queue job leaves a task waiting until the reconciler exists | Low | Medium | Scheduler reconciler (GP-1.18) | Engineering | Closed |
 | R-09 | Gmail restricted scopes require costly verification for SaaS | High (for SaaS) | Medium | Single-tenant internal use first; evaluate alternatives in OD-003 | Founder | Open |
 | R-10 | Model/API behaviour changes (model retirements, API drift) | Medium | Medium | Model IDs in config, provider interface, eval gates on version bumps | Engineering | Open |
 

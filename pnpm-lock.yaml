@@ -747,6 +747,12 @@ importers:
 
   services/scheduler:
     dependencies:
+      '@growthpilot/agent-sdk':
+        specifier: workspace:*
+        version: link:../../packages/agent-sdk
+      '@growthpilot/agents':
+        specifier: workspace:*
+        version: link:../../packages/agents
       '@growthpilot/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -765,13 +771,13 @@ importers:
       ioredis:
         specifier: 6.1.0
         version: 6.1.0
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@growthpilot/agents':
-        specifier: workspace:*
-        version: link:../../packages/agents
       '@growthpilot/testing':
         specifier: workspace:*
         version: link:../../packages/testing
@@ -790,9 +796,6 @@ importers:
       bullmq:
         specifier: 6.7.10
         version: 6.7.10(ioredis@6.1.0)(pg@8.23.1)
-      pg:
-        specifier: 8.23.1
-        version: 8.23.1
       typescript:
         specifier: 6.0.3
         version: 6.0.3

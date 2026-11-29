@@ -79,6 +79,54 @@ export interface ClaimRequest {
   readonly leaseMs: number;
 }
 
+type TaskRow = typeof tasks.$inferSelect;
+
+/** Ends a task that will not be attempted (again). */
+async function stopTask(
+  tx: TenantTransaction,
+  task: TaskRow,
+  status: 'CANCELLED' | 'FAILED' | 'DEAD_LETTERED',
+  error: ErrorRecord | null,
+): Promise<void> {
+  await tx
+    .update(tasks)
+    .set({ status, lastError: error, nextAttemptAt: null, ...released, updatedAt: new Date() })
+    .where(eq(tasks.id, task.id));
+  await refreshRunStatus(tx, task.workflowRunId);
+}
+
+/**
+ * Closes the execution of a worker that stopped renewing its lease. The caller
+ * holds the task's row lock and has seen that the lease expired. A `RESUMABLE`
+ * task is still RUNNING: claim it or queue it in the same transaction.
+ */
+export async function abandonExpired(
+  tx: TenantTransaction,
+  task: TaskRow,
+): Promise<'RESUMABLE' | 'CANCELLED' | 'DEAD_LETTERED'> {
+  await tx
+    .update(agentExecutions)
+    .set({
+      status: 'ABANDONED',
+      finishedAt: new Date(),
+      error: { name: 'LeaseExpired', message: 'The worker stopped responding', retryable: true },
+    })
+    .where(and(eq(agentExecutions.taskId, task.id), eq(agentExecutions.status, 'RUNNING')));
+  if (task.cancelRequestedAt) {
+    await stopTask(tx, task, 'CANCELLED', null);
+    return 'CANCELLED';
+  }
+  if (task.attemptCount >= task.maxAttempts) {
+    await stopTask(tx, task, 'DEAD_LETTERED', {
+      name: 'LeaseExpired',
+      message: 'Every attempt was interrupted before it finished',
+      retryable: false,
+    });
+    return 'DEAD_LETTERED';
+  }
+  return 'RESUMABLE';
+}
+
 /** Takes ownership of a task, or says why not. Only one caller can succeed. */
 export function claimTask(database: Database, request: ClaimRequest): Promise<ClaimResult> {
   const { tenantId, taskId, agent, workerId, leaseMs } = request;
@@ -109,14 +157,10 @@ export function claimTask(database: Database, request: ClaimRequest): Promise<Cl
     }
 
     const finish = async (
-      status: 'CANCELLED' | 'FAILED' | 'DEAD_LETTERED',
+      status: 'CANCELLED' | 'FAILED',
       error: ErrorRecord | null,
     ): Promise<ClaimResult> => {
-      await tx
-        .update(tasks)
-        .set({ status, lastError: error, nextAttemptAt: null, ...released, updatedAt: new Date() })
-        .where(eq(tasks.id, taskId));
-      await refreshRunStatus(tx, task.workflowRunId);
+      await stopTask(tx, task, status, error);
       return { kind: 'skip', reason: error?.message ?? status };
     };
     const reason = (name: string, message: string): ErrorRecord => ({
@@ -126,26 +170,8 @@ export function claimTask(database: Database, request: ClaimRequest): Promise<Cl
     });
 
     if (task.status === 'RUNNING') {
-      // The previous worker stopped renewing its lease.
-      await tx
-        .update(agentExecutions)
-        .set({
-          status: 'ABANDONED',
-          finishedAt: new Date(),
-          error: {
-            name: 'LeaseExpired',
-            message: 'The worker stopped responding',
-            retryable: true,
-          },
-        })
-        .where(and(eq(agentExecutions.taskId, taskId), eq(agentExecutions.status, 'RUNNING')));
-      if (task.cancelRequestedAt) return finish('CANCELLED', null);
-      if (task.attemptCount >= task.maxAttempts) {
-        return finish(
-          'DEAD_LETTERED',
-          reason('LeaseExpired', 'Every attempt was interrupted before it finished'),
-        );
-      }
+      const abandoned = await abandonExpired(tx, task);
+      if (abandoned !== 'RESUMABLE') return { kind: 'skip', reason: abandoned };
     }
     if (task.cancelRequestedAt) return finish('CANCELLED', null);
 

@@ -95,6 +95,8 @@ export const tasks = pgTable(
     nextAttemptAt: timestampColumn('next_attempt_at'),
     leaseOwner: text('lease_owner'),
     leaseExpiresAt: timestampColumn('lease_expires_at'),
+    /** When the task was last handed to its queue; the reconciler looks for old ones. */
+    dispatchedAt: timestampColumn('dispatched_at'),
     cancelRequestedAt: timestampColumn('cancel_requested_at'),
     lastError: jsonb('last_error'),
     createdByKind: text('created_by_kind', { enum: ACTOR_KINDS }).notNull(),

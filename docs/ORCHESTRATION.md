@@ -1,6 +1,6 @@
 # GrowthPilot AI — Orchestration & Coordination
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** task dispatch, agent runtime, outbox relay, event routing and task requests IMPLEMENTED (GP-1.14–1.17); other scheduler jobs DOCUMENTED · **Authoritative for:** task dispatch, event routing, collaboration rules, idempotency, loop prevention, budgets, Temporal evaluation
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** task dispatch, agent runtime, scheduler, event routing and task requests IMPLEMENTED (GP-1.14–1.18) · **Authoritative for:** task dispatch, event routing, collaboration rules, idempotency, loop prevention, budgets, Temporal evaluation
 
 Related: [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md) · [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [ADR-0005](decisions/0005-bullmq-for-mvp-temporal-deferred.md) · [ADR-0006](decisions/0006-transactional-outbox.md)
 
@@ -46,8 +46,8 @@ small (history lives in PostgreSQL).
 **Dispatch as built (GP-1.14, 1.16):** the Task Service commits the task, moves it `PENDING → QUEUED`
 and then adds the job. `tenantId` travels with the job so the worker can set the tenant context; a
 forged value finds no task under row-level security. If adding the job fails, the task stays `QUEUED`
-until the reconciler (GP-1.18) re-enqueues it — **until then such a task is not picked up**. The
-outbox relay (GP-1.17) publishes events; it does not carry task dispatch.
+until the scheduler's reconciler queues it again. The outbox relay publishes events; it does not
+carry task dispatch.
 
 **Runtime as built (`services/agent-runtime`, GP-1.16):** one BullMQ worker per agent queue
 (`AGENT_QUEUES` selects them). Claiming locks the task row under a per-tenant, per-agent advisory
@@ -55,7 +55,8 @@ lock, so the tenant concurrency limit is exact; a task that cannot start yet goe
 job. The lease (`TASK_LEASE_SECONDS`, default 60) uses the database clock and is renewed every third
 of its length; every write is fenced by it. A killed worker is recovered when BullMQ redelivers the
 stalled job and the lease has expired. On `SIGTERM` running tasks are handed back without using up an
-attempt. **Not yet covered (GP-1.18):** a job lost from Redis (or never added) is not recreated.
+attempt. A job lost from Redis, or never added, is
+recreated by the scheduler (§11).
 
 ## 3. Why BullMQ is sufficient for the MVP (Temporal evaluation)
 
@@ -166,11 +167,21 @@ task `CANCELLED` with reason `BUDGET_EXHAUSTED`, operator notified. See [COST_MO
 
 ## 11. Scheduler responsibilities
 
-Single active instance (PostgreSQL advisory-lock leader election; a second replica stays hot-standby):
+Single active instance: every replica runs the same jobs, but only the one holding a PostgreSQL
+advisory lock on a dedicated connection does the work; the others stand by and take over when that
+connection ends. Each pass finds due work with the system role, then acts per tenant with the worker
+role ([ADR-0020](decisions/0020-system-role-for-cross-tenant-discovery.md)). Every action re-checks
+under a lock, so two leaders briefly overlapping do no harm.
 
-1. Outbox relay (poll `events` where `published_at IS NULL`, `FOR UPDATE SKIP LOCKED`, batch).
-2. Lease reaper (RUNNING tasks with expired lease).
-3. Reconciler (QUEUED tasks older than N minutes without a live job → re-enqueue).
-4. Retry dispatcher (`RETRY_SCHEDULED` with `next_attempt_at <= now()`).
-5. Cron schedules (`schedules` table) → workflow runs/tasks (Phase 5 UI; engine Phase 1).
-6. Approval expiry and data-retention jobs.
+| Job | Every | What it does |
+|---|---|---|
+| Outbox relay | 0.5 s (`OUTBOX_POLL_MS`) | Publishes unpublished events, per tenant, `FOR UPDATE SKIP LOCKED` |
+| Lease reaper | 5 s | `RUNNING` tasks whose lease expired more than `RECONCILE_AFTER_SECONDS` ago: execution `ABANDONED`; task queued again, dead-lettered or cancelled |
+| Task reconciler | 10 s | `PENDING`/`QUEUED` tasks not handed over for `RECONCILE_AFTER_SECONDS` (default 60), and overdue retries, are queued again. Adding an existing job changes nothing |
+| Event reconciler | 10 s | Published events without a `router` mark are published again (events up to 7 days old) |
+| Approval expiry | 30 s | Overdue approvals become `EXPIRED`; their tasks are cancelled |
+| Schedules | 5 s | Due schedules create a task or workflow run and move on in one transaction; missed firings collapse into one. An invalid schedule is disabled; a refused one (disabled agent) skips that firing. No API creates schedules yet (Phase 5) |
+| Retention | 1 h | Expired idempotency keys, sessions dead for 7 days, and execution steps of succeeded or cancelled tasks older than `EXECUTION_STEP_RETENTION_DAYS` (default 90, minimum 30) |
+
+Redis holds nothing that cannot be rebuilt: after it is wiped, waiting tasks and unrouted events are
+sent again within about `RECONCILE_AFTER_SECONDS`.

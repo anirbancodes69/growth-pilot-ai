@@ -37,7 +37,7 @@ No Node.js, pnpm, PostgreSQL or Redis on the host — all run in containers.
 | `api` | `growthpilot/api` | ✓ | ✓ | ✓ | edge, backend | NestJS; `/health/live`, `/health/ready` |
 | `web` | `growthpilot/web` | ✓ | e2e | ✓ | edge | Next.js; talks to `api` |
 | `agent-runtime` | `growthpilot/agent-runtime` | ✓ | ✓ | ✓ (N replicas) | backend, egress, inspector | Graceful shutdown drains jobs |
-| `scheduler` | `growthpilot/scheduler` | ✓ | ✓ | ✓ (1 active) | backend | Leader-locked |
+| `scheduler` | `growthpilot/scheduler` | ✓ | ✓ | ✓ (1 active) | backend | Leader-locked; connects as the worker and system database roles |
 | `web-inspector` | `growthpilot/web-inspector` (Playwright base) | ✓ (P2) | ✓ (P2) | ✓ | inspector, egress | No backend route |
 | `toolbox` | `growthpilot/toolbox:dev` (`infrastructure/docker/toolbox`) | profile `tools` | CI (GP-1.05) | — | default | pnpm/turbo/tsc/eslint/vitest on demand; repo bind-mounted at `/workspace`, pnpm store in `pnpm-store` volume |
 | `test-runner` | toolbox image | — | profile `runner` | — | test (internal) | Runs `vitest run`; repo bind-mounted; dependencies installed beforehand by `make test` |

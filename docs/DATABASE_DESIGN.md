@@ -34,8 +34,8 @@ Defence in depth ([ADR-0007](decisions/0007-tenant-isolation-rls.md)):
    leak across pooled connections.
 4. **Database roles:** `growthpilot_owner` (owns schema, runs migrations), `growthpilot_app`
    (DML only, **no** `BYPASSRLS`, used by the API), `growthpilot_worker` (agent-runtime and scheduler:
-   explicit grants only — no accounts or sessions; may request approvals but not answer
-   them, and cannot write audit entries as a person (restrictive insert policies, migration `0008`);
+   explicit grants only — no accounts or sessions; may request and expire approvals but not
+   answer them, and cannot write audit entries as a person (restrictive insert policies, migration `0008`);
    [ADR-0019](decisions/0019-separate-worker-database-role.md)), `growthpilot_readonly`
    (analytics/support, RLS applies; no access to `users` or `sessions`).
    The bootstrap step creates them and refuses to continue if one is over-privileged. Tables created by
@@ -156,8 +156,13 @@ a pinned agent version that exists, and approval resolution consistency.
 | Update | `execution_steps`, `audit_logs` |
 | Delete | `agents`, `workflow_runs`, `tasks`, `agent_executions`, `tool_calls`, `approvals`, `audit_logs` |
 
-Rows are still removed when their tenant is deleted. The retention job (GP-1.18) will need a defined
-way to purge `execution_steps` and old history; it may delete steps but not the tables above.
+Rows are still removed when their tenant is deleted. The scheduler purges only through the system role,
+whose policies admit expired idempotency keys and execution steps older than 30 days; dead sessions
+go through `app.purge_dead_sessions()`. Purging other history waits for the periods in OD-013.
+
+The worker role may additionally expire an overdue approval (never approve or reject one), move a
+schedule on (never change it), and create unstarted tasks and unspent workflow runs in no person's
+name (migration `0012`).
 
 ### 4.4 Business (CRM) entities
 

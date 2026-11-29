@@ -37,4 +37,8 @@ to the API and read-only roles. The API keeps `growthpilot_app`.
 − Cross-tenant reads for the scheduler use a separate role ([ADR-0020](0020-system-role-for-cross-tenant-discovery.md)).
 
 **Later changes.** GP-1.17 lets workers add unstarted follow-up tasks of existing tasks (restrictive
-insert policy), because event routing and task requests run in the runtime.
+insert policy), because event routing and task requests run in the runtime. GP-1.18 lets them expire
+an overdue approval (a restrictive update policy still forbids approving or rejecting), move a
+schedule on, and create root tasks and workflow runs for schedules (`created_by_kind = 'system'`).
+A compromised worker could therefore start new work with a budget of its choosing; tenant budgets
+are the backstop.

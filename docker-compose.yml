@@ -179,6 +179,8 @@ services:
       <<: *node-env
       DATABASE_URL: *worker-database-url
       DATABASE_SYSTEM_URL: *system-database-url
+      RECONCILE_AFTER_SECONDS: ${RECONCILE_AFTER_SECONDS:-60}
+      EXECUTION_STEP_RETENTION_DAYS: ${EXECUTION_STEP_RETENTION_DAYS:-90}
     healthcheck:
       <<: *heartbeat-healthcheck
 

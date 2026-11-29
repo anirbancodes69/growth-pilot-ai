@@ -48,7 +48,10 @@ describe('growthpilot_worker', () => {
     'select * from memberships',
     'select * from idempotency_keys',
     "insert into users (id, email, password_hash) values (gen_random_uuid(), 'x@y.z', 'h')",
-    "update approvals set status = 'APPROVED', resolved_at = now()",
+    'update approvals set resolved_by = null',
+    "update approvals set decision_reason = 'because'",
+    "update schedules set cron = '* * * * *'",
+    "update schedules set target_input = '{}'",
     'delete from approvals',
     'update tenants set default_autonomy_level = 3',
     'update tenant_agent_configs set enabled = true',
@@ -122,12 +125,64 @@ describe('growthpilot_worker', () => {
     expect(await asTenant(newTask({}))).toBe(1);
   });
 
+  it('may start a scheduled task', async () => {
+    expect(await asTenant(newTask({ parent: 'null', createdBy: 'system' }))).toBe(1);
+  });
+
   it.each([
-    ['a task with no parent', { parent: 'null' }],
+    ['an agent’s task with no parent', { parent: 'null' }],
     ['a task in a person’s name', { createdBy: 'user' }],
     ['a task that has already succeeded', { status: 'SUCCEEDED' }],
   ])('cannot add %s', async (_label, overrides) => {
     expect(await asTenant(newTask(overrides))).toBe(DENIED);
+  });
+
+  const newRun = (columns: string, values: string) =>
+    `insert into workflow_runs (id, tenant_id, kind, input, budget_micros${columns})
+     values (gen_random_uuid(), '${tenant.tenantId}', 'x', '{}', 1${values})`;
+
+  it('may start a new workflow run', async () => {
+    expect(await asTenant(newRun('', ''))).toBe(1);
+  });
+
+  it.each([
+    ['already spent from', ', spent_micros', ', 5'],
+    ['already succeeded', ', status', ", 'SUCCEEDED'"],
+  ])('cannot create a run that is %s', async (_label, columns, values) => {
+    expect(await asTenant(newRun(columns, values))).toBe(DENIED);
+  });
+
+  it('may move a schedule on', async () => {
+    expect(await asTenant('update schedules set next_run_at = now(), enabled = false')).toBe(1);
+  });
+
+  const settle = (status: string) =>
+    `update approvals set status = '${status}', resolved_at = now()`;
+
+  it.each(['APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED'])(
+    'cannot mark an approval %s before its time has passed',
+    async (status) => {
+      // The row is invisible to the update, so nothing changes.
+      expect(await asTenant(settle(status))).toBe(0);
+    },
+  );
+
+  describe('with an approval past its time', () => {
+    beforeAll(async () => {
+      await admin.query(
+        `update approvals set requested_at = now() - interval '8 days',
+           expires_at = now() - interval '1 day' where tenant_id = $1`,
+        [tenant.tenantId],
+      );
+    });
+
+    it('may expire it', async () => {
+      expect(await asTenant(settle('EXPIRED'))).toBe(1);
+    });
+
+    it.each(['APPROVED', 'REJECTED', 'CANCELLED'])('cannot mark it %s', async (status) => {
+      expect(await asTenant(settle(status))).toBe(DENIED);
+    });
   });
 
   it('still sees only the current tenant', async () => {

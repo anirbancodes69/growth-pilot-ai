@@ -194,7 +194,7 @@ vulnerabilities reported on this date). **This is not an independent review.**
 | SR-12 | Low | A malformed queue job (needs write access to Redis) was retried every 5 seconds forever | Fixed: job data is validated and invalid jobs are dropped; test |
 | SR-13 | Medium | Task creation has no rate limit and spending limits are not enforced; with a real model, cost is bounded only per execution | Open: GP-1.20, GP-1.24. Keep `LLM_PROVIDER=simulated` for untrusted users until then |
 | SR-14 | Low | Every tenant can run `system_diagnostic` with delays and forced failures, occupying worker slots | Open: restrict in production, GP-1.24 |
-| SR-15 | Low | The worker role may update every column of `schedules`, including what a schedule runs (nothing reads schedules yet) | Open: narrow the grant in GP-1.18 |
+| SR-15 | Low | The worker role may update every column of `schedules`, including what a schedule runs (nothing reads schedules yet) | Fixed in GP-1.18: only `enabled`, run times and `updated_at`; test |
 | SR-16 | Low | A reused model call ID returns the recorded result without comparing the input. The Claude API issues unique IDs; the simulated provider repeats them when a conversation starts afresh | Fixed in GP-1.19: tool and input are compared; test |
 | SR-17 | Low | By inspection, not reproduced: a NUL character in task input or output cannot be stored as `jsonb`, giving a server error instead of a validation error | Open: GP-1.24 |
 | SR-18 | Low | By inspection, not reproduced: model-provider errors are logged with their cause, whose message may quote response text | Open: review before the first real model use |
@@ -223,7 +223,7 @@ privilege probes on the running database. **This is not an independent review.**
 | SR-05 | Low | Session cookie lacks the `__Host-` prefix, so a sibling subdomain could overwrite it | Open: GP-1.24 |
 | SR-06 | Low | No HSTS (no TLS terminator yet) | Open: GP-1.24 |
 | SR-07 | Low | `auth.login_failed` stores an unkeyed SHA-256 of the email, guessable for known addresses | Open: use a keyed hash once a server secret exists |
-| SR-08 | Low | No limit on tenants per user; no cleanup of expired sessions | Open: GP-1.18 (cleanup), Phase 6 (quotas) |
+| SR-08 | Low | No limit on tenants per user; no cleanup of expired sessions | Session cleanup fixed in GP-1.18; quotas open: Phase 6 |
 | SR-09 | Low | An attacker can delay a victim's sign-in by up to 15 minutes at a time | Accepted trade-off of account rate limiting |
 
 Not reviewed: dependency source code and known-vulnerability scan (GP-1.24), load or memory

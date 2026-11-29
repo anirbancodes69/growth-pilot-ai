@@ -1,9 +1,10 @@
 # Runbook: Stuck, failing or dead-lettered agent tasks
 
-**Applies from:** Phase 1 (GP-1.16+) · **Last reviewed:** 2026-11-28 · Background: [../AGENT_LIFECYCLE.md](../AGENT_LIFECYCLE.md), [../ORCHESTRATION.md](../ORCHESTRATION.md)
+**Applies from:** Phase 1 (GP-1.16+) · **Last reviewed:** 2026-11-30 · Background: [../AGENT_LIFECYCLE.md](../AGENT_LIFECYCLE.md), [../ORCHESTRATION.md](../ORCHESTRATION.md)
 
-> Until the scheduler's reconciler exists (GP-1.18), a task whose queue job is lost stays `QUEUED` or
-> `RETRY_SCHEDULED`. Cancel it and create it again.
+> A task whose queue job is lost is queued again by the scheduler after about a minute
+> (`RECONCILE_AFTER_SECONDS`). If it stays `QUEUED` longer, check that the scheduler is healthy and
+> that one instance logs `this instance leads the scheduler`.
 
 ## 1. Triage
 

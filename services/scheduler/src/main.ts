@@ -1,3 +1,4 @@
+import { AGENTS } from '@growthpilot/agents';
 import { EnvValidationError, loadEnv } from '@growthpilot/config/env';
 import { createDatabase, migrationsCheck } from '@growthpilot/db';
 import {
@@ -38,12 +39,18 @@ const connect = (connectionString: string) =>
 const database = connect(env.DATABASE_URL);
 const discovery = connect(env.DATABASE_SYSTEM_URL);
 
-const scheduler = startScheduler({
+const scheduler = await startScheduler({
   database,
   discovery,
+  discoveryUrl: env.DATABASE_SYSTEM_URL,
   redisUrl: env.REDIS_URL,
+  agents: AGENTS,
   logger,
-  outboxPollMs: env.OUTBOX_POLL_MS,
+  intervals: { relayMs: env.OUTBOX_POLL_MS },
+  staleMs: env.RECONCILE_AFTER_SECONDS * 1_000,
+  // The queue redelivers an interrupted job within one lease period.
+  leaseGraceMs: env.RECONCILE_AFTER_SECONDS * 1_000,
+  executionStepDays: env.EXECUTION_STEP_RETENTION_DAYS,
   ...(env.QUEUE_PREFIX ? { queuePrefix: env.QUEUE_PREFIX } : {}),
 });
 

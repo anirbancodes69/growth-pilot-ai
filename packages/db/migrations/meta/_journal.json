@@ -78,6 +78,20 @@
       "when": 1795985133277,
       "tag": "0010_event_routing_security",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795988699440,
+      "tag": "0011_task_dispatched_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795988699718,
+      "tag": "0012_scheduler_security",
+      "breakpoints": true
     }
   ]
 }

@@ -151,7 +151,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** EVENT_CONTRACTS, ORCHESTRATION §4.
 
 ### GP-1.18 — Scheduler service
-- **Status:** READY · **Depends on:** GP-1.16, GP-1.17
+- **Status:** COMPLETED (2026-11-30) · **Depends on:** GP-1.16, GP-1.17
 - **Scope:** narrow the worker grant on `schedules` (SR-15); retention privileges (DATABASE_DESIGN §4.3 "As built"); leader election (advisory lock), lease reaper, reconciler (Redis loss), retry dispatcher, cron engine over `schedules`, approval expiry, retention job skeleton.
 - **Acceptance:** Redis `FLUSHALL` during a run → all QUEUED tasks re-enqueued and completed; only one active scheduler with two replicas.
 - **Tests:** integration recovery tests.
@@ -172,7 +172,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** COST_MODEL §5–6.
 
 ### GP-1.21 — Observability baseline
-- **Status:** NOT_STARTED · **Depends on:** GP-1.16, GP-1.17
+- **Status:** READY · **Depends on:** GP-1.16, GP-1.17
 - **Scope:** OTel SDK in all services, trace propagation through jobs/events, `trace_id` on executions, `observability` Compose profile (collector + Jaeger), `/monitoring/agents`, `/monitoring/queues`, alert rules (failure rate auto-pause, dead letters, outbox lag).
 - **Acceptance:** one connected trace per diagnostic run visible in Jaeger; monitoring endpoints return metrics in OBSERVABILITY §4.
 - **Tests:** integration for monitoring endpoints and auto-pause rule.

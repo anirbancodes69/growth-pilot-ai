@@ -74,13 +74,65 @@ describe('growthpilot_system', () => {
     'update events set published_at = now()',
     'delete from events',
     'select id from tenants',
-    'select id from tasks',
+    'select input from tasks',
+    'select output from tasks',
+    "update tasks set status = 'CANCELLED'",
+    'select action_payload from approvals',
+    'select target_input from schedules',
+    'select content from execution_steps',
+    'select response from idempotency_keys',
+    'delete from tasks',
+    'delete from sessions',
+    'select * from sessions',
     'select * from users',
     'select * from audit_logs',
     'set role growthpilot_worker',
     'create table sneaky (i int)',
   ])('cannot: %s', async (statement) => {
     expect(await attempt(system, statement)).toBe(DENIED);
+  });
+
+  it('can purge only what is past its retention period', async () => {
+    const [tenant] = tenants;
+    await admin.query(
+      `insert into idempotency_keys (tenant_id, key, request_hash, expires_at)
+       values ($1, 'old', 'h', now() - interval '1 minute')`,
+      [tenant?.tenantId],
+    );
+    expect(await attempt(system, 'delete from idempotency_keys')).toBe(1);
+    expect(await attempt(system, 'delete from execution_steps')).toBe(0);
+    await admin.query(
+      `update execution_steps set created_at = now() - interval '31 days' where tenant_id = $1`,
+      [tenant?.tenantId],
+    );
+    expect(await attempt(system, 'delete from execution_steps')).toBe(1);
+  });
+
+  it('removes only sessions that have been dead for a week', async () => {
+    const userId = tenants[0]?.userId;
+    const session = (token: string, expires: string, revoked = 'null') =>
+      admin.query(
+        `insert into sessions (id, user_id, token_hash, expires_at, idle_expires_at, revoked_at)
+         values (gen_random_uuid(), $1, $2, ${expires}, ${expires}, ${revoked})`,
+        [userId, token],
+      );
+    await session('live', "now() + interval '1 day'");
+    await session('recent', "now() - interval '1 day'");
+    await session('expired', "now() - interval '8 days'");
+    await session('revoked', "now() + interval '1 day'", "now() - interval '8 days'");
+
+    const purged = await system.query<{ count: string }>(
+      'select app.purge_dead_sessions() as count',
+    );
+    expect(purged.rows[0]?.count).toBe('2');
+    const left = await admin.query<{ token_hash: string }>(
+      'select token_hash from sessions where user_id = $1 order by token_hash',
+      [userId],
+    );
+    expect(left.rows.map((row) => row.token_hash)).toEqual(['live', 'recent']);
+    await expect(worker.query('select app.purge_dead_sessions()')).rejects.toMatchObject({
+      code: DENIED,
+    });
   });
 
   it('is not an over-privileged role', async () => {

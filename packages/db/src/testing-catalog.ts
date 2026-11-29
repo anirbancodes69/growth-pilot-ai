@@ -19,7 +19,15 @@ export const GLOBAL_TABLES: readonly string[] = [
  * is a deliberate hole in tenant isolation.
  */
 export const SYSTEM_ACCESS: Readonly<Record<string, readonly string[]>> = {
+  agent_executions: ['SELECT'],
+  approvals: ['SELECT'],
+  event_consumptions: ['SELECT'],
   events: ['SELECT'],
+  // Purging only: the policies admit rows past their retention period.
+  execution_steps: ['SELECT', 'DELETE'],
+  idempotency_keys: ['SELECT', 'DELETE'],
+  schedules: ['SELECT'],
+  tasks: ['SELECT'],
 };
 
 /** Tenant tables whose tenant_id may be NULL (platform-level records). */

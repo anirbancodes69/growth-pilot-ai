@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ## [Unreleased]
 
 ### Added
+- GP-1.18: scheduler with leader election, lease reaper, task and event reconcilers (work survives a wiped Redis), approval expiry, cron schedules and retention purging; the worker role can no longer change what a schedule runs (SR-15).
 - GP-1.19: approval inbox, approve and reject endpoints (owners only for financial, contractual and irreversible actions), resumption or cancellation of the waiting task, and `APPROVAL_REQUESTED`/`APPROVAL_RESOLVED` events; a reused tool call ID with different input is refused (SR-16).
 - GP-1.17: transactional outbox, relay (in the scheduler) and event router creating one task per subscription; `tasks.request` for agent-requested follow-ups with depth, cycle and task-count guards (policy version 1.1.0); a `growthpilot_system` role that can only find work across tenants (ADR-0020); diagnostic agent 1.1.0.
 - GP-1.16: agent runtime — per-agent queue consumers, leased and fenced execution with checkpoints and resumption, retries, dead-lettering, timeouts, cancellation, graceful hand-over and crash recovery; separate least-privilege worker database role (ADR-0019, closes SR-01).

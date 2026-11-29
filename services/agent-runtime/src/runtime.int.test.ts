@@ -9,6 +9,7 @@ import {
   ApprovalService,
   createEventQueue,
   createTaskQueue,
+  reconcileTasks,
   relayEvents,
   syncAgentDefinitions,
   TaskService,
@@ -243,6 +244,35 @@ describe('running a task', () => {
     );
     expect(finished.tasks.map((item) => item.status)).toEqual(Array(4).fill('SUCCEEDED'));
     await events.close();
+    await system.close();
+  });
+
+  it('completes every task after its queues are wiped mid-run', async () => {
+    await start();
+    const created = await Promise.all(
+      Array.from({ length: 7 }, (_, index) =>
+        createRun({ message: `wipe ${String(index)}`, delayMs: 400 }),
+      ),
+    );
+    // Some tasks are running and the rest wait; then everything in Redis goes.
+    await waitFor(async () => {
+      const list = await service.listTasks(tenantId, { status: 'RUNNING', limit: 50 });
+      return list.data.length > 0;
+    });
+    const keys = await redis.keys(`${prefix}:*`);
+    expect(keys.length).toBeGreaterThan(0);
+    await redis.del(...keys);
+
+    const system = createDatabase({ connectionString: testDatabase.systemUrl });
+    const maintenance = { discovery: system, database: workerDatabase, logger };
+    await waitFor(
+      async () => {
+        await reconcileTasks(maintenance, service, { staleMs: 1_000 });
+        const list = await service.listTasks(tenantId, { status: 'SUCCEEDED', limit: 50 });
+        return created.every(({ taskId }) => list.data.some((item) => item.id === taskId));
+      },
+      { timeoutMs: 30_000, intervalMs: 500 },
+    );
     await system.close();
   });
 
