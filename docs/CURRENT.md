@@ -24,7 +24,7 @@ end to end**: only the internal diagnostic agent exists.
 | Approvals | Created and honoured; **no way to approve or reject through the API** (GP-1.19) |
 | Spending limits | **Not enforced** (GP-1.20) |
 | Database | Identity and execution tables with forced row-level security; **no business (CRM) tables** (Phase 2) |
-| Tests | `make test` and `make test-e2e` pass locally |
+| Tests | `make test` (694) and `make test-e2e` (5) pass from a fresh clone of `21d08e7`, 2026-11-29 |
 | CI | Green on PR #5; not yet run for this branch |
 | Production images | Build and run locally; nothing deployed |
 
@@ -36,7 +36,8 @@ forced RLS). Then GP-1.18 (scheduler), GP-1.19 (approvals), GP-1.20 (budgets), G
 ## Known gaps to close
 
 A queue job lost from Redis is not recreated until GP-1.18. OD-002 and OD-005 are needed before
-Phase 2 live runs ([DECISIONS.md](DECISIONS.md)).
+Phase 2 live runs ([DECISIONS.md](DECISIONS.md)). Open security findings SR-13 to SR-18 are listed
+in [SECURITY.md](SECURITY.md) §15; SR-13 (no rate or spending limit) matters before real model use.
 
 ## Branch state
 
