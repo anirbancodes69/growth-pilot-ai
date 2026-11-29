@@ -130,14 +130,14 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** AGENT_LIFECYCLE, API_DESIGN.
 
 ### GP-1.15 — Policy engine and Tool Gateway
-- **Status:** IN_PROGRESS · **Depends on:** GP-1.11, GP-1.12
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.11, GP-1.12
 - **Scope:** `packages/policy` per AUTONOMY_POLICY §4 (pure, default deny, hard rules, scopes, `POLICY_VERSION`); Tool Gateway that loads facts, evaluates, persists `policy_decisions`, executes with idempotency keys, records `tool_calls`.
 - **Acceptance:** SEC-AC-4, SEC-AC-5.
 - **Tests:** table-driven rule tests; property tests (never escalates; hard rules never ALLOW); gateway integration.
 - **Docs:** AUTONOMY_POLICY.
 
 ### GP-1.16 — Agent runtime worker
-- **Status:** NOT_STARTED · **Depends on:** GP-1.14, GP-1.15
+- **Status:** IN_PROGRESS · **Depends on:** GP-1.14, GP-1.15
 - **Scope:** a separate database role for worker processes without access to `users` or `sessions` (SECURITY §15 SR-01); BullMQ consumers per `agent.<key>` (respect `AGENT_QUEUES`), claim/lease/heartbeat, execution loop with checkpoints, resume from steps, timeouts, cooperative cancellation, retry classification, graceful shutdown.
 - **Acceptance:** FR-TASK-4/5; MVP criteria 9 & 13 for the diagnostic agent.
 - **Tests:** integration: happy path, retryable failure → retry, non-retryable → FAILED, exhausted → DEAD_LETTERED, cancel mid-run, kill worker → resume.
@@ -159,7 +159,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 ### GP-1.19 — Approvals
 - **Status:** NOT_STARTED · **Depends on:** GP-1.15, GP-1.16
-- **Scope:** approval creation from REQUIRE_APPROVAL, payload hash binding, approve/reject endpoints (role by action class), resume/cancel task, expiry, audit.
+- **Scope:** approve/reject endpoints (role by action class), resume/cancel task, expiry, audit. (Approval creation, payload-hash binding and gateway handling of resolved approvals delivered in GP-1.15.)
 - **Acceptance:** FR-APR-1/2 using diagnostic agent's approval-requiring test tool.
 - **Tests:** integration: approve → resumes from checkpoint; reject → CANCELLED; tampered payload → new approval required.
 - **Docs:** AGENT_LIFECYCLE §8, API_DESIGN.

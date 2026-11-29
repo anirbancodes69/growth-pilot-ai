@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { agentManifest, type AgentDefinition, type AgentManifest } from '@growthpilot/agent-sdk';
 import { schema, type Database } from '@growthpilot/db';
 import { InternalError, uuidv7 } from '@growthpilot/shared';
@@ -13,6 +15,8 @@ export class AgentVersionConflictError extends InternalError {
     );
   }
 }
+
+export const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex');
 
 /** JSON with object keys sorted, so stored and generated manifests compare reliably. */
 export function canonicalJson(value: unknown): string {

@@ -22,6 +22,7 @@
     "@growthpilot/agent-sdk": "workspace:*",
     "@growthpilot/contracts": "workspace:*",
     "@growthpilot/db": "workspace:*",
+    "@growthpilot/policy": "workspace:*",
     "@growthpilot/shared": "workspace:*",
     "bullmq": "6.7.10",
     "drizzle-orm": "0.45.4",

@@ -1,6 +1,6 @@
 # GrowthPilot AI — Autonomy & Policy Engine
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** autonomy levels, approval requirements, policy engine semantics
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** policy engine and Tool Gateway IMPLEMENTED (GP-1.15); campaigns, recipient rules and approval resolution DOCUMENTED · **Authoritative for:** autonomy levels, approval requirements, policy engine semantics
 
 Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) §4 · [SECURITY.md](SECURITY.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [ADR-0008](decisions/0008-central-policy-engine.md)
 
@@ -99,6 +99,23 @@ type PolicyDecision = {
 Every evaluation writes a `policy_decisions` row. The engine has no I/O of its own: callers load the
 facts (suppression hit, budget remaining, campaign authorisation) and pass them in, which makes the
 engine exhaustively unit-testable (table-driven tests per rule; property tests for "never escalates").
+
+**As built (`packages/policy`, `ToolGateway` in `packages/control-plane`):**
+
+- Rules are one ordered list: every denial precedes every approval, which precedes every permission.
+  So a prohibited jurisdiction is a denial, and a tenant tool restriction is checked before autonomy.
+- `ActionRequest` is reduced to what decides: the action class plus facts gathered by the caller.
+- The highest level this release supports is **1**; levels 2 and 3 cannot take effect.
+- No recipient source exists yet, so the gateway treats every recipient as suppressed: **no agent can
+  contact anyone** until Phase 3, even with the global switch on.
+- Not yet sourced, so never raised: loop guard (task guards live in the Task Service), rate limits,
+  pricing exceptions and sensitive-interaction flags.
+- Decisions cover tool calls. Task creation by agents is policy-checked when agent-requested tasks
+  arrive (GP-1.17).
+- A recorded call that is about to run again (after approval or interruption) is decided again; an
+  approval is bound to the payload hash and never overrides a denial that applies now.
+- An interrupted or timed-out call with effects that is not idempotent is **never repeated**: the task
+  fails for a person to check.
 
 ### 4.3 Jurisdiction compliance profile
 

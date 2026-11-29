@@ -10,7 +10,8 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./fixtures": "./src/testing-fixtures.ts"
   },
   "files": [
     "dist",

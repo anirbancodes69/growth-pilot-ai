@@ -18,3 +18,12 @@ export {
   type TaskServiceDependencies,
 } from './task-service.js';
 export { canTransition, FINISHED_STATUSES, isFinished, TASK_TRANSITIONS } from './task-state.js';
+export { assertLease, LeaseLostError, type Lease } from './lease.js';
+export {
+  REFUSE_ALL_CONTACT,
+  ToolGateway,
+  type GatewayExecution,
+  type RiskAssessor,
+  type RiskFacts,
+  type ToolGatewayDependencies,
+} from './tool-gateway.js';

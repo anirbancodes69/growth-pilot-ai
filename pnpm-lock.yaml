@@ -479,6 +479,9 @@ importers:
       '@growthpilot/db':
         specifier: workspace:*
         version: link:../db
+      '@growthpilot/policy':
+        specifier: workspace:*
+        version: link:../policy
       '@growthpilot/shared':
         specifier: workspace:*
         version: link:../shared
@@ -602,6 +605,28 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/policy:
+    dependencies:
+      '@growthpilot/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+    devDependencies:
+      '@growthpilot/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
       typescript:
         specifier: 6.0.3
         version: 6.0.3

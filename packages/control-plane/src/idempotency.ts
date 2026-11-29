@@ -1,16 +1,14 @@
-import { createHash } from 'node:crypto';
-
 import { schema, type TenantTransaction } from '@growthpilot/db';
 import { IdempotencyMismatchError, InternalError } from '@growthpilot/shared';
 import { and, eq } from 'drizzle-orm';
 
-import { canonicalJson } from './registry.js';
+import { canonicalJson, sha256Hex } from './registry.js';
 
 const { idempotencyKeys } = schema;
 const KEPT_MS = 24 * 60 * 60 * 1_000;
 
 export const requestHash = (route: string, body: unknown): string =>
-  createHash('sha256').update(canonicalJson({ route, body })).digest('hex');
+  sha256Hex(canonicalJson({ route, body }));
 
 export interface IdempotentRequest {
   readonly tenantId: string;

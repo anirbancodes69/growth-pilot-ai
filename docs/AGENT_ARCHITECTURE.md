@@ -158,6 +158,9 @@ Agents see only the intersection of: tools in their definition ∩ tools enabled
 tools allowed by the current autonomy configuration. Credentials are resolved inside tool handlers
 from the integration layer; they never appear in prompts, tool inputs or tool results.
 
+A tool signals that it cannot know whether its effect happened by throwing
+`AmbiguousSideEffectError`; any other error means the effect did not happen.
+
 ## 5. Prompt-injection defence (summary — full model in [SECURITY.md](SECURITY.md) §7)
 
 1. System instructions are static, versioned code; tenant config enters as typed parameters.
