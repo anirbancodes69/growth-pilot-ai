@@ -34,7 +34,8 @@ Defence in depth ([ADR-0007](decisions/0007-tenant-isolation-rls.md)):
    leak across pooled connections.
 4. **Database roles:** `growthpilot_owner` (owns schema, runs migrations), `growthpilot_app`
    (DML only, **no** `BYPASSRLS`, used by the API), `growthpilot_worker` (agent-runtime and scheduler:
-   explicit grants only — no accounts or sessions, cannot resolve approvals;
+   explicit grants only — no accounts or sessions; may request approvals but not answer
+   them, and cannot write audit entries as a person (restrictive insert policies, migration `0008`);
    [ADR-0019](decisions/0019-separate-worker-database-role.md)), `growthpilot_readonly`
    (analytics/support, RLS applies; no access to `users` or `sessions`).
    The bootstrap step creates them and refuses to continue if one is over-privileged. Tables created by

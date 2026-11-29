@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createSimulatedProvider } from '@growthpilot/agent-sdk';
 import { AGENTS } from '@growthpilot/agents';
 import {
+  agentQueueName,
   createTaskQueue,
   syncAgentDefinitions,
   TaskService,
@@ -15,6 +16,7 @@ import { createTestDatabase, type TestDatabase } from '@growthpilot/db/testing';
 import { seedTenant } from '@growthpilot/db/fixtures';
 import { createLogger, uuidv7 } from '@growthpilot/shared';
 import { testStackEnv, waitFor } from '@growthpilot/testing';
+import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -174,6 +176,17 @@ describe('running a task', () => {
     const done = await waitForStatus(taskId, 'SUCCEEDED');
     expect(done.executions).toHaveLength(1);
     expect(await echoCalls(taskId)).toHaveLength(1);
+  });
+
+  it('discards a malformed job instead of retrying it forever', async () => {
+    await start();
+    const raw = new Queue(agentQueueName('system_diagnostic'), { connection: redis, prefix });
+    await raw.add('task', { tenantId: 'nonsense' }, { removeOnComplete: true });
+    await waitFor(async () => {
+      const counts = await raw.getJobCounts('waiting', 'active', 'delayed');
+      return Object.values(counts).every((count) => count === 0);
+    });
+    await raw.close();
   });
 
   it('ignores a job that names the wrong tenant', async () => {

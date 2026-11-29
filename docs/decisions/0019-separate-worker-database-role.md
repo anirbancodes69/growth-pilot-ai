@@ -13,7 +13,8 @@ on untrusted content; their process should hold the least privilege that running
 A role `growthpilot_worker`, still subject to row-level security, with **explicit grants only**:
 
 - nothing on `users`, `sessions`, `memberships` or `idempotency_keys`;
-- approvals: read and create, **never update**;
+- approvals: read and create unanswered (`PENDING`) requests only, **never update**;
+- audit log: append only, never attributed to a person;
 - tasks, executions, tool calls and workflow runs: only the columns that record progress;
 - tenants and tenant agent settings: read only;
 - **no default privileges**, so a new table is inaccessible to workers until a migration grants it.
@@ -29,6 +30,8 @@ to the API and read-only roles. The API keeps `growthpilot_app`.
 | A role per agent | Many credentials and pools for one process; tool allow-lists and policy already scope agents |
 
 ## Consequences
-+ A compromised worker cannot read credentials or approve its own actions.
++ Through the database, a worker cannot read credentials, record an approval decision or write an
+  audit entry as a person.
+− This does not constrain arbitrary code execution inside the worker, where the policy engine runs.
 − Each new table needs an explicit worker grant if workers use it (tests list what they may not do).
 − Cross-tenant reads for the scheduler remain to be decided (GP-1.17).

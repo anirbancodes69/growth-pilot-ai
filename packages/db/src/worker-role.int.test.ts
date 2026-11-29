@@ -77,6 +77,36 @@ describe('growthpilot_worker', () => {
     expect(await asTenant(statement)).toBe(1);
   });
 
+  const requestApproval = (status: string, resolved: string) =>
+    `insert into approvals (id, tenant_id, task_id, policy_decision_id, action_class,
+       action_payload, payload_hash, status, resolved_at, expires_at)
+     values (gen_random_uuid(), '${tenant.tenantId}', '${tenant.taskId}',
+       '${tenant.policyDecisionId}', 'FINANCIAL', '{}', 'h', '${status}', ${resolved},
+       now() + interval '1 day')`;
+
+  it('may request an approval', async () => {
+    expect(await asTenant(requestApproval('PENDING', 'null'))).toBe(1);
+  });
+
+  it.each(['APPROVED', 'REJECTED', 'EXPIRED', 'CANCELLED'])(
+    'cannot create an approval that is already %s',
+    async (status) => {
+      expect(await asTenant(requestApproval(status, 'now()'))).toBe(DENIED);
+    },
+  );
+
+  const audit = (actorKind: string) =>
+    `insert into audit_logs (id, tenant_id, actor_kind, action)
+     values (gen_random_uuid(), '${tenant.tenantId}', '${actorKind}', 'test.recorded')`;
+
+  it.each(['agent', 'system'])('may record an audit entry as %s', async (actorKind) => {
+    expect(await asTenant(audit(actorKind))).toBe(1);
+  });
+
+  it('cannot record an audit entry as a person', async () => {
+    expect(await asTenant(audit('user'))).toBe(DENIED);
+  });
+
   it('still sees only the current tenant', async () => {
     await seedTenant(admin);
     expect(await asTenant('select * from tasks')).toBe(1);

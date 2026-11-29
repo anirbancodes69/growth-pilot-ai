@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - GP-1.14: workflow runs and tasks — creation with schema validation, required idempotency keys, dedupe and loop guards, state machine, cancel (transitive) and manual retry, listing with cursors, and BullMQ dispatch.
 - GP-1.13: agent registry (`@growthpilot/control-plane`) with immutable versions, agent list/detail/version and tenant configuration endpoints, and the `system_diagnostic` agent (`@growthpilot/agents`).
 - GP-1.12: `@growthpilot/agent-sdk` — agent and tool definitions, resumable agent loop, Claude API provider (official SDK) and scripted fake provider, structured-output schema checks and untrusted-content wrapper.
+- Security review fixes (GP-1.12 to 1.16): the worker role can no longer create already-answered approvals or audit entries attributed to a person (migration `0008`); malformed queue jobs are discarded instead of retried forever.
 - Security review fixes: the read-only database role can no longer read credentials or sessions; approval payloads and tool-call inputs can no longer be rewritten.
 - GP-1.11: agent registry, workflow, task, execution, policy, approval, event, usage and schedule tables with forced row-level security, database-enforced invariants and least-privilege grants.
 - GP-1.09: tenant creation and profile endpoints, role permission matrix, per-request tenant authorisation from `X-Tenant-Id` or the active tenant, session rotation, and `make seed`.

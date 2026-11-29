@@ -57,6 +57,13 @@
       "when": 1795911643549,
       "tag": "0007_worker_role",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795912577802,
+      "tag": "0008_worker_write_limits",
+      "breakpoints": true
     }
   ]
 }

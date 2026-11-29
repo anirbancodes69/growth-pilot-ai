@@ -10,11 +10,14 @@ import type { Database } from '@growthpilot/db';
 import { InternalError, systemClock, uuidv7, type Logger } from '@growthpilot/shared';
 import { DelayedError, Worker, type Job } from 'bullmq';
 import { Redis } from 'ioredis';
+import { z } from 'zod';
 
 import { TaskExecutor } from './executor.js';
 import type { ModelResolver } from './models.js';
 
 const INFRASTRUCTURE_RETRY_MS = 5_000;
+/** Queue contents are input like any other: validated before use. */
+const jobSchema = z.object({ tenantId: z.uuid(), taskId: z.uuid() });
 
 export interface RuntimeOptions {
   readonly database: Database;
@@ -83,9 +86,15 @@ export async function startRuntime(options: RuntimeOptions): Promise<AgentRuntim
         await job.moveToDelayed(Date.now() + delayMs, token);
         throw new DelayedError();
       };
+      const data = jobSchema.safeParse(job.data);
+      if (!data.success) {
+        // Retrying cannot repair it; completing removes it from the queue.
+        logger.error({ queue: job.queueName, jobId: job.id }, 'discarding a malformed job');
+        return;
+      }
       let outcome;
       try {
-        outcome = await executor.execute(job.data, agent);
+        outcome = await executor.execute(data.data, agent);
       } catch (error) {
         // The database or Redis is unavailable. Keep the job and try again; if
         // the task was claimed, its lease expires and it is taken over.
@@ -96,7 +105,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<AgentRuntim
       if (outcome.kind === 'retry') {
         try {
           await queue.enqueue({
-            ...job.data,
+            ...data.data,
             agentKey: agent.key,
             attempt: outcome.attempt,
             delayMs: outcome.delayMs,

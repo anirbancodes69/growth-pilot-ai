@@ -152,14 +152,14 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 ### GP-1.18 — Scheduler service
 - **Status:** NOT_STARTED · **Depends on:** GP-1.16, GP-1.17
-- **Scope:** retention privileges (DATABASE_DESIGN §4.3 "As built"); leader election (advisory lock), lease reaper, reconciler (Redis loss), retry dispatcher, cron engine over `schedules`, approval expiry, retention job skeleton.
+- **Scope:** narrow the worker grant on `schedules` (SR-15); retention privileges (DATABASE_DESIGN §4.3 "As built"); leader election (advisory lock), lease reaper, reconciler (Redis loss), retry dispatcher, cron engine over `schedules`, approval expiry, retention job skeleton.
 - **Acceptance:** Redis `FLUSHALL` during a run → all QUEUED tasks re-enqueued and completed; only one active scheduler with two replicas.
 - **Tests:** integration recovery tests.
 - **Docs:** ORCHESTRATION §11.
 
 ### GP-1.19 — Approvals
 - **Status:** READY · **Depends on:** GP-1.15, GP-1.16
-- **Scope:** approve/reject endpoints (role by action class), resume/cancel task, expiry, audit. (Approval creation, payload-hash binding and gateway handling of resolved approvals delivered in GP-1.15.)
+- **Scope:** compare the input when a recorded call ID is reused (SR-16); approve/reject endpoints (role by action class), resume/cancel task, expiry, audit. (Approval creation, payload-hash binding and gateway handling of resolved approvals delivered in GP-1.15.)
 - **Acceptance:** FR-APR-1/2 using diagnostic agent's approval-requiring test tool.
 - **Tests:** integration: approve → resumes from checkpoint; reject → CANCELLED; tampered payload → new approval required.
 - **Docs:** AGENT_LIFECYCLE §8, API_DESIGN.
@@ -194,7 +194,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 ### GP-1.24 — Production image hardening and prod Compose draft
 - **Status:** READY · **Depends on:** GP-1.02, GP-1.03
-- **Scope:** HSTS at the proxy and `__Host-` cookie prefix (SECURITY §15); pinned digests, read-only rootfs, resource limits, Redis auth, `docker-compose.prod.yml` (no mounts, internal backend network, secrets files, log driver), image scan in CI.
+- **Scope:** task-creation rate limit (SR-13), restrict `system_diagnostic` in production (SR-14), reject NUL characters at the API (SR-17); HSTS at the proxy and `__Host-` cookie prefix (SECURITY §15); pinned digests, read-only rootfs, resource limits, Redis auth, `docker-compose.prod.yml` (no mounts, internal backend network, secrets files, log driver), image scan in CI.
 - **Acceptance:** prod Compose starts locally with production images; SEC-AC-8/9.
 - **Tests:** compose lint script; image scan; non-root/read-only checks.
 - **Docs:** DOCKER_ARCHITECTURE §6, CONTAINER_SECURITY, DEPLOYMENT.
