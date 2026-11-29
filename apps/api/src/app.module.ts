@@ -5,6 +5,7 @@ import type { HealthCheck } from '@growthpilot/platform';
 import { systemClock, type Clock, type Logger } from '@growthpilot/shared';
 import type { Redis } from 'ioredis';
 
+import { AgentsController } from './agents/agents.controller.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthService } from './auth/auth.service.js';
 import { RateLimiter } from './auth/rate-limiter.js';
@@ -32,7 +33,7 @@ export class AppModule {
   static register(dependencies: AppDependencies): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, TenantsController],
+      controllers: [HealthController, AuthController, TenantsController, AgentsController],
       providers: [
         HealthService,
         AuthService,

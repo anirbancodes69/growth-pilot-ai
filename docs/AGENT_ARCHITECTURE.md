@@ -22,8 +22,14 @@ Related: [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [ORCHESTRATION.md](ORCHESTR
 | `proposal` | Proposal | Proposals, statements of work | 4 | [agents/PROPOSAL.md](agents/PROPOSAL.md) |
 | `growth_analyst` | Growth Analyst | Analytics reports, strategy recommendations | 4 | [agents/GROWTH_ANALYST.md](agents/GROWTH_ANALYST.md) |
 
-A ninth, internal agent `system_diagnostic` (Phase 1) exercises the runtime end-to-end with no
-external calls; it is a test fixture, not a business agent.
+A ninth, internal agent `system_diagnostic` (IMPLEMENTED, `packages/agents`) exercises the runtime
+end-to-end with no external calls; it is a test fixture, not a business agent. Only system agents may
+define a **simulation** (scripted model behaviour used when no model is configured), so business
+results can never be fabricated.
+
+The registry (IMPLEMENTED, `packages/control-plane`) is synchronised by `api` and `agent-runtime` at
+start-up. Versions are immutable: a changed definition under an existing version stops the process.
+During development, bump the version whenever behaviour changes.
 
 ## 2. Agent definition (code contract)
 

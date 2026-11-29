@@ -61,9 +61,9 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 
 | Method & path | Purpose | Roles | Phase |
 |---|---|---|---|
-| `GET /agents` | Registry: agents, current versions, capabilities, tools, health | V | 1 |
+| `GET /agents` | Registry: agents, current versions, capabilities, tools, tenant settings (health arrives with GP-1.21) | V | 1 |
 | `GET /agents/{key}` · `GET /agents/{key}/versions` | Detail & version history | V | 1 |
-| `PATCH /agents/{key}/config` | Enable/disable, autonomy override, budget, tool restrictions | O,A | 1 |
+| `PATCH /agents/{key}/config` | Enable/disable, autonomy override (only 1 until Phase 3), daily budget, disabled tools, pinned version | O,A | 1 |
 | `POST /workflow-runs` | Start a workflow run (e.g. `prospecting_run`) | O,A,P | 2 (`diagnostic_run` in 1) |
 | `GET /workflow-runs` · `GET /workflow-runs/{id}` | List/detail incl. task graph, spend | V | 1 |
 | `POST /workflow-runs/{id}/cancel` | Cancel run and descendants | O,A,P | 1 |

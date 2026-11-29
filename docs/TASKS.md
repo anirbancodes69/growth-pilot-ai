@@ -116,14 +116,14 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** AGENT_ARCHITECTURE §2–3.
 
 ### GP-1.13 — Agent registry
-- **Status:** IN_PROGRESS · **Depends on:** GP-1.11, GP-1.12
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.11, GP-1.12
 - **Scope:** sync code definitions → `agents`/`agent_versions` at runtime start (immutable versions; mismatch for same version = startup error); `GET /agents`, `GET /agents/{key}`, `PATCH /agents/{key}/config`.
 - **Acceptance:** PRD MVP criterion 3 (for agents present).
 - **Tests:** integration: sync idempotency, version immutability, tenant config.
 - **Docs:** AGENT_ARCHITECTURE, API_DESIGN.
 
 ### GP-1.14 — Task service and workflow runs
-- **Status:** NOT_STARTED · **Depends on:** GP-1.11, GP-1.13
+- **Status:** IN_PROGRESS · **Depends on:** GP-1.11, GP-1.13
 - **Scope:** create task/run (validation against agent input schema, dedupe, depth, run caps), CAS transitions, cancel (incl. transitive), manual retry; REST endpoints with idempotency keys.
 - **Acceptance:** PRD MVP criterion 4 (diagnostic run); FR-TASK-1/2/3/6.
 - **Tests:** state-machine unit tests (all transitions); concurrency test for CAS; idempotent creation.

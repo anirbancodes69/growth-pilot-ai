@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "autonomyLevel": {
+      "anyOf": [
+        {
+          "const": 1,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dailyBudgetMicros": {
+      "anyOf": [
+        {
+          "pattern": "^(0|[1-9]\\d{0,17})$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "disabledTools": {
+      "items": {
+        "maxLength": 64,
+        "minLength": 3,
+        "type": "string"
+      },
+      "maxItems": 100,
+      "type": "array"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "pinnedVersion": {
+      "anyOf": [
+        {
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "type": "object"
+}

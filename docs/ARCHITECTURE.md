@@ -105,6 +105,7 @@ packages/
   testing/              test-stack config, polling and contract-snapshot helpers
   contracts/            Zod schemas: event envelope + events, API DTOs, agent I/O, error format
   db/                   Drizzle schema, migrations, tenant-scoped transaction helper
+  control-plane/        Agent registry, task service, tool gateway (shared by api and workers)
   policy/               Policy engine (pure, deterministic, heavily tested)
   agent-sdk/            defineAgent(), Tool interface, LlmProvider interface + Anthropic/fake providers, execution context
   agents/               Production agent definitions (one folder per agent key)

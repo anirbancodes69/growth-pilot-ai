@@ -14,8 +14,11 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
+    "@growthpilot/agent-sdk": "workspace:*",
+    "@growthpilot/agents": "workspace:*",
     "@growthpilot/config": "workspace:*",
     "@growthpilot/contracts": "workspace:*",
+    "@growthpilot/control-plane": "workspace:*",
     "@growthpilot/db": "workspace:*",
     "@growthpilot/platform": "workspace:*",
     "@growthpilot/shared": "workspace:*",

@@ -1,4 +1,6 @@
 import { EnvValidationError, loadEnv } from '@growthpilot/config/env';
+import { AGENTS } from '@growthpilot/agents';
+import { syncAgentDefinitions } from '@growthpilot/control-plane';
 import { createDatabase, migrationsCheck } from '@growthpilot/db';
 import { postgresDependency, redisDependency, registerShutdown } from '@growthpilot/platform';
 import { createLogger } from '@growthpilot/shared';
@@ -40,6 +42,8 @@ const redis = new Redis(env.REDIS_URL, { connectTimeout: 2_000, maxRetriesPerReq
 redis.on('error', (error: Error) => {
   logger.warn({ err: error }, 'redis connection error');
 });
+
+await syncAgentDefinitions(database, AGENTS);
 
 const app = await createApp(
   { logger, healthChecks: dependencies, database, redis, auth: authSettings(env) },

@@ -215,12 +215,21 @@ importers:
 
   apps/api:
     dependencies:
+      '@growthpilot/agent-sdk':
+        specifier: workspace:*
+        version: link:../../packages/agent-sdk
+      '@growthpilot/agents':
+        specifier: workspace:*
+        version: link:../../packages/agents
       '@growthpilot/config':
         specifier: workspace:*
         version: link:../../packages/config
       '@growthpilot/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@growthpilot/control-plane':
+        specifier: workspace:*
+        version: link:../../packages/control-plane
       '@growthpilot/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -366,6 +375,34 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
+  packages/agents:
+    dependencies:
+      '@growthpilot/agent-sdk':
+        specifier: workspace:*
+        version: link:../agent-sdk
+      '@growthpilot/shared':
+        specifier: workspace:*
+        version: link:../shared
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@growthpilot/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
   packages/config:
     dependencies:
       zod:
@@ -418,6 +455,55 @@ importers:
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/control-plane:
+    dependencies:
+      '@growthpilot/agent-sdk':
+        specifier: workspace:*
+        version: link:../agent-sdk
+      '@growthpilot/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@growthpilot/db':
+        specifier: workspace:*
+        version: link:../db
+      '@growthpilot/shared':
+        specifier: workspace:*
+        version: link:../shared
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@growthpilot/agents':
+        specifier: workspace:*
+        version: link:../agents
+      '@growthpilot/config':
+        specifier: workspace:*
+        version: link:../config
+      '@growthpilot/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
       typescript:
         specifier: 6.0.3
         version: 6.0.3

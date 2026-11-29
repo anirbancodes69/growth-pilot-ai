@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "data": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "config": {
+            "additionalProperties": false,
+            "properties": {
+              "autonomyLevel": {
+                "anyOf": [
+                  {
+                    "maximum": 3,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "dailyBudgetMicros": {
+                "anyOf": [
+                  {
+                    "pattern": "^(0|[1-9]\\d{0,17})$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "disabledTools": {
+                "items": {
+                  "maxLength": 64,
+                  "minLength": 3,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "pinnedVersion": {
+                "anyOf": [
+                  {
+                    "pattern": "^\\d+\\.\\d+\\.\\d+$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "enabled",
+              "autonomyLevel",
+              "dailyBudgetMicros",
+              "disabledTools",
+              "pinnedVersion"
+            ],
+            "type": "object"
+          },
+          "currentVersion": {
+            "pattern": "^\\d+\\.\\d+\\.\\d+$",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "key": {
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "DEPRECATED"
+            ],
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "actionClass": {
+                  "enum": [
+                    "INTERNAL_READ",
+                    "INTERNAL_WRITE",
+                    "EXTERNAL_READ",
+                    "EXTERNAL_COMMUNICATION",
+                    "CALENDAR_WRITE",
+                    "FINANCIAL",
+                    "CONTRACTUAL",
+                    "IRREVERSIBLE"
+                  ],
+                  "type": "string"
+                },
+                "key": {
+                  "maxLength": 64,
+                  "minLength": 3,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "actionClass"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "business",
+              "system"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "type",
+          "name",
+          "description",
+          "status",
+          "currentVersion",
+          "capabilities",
+          "tools",
+          "config"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "data"
+  ],
+  "type": "object"
+}
