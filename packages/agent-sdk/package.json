@@ -1,0 +1,35 @@
+{
+  "name": "@growthpilot/agent-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Production agent framework: definitions, tools, the agent loop and LLM providers",
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
+    "@growthpilot/contracts": "workspace:*",
+    "@growthpilot/shared": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@growthpilot/config": "workspace:*",
+    "@growthpilot/testing": "workspace:*",
+    "@types/node": "26.6.11",
+    "typescript": "6.0.3",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}

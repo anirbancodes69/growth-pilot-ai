@@ -1,6 +1,6 @@
 # GrowthPilot AI — Production Agent Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** what a production agent is, its definition, tools, execution loop, model use
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** SDK IMPLEMENTED (`packages/agent-sdk`, GP-1.12); business agents DOCUMENTED · **Authoritative for:** what a production agent is, its definition, tools, execution loop, model use
 
 Related: [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [AGENT_MEMORY.md](AGENT_MEMORY.md) · [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [agents/](agents/) · [ADR-0009](decisions/0009-self-hosted-agent-loop-on-claude-api.md)
 
@@ -28,7 +28,8 @@ external calls; it is a test fixture, not a business agent.
 ## 2. Agent definition (code contract)
 
 Each agent is declared once in code with `defineAgent()` from `packages/agent-sdk`. The registry
-syncs definitions to the database at runtime start. Indicative shape (final types land in GP-1.12):
+syncs definitions to the database at start-up. Shape (see `packages/agent-sdk/src/agent.ts`; the
+example shows a Phase 2 agent that does not exist yet):
 
 ```ts
 export const prospectingAgent = defineAgent({
@@ -106,6 +107,18 @@ Final results are requested with the API's structured-output support (JSON Schem
 Zod output schema) and **re-validated with Zod** before use. Note: current Opus/Sonnet 5.5 models
 reject forced `tool_choice` (`any`/`tool`), so the design never depends on forcing a tool call;
 it uses `tool_choice: auto` plus structured outputs for final answers.
+
+**As built (GP-1.12):**
+- An answer schema must be a closed object tree: `defineAgent` rejects records, tuples, recursion and
+  unconstrained values. Limits the API cannot enforce are moved into descriptions and still checked by Zod.
+- Model tool names cannot contain dots, so `crm.upsert_company` is sent as `crm__upsert_company`.
+- Client tools stream their input eagerly; every input is therefore validated before use.
+- Assistant turns are stored as the provider's JSON **string** and replayed verbatim, which keeps
+  reasoning blocks and key order intact (stored history is never edited).
+- For `claude-opus-5-5`, `claude-opus-5`, `claude-sonnet-5-5` and Fable 5.x the provider enables the
+  API's refusal fallback (`fallbacks: "default"`, beta): a declined request may be answered by another
+  model. The model that answered is recorded on the turn. Disable with `refusalFallback: false`.
+- A truncated (`max_tokens`) turn is never acted on.
 
 ### 3.4 Checkpointing & resumption
 Every model turn and tool call is persisted as an `execution_step` **before** the next step starts.

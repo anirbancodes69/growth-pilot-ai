@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ## [Unreleased]
 
 ### Added
+- GP-1.12: `@growthpilot/agent-sdk` — agent and tool definitions, resumable agent loop, Claude API provider (official SDK) and scripted fake provider, structured-output schema checks and untrusted-content wrapper.
 - Security review fixes: the read-only database role can no longer read credentials or sessions; approval payloads and tool-call inputs can no longer be rewritten.
 - GP-1.11: agent registry, workflow, task, execution, policy, approval, event, usage and schedule tables with forced row-level security, database-enforced invariants and least-privilege grants.
 - GP-1.09: tenant creation and profile endpoints, role permission matrix, per-request tenant authorisation from `X-Tenant-Id` or the active tenant, session rotation, and `make seed`.

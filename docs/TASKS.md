@@ -109,14 +109,14 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** DATABASE_DESIGN.
 
 ### GP-1.12 — Agent SDK
-- **Status:** READY · **Depends on:** GP-1.10
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.10
 - **Scope:** `defineAgent()`, `Tool` interface + action classes, `ExecutionContext`, `LlmProvider` interface; `AnthropicProvider` (official `@anthropic-ai/sdk`, structured outputs, `tool_choice: auto`, explicit effort, refusal handling, streaming, prompt-caching layout, usage capture); `FakeLlmProvider`; untrusted-content wrapper; prompt file loading + hashing.
 - **Acceptance:** an agent can be defined and run against the fake provider in a unit test end-to-end (tool call → result → structured final output validated).
 - **Tests:** unit tests incl. schema → JSON Schema compatibility with structured outputs; refusal path; parallel tool results in one message.
 - **Docs:** AGENT_ARCHITECTURE §2–3.
 
 ### GP-1.13 — Agent registry
-- **Status:** NOT_STARTED · **Depends on:** GP-1.11, GP-1.12
+- **Status:** IN_PROGRESS · **Depends on:** GP-1.11, GP-1.12
 - **Scope:** sync code definitions → `agents`/`agent_versions` at runtime start (immutable versions; mismatch for same version = startup error); `GET /agents`, `GET /agents/{key}`, `PATCH /agents/{key}/config`.
 - **Acceptance:** PRD MVP criterion 3 (for agents present).
 - **Tests:** integration: sync idempotency, version immutability, tenant config.
@@ -130,7 +130,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** AGENT_LIFECYCLE, API_DESIGN.
 
 ### GP-1.15 — Policy engine and Tool Gateway
-- **Status:** NOT_STARTED · **Depends on:** GP-1.11, GP-1.12
+- **Status:** READY · **Depends on:** GP-1.11, GP-1.12
 - **Scope:** `packages/policy` per AUTONOMY_POLICY §4 (pure, default deny, hard rules, scopes, `POLICY_VERSION`); Tool Gateway that loads facts, evaluates, persists `policy_decisions`, executes with idempotency keys, records `tool_calls`.
 - **Acceptance:** SEC-AC-4, SEC-AC-5.
 - **Tests:** table-driven rule tests; property tests (never escalates; hard rules never ALLOW); gateway integration.
