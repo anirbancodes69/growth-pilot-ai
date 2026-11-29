@@ -1,40 +1,45 @@
 # GrowthPilot AI — Current Development State
 
-**Last updated:** 2026-11-29 · **Current phase:** Phase 1 (Core Platform) — in progress (11 of 24 tasks completed)
+**Last updated:** 2026-11-29 · **Current phase:** Phase 1 (Core Platform) — in progress (16 of 24 tasks completed)
 
 ## Where we are
 
-Phase 0 and GP-1.01 to GP-1.06 are merged into `develop` (PRs #1 and #3). GP-1.07 to GP-1.11 are
-implemented on `feature/GP-1.07-1.11-identity-and-control-schema`, awaiting review in [PR #5](https://github.com/anirbancodes69/growth-pilot-ai/pull/5).
+Phase 0 and GP-1.01 to GP-1.11 are merged into `develop` (PRs #1, #3 and #5). GP-1.12 to GP-1.16 are
+implemented on `feature/GP-1.12-1.16-agent-control-plane` (PR #6 into `develop`), awaiting review. **An agent can now be run
+end to end**: only the internal diagnostic agent exists.
 
 ## What exists
 
 | Area | State |
 |---|---|
 | Product & architecture docs | DOCUMENTED (see [README.md](README.md) index) |
-| Agent specs (8) | DOCUMENTED — no agent implemented |
+| Business agent specs (8) | DOCUMENTED — no business agent implemented |
 | Docker dev stack: postgres, redis, mailpit, deps, migrate, web, api, agent-runtime, scheduler | IMPLEMENTED + VERIFIED 2026-11-29 |
-| `api` | Health; register, sign in, sign out, session; create, read and update tenants; role-based access |
-| `web` | Shell page showing API status; **no sign-in screens** (GP-1.22) |
-| `agent-runtime`, `scheduler` | Boot, health and shutdown only; **no job processing** |
-| Shared packages | `config`, `shared`, `platform`, `db`, `contracts`, `testing` |
+| `api` | Health; accounts and sessions; tenants and roles; agent registry and settings; workflow runs and tasks |
+| `agent-runtime` | Executes tasks: checkpoints, retries, recovery, cancellation; policy-checked tools |
+| `scheduler` | Boot, health and shutdown only; **no scheduling, reaping or reconciliation** (GP-1.18) |
+| `web` | Shell page showing API status; **no screens** (GP-1.22) |
+| Model | Simulated by default. The Claude API provider is implemented and tested against a stub; **it has never called the real API** |
+| Events | Contracts and tables only; **nothing publishes or consumes events** (GP-1.17) |
+| Approvals | Created and honoured; **no way to approve or reject through the API** (GP-1.19) |
+| Spending limits | **Not enforced** (GP-1.20) |
 | Database | Identity and execution tables with forced row-level security; **no business (CRM) tables** (Phase 2) |
-| Contracts | Approval events and API DTOs, snapshotted; compatibility check in CI |
-| Tests | `make test` and `make test-e2e` pass locally |
-| CI | [ci.yml](../.github/workflows/ci.yml) [passed](https://github.com/anirbancodes69/growth-pilot-ai/actions/runs/46201919949) on PR #5, including the contract compatibility check |
-| Production images | Build locally; nothing deployed |
+| Tests | `make test` (694) and `make test-e2e` (5) pass from a fresh clone of `21d08e7`, 2026-11-29 |
+| CI | Green on PR #5; for this branch, see the checks on PR #6 |
+| Production images | Build and run locally; nothing deployed |
 
 ## Next task
 
-**GP-1.12 — Agent SDK** (READY), then GP-1.13 (registry), GP-1.14 (task service), GP-1.15 (policy
-engine) and GP-1.16 (agent runtime worker).
+**GP-1.17 — Outbox relay and event router** (READY; starts with an ADR on cross-tenant reads under
+forced RLS). Then GP-1.18 (scheduler), GP-1.19 (approvals), GP-1.20 (budgets), GP-1.21 (observability).
 
-## Blockers / pending owner decisions
+## Known gaps to close
 
-None for Phase 1. To settle by ADR in GP-1.17: how the outbox relay reads across tenants under forced
-RLS ([DATABASE_DESIGN.md](DATABASE_DESIGN.md) §2). OD-002 and OD-005 are needed before Phase 2 live runs.
+A queue job lost from Redis is not recreated until GP-1.18. OD-002 and OD-005 are needed before
+Phase 2 live runs ([DECISIONS.md](DECISIONS.md)). Open security findings SR-13 to SR-18 are listed
+in [SECURITY.md](SECURITY.md) §15; SR-13 (no rate or spending limit) matters before real model use.
 
 ## Branch state
 
-- `develop` (`c103f2a`) contains Phase 0 and GP-1.01–1.06.
-- `feature/GP-1.07-1.11-identity-and-control-schema`: pushed, PR #5 open into `develop`.
+- `develop` (`e78ad12`) contains Phase 0 and GP-1.01–1.11.
+- `feature/GP-1.12-1.16-agent-control-plane`: pushed; PR #6 open.

@@ -1,6 +1,6 @@
 # GrowthPilot AI — Security Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** authentication (GP-1.08) and RBAC (GP-1.09) IMPLEMENTED; later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** authentication, RBAC, policy enforcement and worker isolation IMPLEMENTED (GP-1.08–1.16); later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
 
 Related: [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §2 · [INTEGRATIONS.md](INTEGRATIONS.md) §3 · [runbooks/security-incident.md](runbooks/security-incident.md)
 
@@ -181,6 +181,33 @@ retries, platform-admin access. Execution history (steps, tool calls, policy dec
 
 ## 15. Review log
 
+### 2026-11-29 — GP-1.12 to GP-1.16 (agent framework, registry, tasks, policy, runtime)
+
+Method: `/security-review-checklist` run by the same Claude Code session that wrote the code, with
+privilege tests on the database, a licence listing of new packages and `pnpm audit --prod` (no known
+vulnerabilities reported on this date). **This is not an independent review.**
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| SR-10 | High | The worker role could insert an approval that was already `APPROVED`, which the Tool Gateway would honour | Fixed: migration `0008` (restrictive insert policy); tests |
+| SR-11 | Low | The worker role could write audit entries attributed to a person | Fixed: migration `0008`; tests |
+| SR-12 | Low | A malformed queue job (needs write access to Redis) was retried every 5 seconds forever | Fixed: job data is validated and invalid jobs are dropped; test |
+| SR-13 | Medium | Task creation has no rate limit and spending limits are not enforced; with a real model, cost is bounded only per execution | Open: GP-1.20, GP-1.24. Keep `LLM_PROVIDER=simulated` for untrusted users until then |
+| SR-14 | Low | Every tenant can run `system_diagnostic` with delays and forced failures, occupying worker slots | Open: restrict in production, GP-1.24 |
+| SR-15 | Low | The worker role may update every column of `schedules`, including what a schedule runs (nothing reads schedules yet) | Open: narrow the grant in GP-1.18 |
+| SR-16 | Low | A reused model call ID returns the recorded result without comparing the input. The Claude API issues unique IDs; the simulated provider repeats them when a conversation starts afresh | Open: GP-1.19 |
+| SR-17 | Low | By inspection, not reproduced: a NUL character in task input or output cannot be stored as `jsonb`, giving a server error instead of a validation error | Open: GP-1.24 |
+| SR-18 | Low | By inspection, not reproduced: model-provider errors are logged with their cause, whose message may quote response text | Open: review before the first real model use |
+
+Limit of the database controls: the policy engine and Tool Gateway run inside `agent-runtime`. SR-10
+and SR-11 stop a SQL-level flaw from forging a person's decision; they do not constrain arbitrary code
+execution in that process, which could call a tool directly. Integration credentials (Phase 3) need
+their own isolation for that reason.
+
+Not reviewed: dependency source code, load and resource exhaustion, prompt-injection behaviour
+against a real model (the Claude API provider has not called the real API), SSRF (no web fetching
+exists), production network and host configuration, and the web UI.
+
 ### 2026-11-29 — GP-1.07 to GP-1.11 (identity, tenancy, authentication, execution schema)
 
 Method: `/security-review-checklist` run by the same Claude Code session that wrote the code, with
@@ -191,7 +218,7 @@ privilege probes on the running database. **This is not an independent review.**
 | SR-00 | High | Database errors carried SQL parameters (emails, password hashes) into logs | Fixed in GP-1.08: errors are serialised from an allow-list; regression tests |
 | SR-02 | Medium | `growthpilot_readonly` could read password hashes and session token hashes | Fixed: migration `0006`; test |
 | SR-03 | Medium | The application role could rewrite an approval's payload or a tool call's input | Fixed: migration `0006` (column grants); tests |
-| SR-01 | Medium | `agent-runtime` and `scheduler` share the API's database role, so they can read `users` and `sessions` | Open: separate worker role in GP-1.16, before agents run |
+| SR-01 | Medium | `agent-runtime` and `scheduler` share the API's database role, so they can read `users` and `sessions` | Fixed in GP-1.16: `growthpilot_worker` role (ADR-0019); tests |
 | SR-04 | Low | Registration reveals whether an email is registered | Open: needs email verification; closed by default in production |
 | SR-05 | Low | Session cookie lacks the `__Host-` prefix, so a sibling subdomain could overwrite it | Open: GP-1.24 |
 | SR-06 | Low | No HSTS (no TLS terminator yet) | Open: GP-1.24 |

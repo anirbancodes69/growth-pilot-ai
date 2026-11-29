@@ -1,6 +1,6 @@
 # GrowthPilot AI — Production Agent Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** what a production agent is, its definition, tools, execution loop, model use
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** SDK IMPLEMENTED (`packages/agent-sdk`, GP-1.12); business agents DOCUMENTED · **Authoritative for:** what a production agent is, its definition, tools, execution loop, model use
 
 Related: [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [AGENT_MEMORY.md](AGENT_MEMORY.md) · [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [agents/](agents/) · [ADR-0009](decisions/0009-self-hosted-agent-loop-on-claude-api.md)
 
@@ -22,13 +22,20 @@ Related: [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [ORCHESTRATION.md](ORCHESTR
 | `proposal` | Proposal | Proposals, statements of work | 4 | [agents/PROPOSAL.md](agents/PROPOSAL.md) |
 | `growth_analyst` | Growth Analyst | Analytics reports, strategy recommendations | 4 | [agents/GROWTH_ANALYST.md](agents/GROWTH_ANALYST.md) |
 
-A ninth, internal agent `system_diagnostic` (Phase 1) exercises the runtime end-to-end with no
-external calls; it is a test fixture, not a business agent.
+A ninth, internal agent `system_diagnostic` (IMPLEMENTED, `packages/agents`) exercises the runtime
+end-to-end with no external calls; it is a test fixture, not a business agent. Only system agents may
+define a **simulation** (scripted model behaviour used when no model is configured), so business
+results can never be fabricated.
+
+The registry (IMPLEMENTED, `packages/control-plane`) is synchronised by `api` and `agent-runtime` at
+start-up. Versions are immutable: a changed definition under an existing version stops the process.
+During development, bump the version whenever behaviour changes.
 
 ## 2. Agent definition (code contract)
 
 Each agent is declared once in code with `defineAgent()` from `packages/agent-sdk`. The registry
-syncs definitions to the database at runtime start. Indicative shape (final types land in GP-1.12):
+syncs definitions to the database at start-up. Shape (see `packages/agent-sdk/src/agent.ts`; the
+example shows a Phase 2 agent that does not exist yet):
 
 ```ts
 export const prospectingAgent = defineAgent({
@@ -107,6 +114,18 @@ Zod output schema) and **re-validated with Zod** before use. Note: current Opus/
 reject forced `tool_choice` (`any`/`tool`), so the design never depends on forcing a tool call;
 it uses `tool_choice: auto` plus structured outputs for final answers.
 
+**As built (GP-1.12):**
+- An answer schema must be a closed object tree: `defineAgent` rejects records, tuples, recursion and
+  unconstrained values. Limits the API cannot enforce are moved into descriptions and still checked by Zod.
+- Model tool names cannot contain dots, so `crm.upsert_company` is sent as `crm__upsert_company`.
+- Client tools stream their input eagerly; every input is therefore validated before use.
+- Assistant turns are stored as the provider's JSON **string** and replayed verbatim, which keeps
+  reasoning blocks and key order intact (stored history is never edited).
+- For `claude-opus-5-5`, `claude-opus-5`, `claude-sonnet-5-5` and Fable 5.x the provider enables the
+  API's refusal fallback (`fallbacks: "default"`, beta): a declined request may be answered by another
+  model. The model that answered is recorded on the turn. Disable with `refusalFallback: false`.
+- A truncated (`max_tokens`) turn is never acted on.
+
 ### 3.4 Checkpointing & resumption
 Every model turn and tool call is persisted as an `execution_step` **before** the next step starts.
 On resume (after crash, approval, or retry) the runtime rebuilds the conversation from steps and
@@ -118,6 +137,11 @@ Agents record evidence through the `evidence.record` tool (URL, capture time, ex
 hash). Output schemas require claims (findings, score components) to reference `evidenceIds`; the
 runtime verifies each referenced ID exists, belongs to the tenant and was captured in this workflow
 run or is still within its freshness window.
+
+**Runtime configuration:** `LLM_PROVIDER=simulated` (default outside production, where it must be
+chosen explicitly) runs only agents that define a simulation. `anthropic` requires
+`ANTHROPIC_API_KEY` and uses the tier model IDs. **Spending limits are not enforced until GP-1.20**;
+turn, tool-call and time limits are.
 
 ## 4. Tools
 
@@ -138,6 +162,9 @@ actionClass, sideEffect, rateLimit, handler }`.
 Agents see only the intersection of: tools in their definition ∩ tools enabled for the tenant ∩
 tools allowed by the current autonomy configuration. Credentials are resolved inside tool handlers
 from the integration layer; they never appear in prompts, tool inputs or tool results.
+
+A tool signals that it cannot know whether its effect happened by throwing
+`AmbiguousSideEffectError`; any other error means the effect did not happen.
 
 ## 5. Prompt-injection defence (summary — full model in [SECURITY.md](SECURITY.md) §7)
 

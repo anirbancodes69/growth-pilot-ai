@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "agentKey": {
+      "pattern": "^[a-z][a-z0-9_]{1,63}$",
+      "type": "string"
+    },
+    "cursor": {
+      "maxLength": 100,
+      "minLength": 1,
+      "type": "string"
+    },
+    "limit": {
+      "default": 50,
+      "maximum": 200,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "PENDING",
+        "QUEUED",
+        "RUNNING",
+        "WAITING_APPROVAL",
+        "RETRY_SCHEDULED",
+        "SUCCEEDED",
+        "FAILED",
+        "DEAD_LETTERED",
+        "CANCELLED"
+      ],
+      "type": "string"
+    },
+    "workflowRunId": {
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+    }
+  },
+  "type": "object"
+}

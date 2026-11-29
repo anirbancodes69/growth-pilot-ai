@@ -68,6 +68,9 @@ confirmed from the pricing page when implementing `pricing.ts`). Opus 5.5's defa
 Enforcement: reserve → call → commit ([ORCHESTRATION.md](ORCHESTRATION.md) §10). At 80% of any
 budget: notify. At 100%: stop new work at that level (`BUDGET_EXHAUSTED`), never mid-side-effect.
 
+> **Not yet enforced.** Until GP-1.20 no spending limit stops an execution; only turn, tool-call and
+> time limits apply. Token counts are recorded per execution.
+
 ## 6. Tracking
 
 - **Per call:** `usage_records` row with tokens by type (input, output, cache read, cache write),

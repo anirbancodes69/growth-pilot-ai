@@ -13,6 +13,7 @@ Related: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) · [CONTAINER_SECURITY.md]
 | `Makefile` infrastructure targets (`up`, `down`, `ps`, `logs`, `shell`, `psql`, `redis-cli`, `config`, `clean`) | **IMPLEMENTED**; `config`, `up`, `ps`, `down` VERIFIED |
 | `toolbox` service (profile `tools`; Node 26.13.1, pnpm 12.23.0, git; non-root) + `make install/lint/format/typecheck/test-unit/tools-shell` | **VERIFIED** 2026-11-29 (GP-1.01): runs as UID 1000, `cap_drop: ALL`; lint/typecheck/unit tests pass from a fresh clone with no host Node |
 | Dev services `deps`, `api`, `agent-runtime`, `scheduler` (hot reload, health checks, non-root, `cap_drop: ALL`) | **VERIFIED** 2026-11-29 (GP-1.02): healthy via `make up`; API 503 while Redis is down; reload on app and package edits; clean SIGTERM exit |
+| `agent-runtime` executing tasks, with the worker database role | **VERIFIED** 2026-11-29 (GP-1.16): runs, retries, pauses for approval, survives `docker compose kill` and restart mid-task |
 | Dev service `migrate` + least-privilege app role | **VERIFIED** 2026-11-29 (GP-1.06): runs before apps; apps connect as `growthpilot_app`; readiness includes migrations |
 | Dev service `web` (Next.js, hot reload, `edge` network only) | **VERIFIED** 2026-11-29 (GP-1.03): healthy; cannot resolve `postgres`/`redis`; shows API status; reloads on edit |
 | `web` production image + `make test-e2e` (`api-e2e`, `web-e2e`, `e2e-runner`) | **VERIFIED** 2026-11-29: 3 Playwright tests pass against production images on the offline test network |
@@ -40,7 +41,7 @@ No Node.js, pnpm, PostgreSQL or Redis on the host — all run in containers.
 | `web-inspector` | `growthpilot/web-inspector` (Playwright base) | ✓ (P2) | ✓ (P2) | ✓ | inspector, egress | No backend route |
 | `toolbox` | `growthpilot/toolbox:dev` (`infrastructure/docker/toolbox`) | profile `tools` | CI (GP-1.05) | — | default | pnpm/turbo/tsc/eslint/vitest on demand; repo bind-mounted at `/workspace`, pnpm store in `pnpm-store` volume |
 | `test-runner` | toolbox image | — | profile `runner` | — | test (internal) | Runs `vitest run`; repo bind-mounted; dependencies installed beforehand by `make test` |
-| `api-e2e`, `web-e2e`, `e2e-runner` | production images; Playwright image | — | profile `e2e` | — | test (internal) | `make test-e2e`; browser image version matches `@playwright/test` |
+| `api-e2e`, `runtime-e2e`, `web-e2e`, `e2e-runner` | production images; Playwright image | — | profile `e2e` | — | test (internal) | `make test-e2e`; browser image version matches `@playwright/test` |
 | `gitleaks`, `actionlint` | pinned upstream images | profile `tools` | CI | — | none | `make secrets-scan`, `make ci-lint`; repo mounted read-only |
 | `proxy` | Caddy (pinned) | — | — | ✓ | edge | TLS termination (Let's Encrypt) |
 | `otel-collector`, `jaeger` | pinned upstream images | profile `observability` | — | Phase 5+ decision | backend | Optional ([OBSERVABILITY.md](OBSERVABILITY.md)) |

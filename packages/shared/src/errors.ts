@@ -11,6 +11,7 @@ export type ErrorCode =
   | 'FORBIDDEN'
   | 'NOT_FOUND'
   | 'CONFLICT'
+  | 'IDEMPOTENCY_MISMATCH'
   | 'RATE_LIMITED'
   | 'BUDGET_EXHAUSTED'
   | 'EXTERNAL_SERVICE'
@@ -56,6 +57,12 @@ export class NotFoundError extends AppError {
 
 export class ConflictError extends AppError {
   readonly code = 'CONFLICT';
+  readonly retryable = false;
+}
+
+/** An idempotency key was reused for a different request. */
+export class IdempotencyMismatchError extends AppError {
+  readonly code = 'IDEMPOTENCY_MISMATCH';
   readonly retryable = false;
 }
 

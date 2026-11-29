@@ -11,3 +11,5 @@ allowBuilds:
   '@swc/core': false
   # drizzle-kit's bundler also ships prebuilt binaries as optional dependencies.
   esbuild: false
+  # Optional native accelerator for BullMQ serialisation; prebuilt binaries suffice.
+  msgpackr-extract: false

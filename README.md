@@ -7,9 +7,9 @@ their websites, qualify leads with evidence, run outreach under policy, manage r
 proposals and analyse what works. Agents run independently and are governed by a central control plane
 (registry, tasks, policy engine, budgets, approvals), with every execution observable and auditable.
 
-> **Status: Phase 1 (core platform) in progress.** The development stack runs with sign-in, tenants,
-> role-based access and a tenant-isolated database for agent execution state. No production agent or
-> business feature exists yet. See [docs/CURRENT.md](docs/CURRENT.md).
+> **Status: Phase 1 (core platform) in progress.** The platform runs agent tasks end to end with
+> sign-in, tenants, policy-checked tools and crash recovery, using an internal diagnostic agent. No
+> business agent or business feature exists yet. See [docs/CURRENT.md](docs/CURRENT.md).
 
 ## Quick start
 
