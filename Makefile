@@ -2,8 +2,6 @@
 # Every target runs through Docker Compose; nothing requires Node, PostgreSQL
 # or Redis on the host. See docs/LOCAL_DEVELOPMENT.md.
 #
-# Targets that depend on unfinished tasks (migrate, seed) exit non-zero with an
-# explanation until those tasks land. They never fake success.
 
 SHELL        := /bin/sh
 COMPOSE      := docker compose
@@ -22,10 +20,6 @@ SERVICE      ?= postgres
 
 .DEFAULT_GOAL := help
 
-define not_yet
-	@echo "make $(1): not available yet — implemented by task $(2) (see docs/TASKS.md)." >&2
-	@exit 2
-endef
 
 .PHONY: help
 help: ## List available commands
@@ -85,8 +79,8 @@ db-generate: ## Generate a SQL migration from schema changes (NAME=snake_case, r
 	$(TOOLBOX) sh -c '$(PNPM_SYNC) && cd packages/db && node_modules/.bin/drizzle-kit generate --name "$(NAME)"'
 
 .PHONY: seed
-seed: ## Seed local development data (Phase 1: GP-1.09)
-	$(call not_yet,seed,GP-1.09)
+seed: ## Create a local development owner and tenant (idempotent; development only)
+	$(COMPOSE) run --rm --build api node --conditions=development --import @swc-node/register/esm-register src/cli/seed.ts
 
 .PHONY: test
 test: ## Unit, integration and contract tests in the isolated test stack
@@ -106,6 +100,11 @@ test-e2e: ## Browser tests against the production api and web images (offline st
 .PHONY: secrets-scan
 secrets-scan: ## Scan the Git history for secrets (gitleaks)
 	$(COMPOSE) --profile tools run --rm gitleaks
+
+.PHONY: contracts-check
+BASE ?= origin/develop
+contracts-check: ## Fail if published contracts changed incompatibly since BASE (default origin/develop)
+	$(TOOLBOX) sh -c '$(PNPM_SYNC) && pnpm --silent --filter @growthpilot/contracts run check:compatibility "$(BASE)"'
 
 .PHONY: ci-lint
 ci-lint: ## Lint GitHub Actions workflows (actionlint)

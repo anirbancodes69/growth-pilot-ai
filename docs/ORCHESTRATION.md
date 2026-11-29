@@ -119,8 +119,8 @@ Violations are recorded as policy decisions (`DENY`, reason `LOOP_GUARD`) and su
 | Task creation | `tasks(tenant_id, dedupe_key)` unique |
 | Job dispatch | BullMQ `jobId = taskId:attempt` |
 | Task claim | CAS on status |
-| Event consumption | `event_consumptions(event_id, consumer)` unique |
-| External side effects | `tool_calls.idempotency_key` (unique) passed to provider where supported |
+| Event consumption | `event_consumptions(tenant_id, event_id, consumer)` unique |
+| External side effects | `tool_calls(tenant_id, idempotency_key)` unique; the key is passed to the provider where supported |
 
 ## 9. Dead-letter handling
 

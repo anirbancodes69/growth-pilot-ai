@@ -1,6 +1,6 @@
 # GrowthPilot AI — Database Design
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** roles, migrations and isolation helpers IMPLEMENTED (GP-1.06); tables DOCUMENTED · **Authoritative for:** tables, keys, constraints, indexes, tenant isolation, migrations, transactions
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** roles, migrations, isolation and tables §4.1–4.3 IMPLEMENTED (GP-1.06, 1.07, 1.11); business and integration tables DOCUMENTED · **Authoritative for:** tables, keys, constraints, indexes, tenant isolation, migrations, transactions
 
 Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [AGENT_MEMORY.md](AGENT_MEMORY.md) · [ADR-0004](decisions/0004-postgresql-system-of-record.md) · [ADR-0007](decisions/0007-tenant-isolation-rls.md) · [ADR-0011](decisions/0011-drizzle-orm-sql-migrations.md)
 
@@ -33,13 +33,20 @@ Defence in depth ([ADR-0007](decisions/0007-tenant-isolation-rls.md)):
    `app.tenant_id` transaction-locally (equivalent to `SET LOCAL`) — never session-level, which would
    leak across pooled connections.
 4. **Database roles:** `growthpilot_owner` (owns schema, runs migrations), `growthpilot_app`
-   (DML only, **no** `BYPASSRLS`, used by api/runtime/scheduler), `growthpilot_readonly` (analytics/support, RLS applies).
+   (DML only, **no** `BYPASSRLS`, used by api/runtime/scheduler), `growthpilot_readonly` (analytics/support, RLS applies;
+   no access to `users` or `sessions`).
    The bootstrap step creates them and refuses to continue if one is over-privileged. Tables created by
    the owner grant data access to these roles through default privileges.
-   System jobs that legitimately span tenants (reaper, relay) select only non-sensitive columns from
-   dedicated `SECURITY DEFINER` functions, then act per tenant with `SET LOCAL`.
-5. **Tests:** `packages/db/src/tenant-isolation.int.test.ts` proves the template, roles and `withTenant`
-   on a probe table (IMPLEMENTED); from GP-1.07 a catalog-enumerating suite covers every real tenant table.
+   System jobs that legitimately span tenants (outbox relay, lease reaper) need a narrow cross-tenant
+   read. Because RLS is **forced**, a `SECURITY DEFINER` function owned by `growthpilot_owner` is still
+   restricted; the mechanism (for example a dedicated system role with column-limited policies) is
+   decided by ADR in GP-1.17, before the relay is built. They then act per tenant with `withTenant`.
+5. **User context:** `withUser(db, userId, work)` allows reading the signed-in user's own memberships
+   and tenants, nothing else ([ADR-0018](decisions/0018-user-scoped-rls-for-identity.md)).
+6. **Tests (IMPLEMENTED):** `tenant-isolation.int.test.ts` (template, roles, contexts);
+   `schema-guards.int.test.ts` reads the catalog and fails on a table that is unclassified, lacks forced
+   RLS, or has a uniqueness rule or foreign key without `tenant_id`; `isolation.int.test.ts` attempts
+   cross-tenant read, insert, update and delete on every tenant table and fails if one has no fixture.
 
 ## 3. Entity-relationship diagram (MVP + Phase 3–4 core)
 
@@ -96,6 +103,11 @@ definitions are written in the migration for each task.
 | `memberships` | 1 | `id`, `tenant_id`, `user_id`, `role (OWNER/ADMIN/OPERATOR/VIEWER)`, `UNIQUE(tenant_id, user_id)` |
 | `sessions` | 1 | `id`, `user_id`, `token_hash UNIQUE`, `active_tenant_id`, `expires_at`, `idle_expires_at`, `revoked_at`, `ip`, `user_agent`; `ix(user_id)` |
 
+As built: `tenants` is isolated by its own `id`; `users` and `sessions` are global (listed in
+`testing-catalog.ts`); `audit_logs.tenant_id` is nullable for platform events, which applications can
+insert but not read, and the application role cannot update or delete audit rows. `sessions` stores
+only the SHA-256 of the token.
+
 **Roles/permissions tables are intentionally omitted.** Four fixed roles with a code-defined
 permission matrix ([SECURITY.md](SECURITY.md) §4) cover Phases 1–5; `roles`/`permissions` tables are
 added only when tenant-defined custom roles are required (Phase 6, if demanded).
@@ -117,17 +129,32 @@ added only when tenant-defined custom roles are required (Phase 6, if demanded).
 |---|---|---|
 | `workflow_runs` | 1 | `id`, `tenant_id`, `kind` (e.g. `prospecting_run`), `status`, `input jsonb`, `budget_micros`, `spent_micros`, `max_tasks`, `created_by`, `UNIQUE(tenant_id,id)` |
 | `tasks` | 1 | `id`, `tenant_id`, `workflow_run_id`, `agent_key`, `agent_version_id NULL` (resolved at claim), `status` (see lifecycle), `input jsonb`, `output jsonb`, `priority`, `dedupe_key`, `parent_task_id`, `root_task_id`, `depth`, `attempt_count`, `max_attempts`, `next_attempt_at`, `lease_owner`, `lease_expires_at`, `cancel_requested_at`, `last_error jsonb`, `created_by_kind/id`. `UNIQUE(tenant_id, dedupe_key)`; `ix(status, next_attempt_at)`; `ix(status, lease_expires_at) WHERE status='RUNNING'`; `ix(tenant_id, workflow_run_id)`; `ix(tenant_id, agent_key, status)` |
-| `agent_executions` | 1 | `id`, `tenant_id`, `task_id`, `attempt`, `agent_version_id`, `model_config jsonb`, `status`, `started_at`, `finished_at`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cost_micros`, `error jsonb`, `trace_id`. `UNIQUE(task_id, attempt)` |
-| `execution_steps` | 1 | `id`, `tenant_id`, `execution_id`, `step_no`, `kind (MODEL_TURN/TOOL_RESULT/SYSTEM)`, `content jsonb` (request/response blocks; external content redacted to evidence refs where large), `tokens`, `latency_ms`. `UNIQUE(execution_id, step_no)` |
-| `tool_calls` | 1 | `id`, `tenant_id`, `execution_id`, `step_no`, `call_id`, `tool_key`, `action_class`, `input jsonb`, `status (STARTED/SUCCEEDED/FAILED/DENIED/AWAITING_APPROVAL)`, `output jsonb`, `idempotency_key UNIQUE`, `policy_decision_id`, `cost_micros`, `latency_ms` |
-| `policy_decisions` | 1 | `id`, `tenant_id`, `subject_kind (agent/user/system)`, `subject_id`, `action_class`, `tool_key`, `resource_ref jsonb`, `decision (ALLOW/DENY/REQUIRE_APPROVAL)`, `reason_code`, `policy_ids text[]`, `effective_autonomy_level`, `created_at`. Append-only |
-| `approvals` | 1 | `id`, `tenant_id`, `task_id`, `tool_call_id NULL`, `policy_decision_id`, `action_class`, `action_payload jsonb`, `payload_hash`, `preview jsonb`, `status`, `requested_at`, `expires_at`, `resolved_by`, `resolved_at`, `decision_reason`. `ix(tenant_id, status)` |
+| `agent_executions` | 1 | `id`, `tenant_id`, `task_id`, `attempt`, `agent_version_id`, `model_config jsonb`, `status`, `started_at`, `finished_at`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cost_micros`, `error jsonb`, `trace_id`. `UNIQUE(tenant_id, task_id, attempt)`; one `RUNNING` row per task |
+| `execution_steps` | 1 | `id`, `tenant_id`, `execution_id`, `step_no`, `kind (MODEL_TURN/TOOL_RESULT/SYSTEM)`, `content jsonb` (request/response blocks; external content redacted to evidence refs where large), `tokens`, `latency_ms`. `UNIQUE(tenant_id, execution_id, step_no)` |
+| `tool_calls` | 1 | `id`, `tenant_id`, `execution_id`, `step_no`, `call_id`, `tool_key`, `action_class`, `input jsonb`, `status (STARTED/SUCCEEDED/FAILED/DENIED/AWAITING_APPROVAL)`, `output jsonb`, `idempotency_key` (`UNIQUE(tenant_id, idempotency_key)`), `policy_decision_id NOT NULL`, `cost_micros`, `latency_ms` |
+| `policy_decisions` | 1 | `id`, `tenant_id`, `subject_kind (agent/user/system)`, `subject_id`, `action_class`, `tool_key`, `resource_ref jsonb`, `decision (ALLOW/DENY/REQUIRE_APPROVAL)`, `reason_code`, `policy_ids text[]`, `policy_version`, `effective_autonomy_level`, `created_at`. Append-only |
+| `approvals` | 1 | `id`, `tenant_id`, `task_id`, `tool_call_id NULL`, `policy_decision_id`, `action_class`, `action_payload jsonb`, `payload_hash`, `preview jsonb`, `status`, `requested_at`, `expires_at`, `resolved_by`, `resolved_at`, `decision_reason`. `ix(tenant_id, status)`; one `PENDING` row per tool call |
 | `events` | 1 | `id` (= eventId), `tenant_id`, `event_type`, `schema_version`, `source jsonb`, `correlation_id`, `causation_id`, `entity_refs jsonb`, `payload jsonb`, `occurred_at`, `published_at NULL`. `ix(published_at) WHERE published_at IS NULL`; `ix(tenant_id, correlation_id)`; `ix(tenant_id, event_type, occurred_at)` |
-| `event_consumptions` | 1 | `event_id`, `consumer`, `tenant_id`, `status (PROCESSED/FAILED)`, `attempts`, `last_error`, `PK(event_id, consumer)` |
-| `usage_records` | 1 | `id`, `tenant_id`, `execution_id NULL`, `workflow_run_id NULL`, `agent_key`, `provider`, `resource` (model ID / API), `unit` (`input_token`, `output_token`, `cache_read_token`, `request`, …), `quantity`, `unit_price_micros`, `cost_micros`, `price_source (VERIFIED/ESTIMATED)`, `occurred_at`. `ix(tenant_id, occurred_at)`; `ix(tenant_id, agent_key, occurred_at)` |
+| `event_consumptions` | 1 | `event_id`, `consumer`, `tenant_id`, `status (PROCESSED/FAILED)`, `attempts`, `last_error`, `PK(tenant_id, event_id, consumer)` |
+| `usage_records` | 1 | `id`, `tenant_id`, `execution_id NULL`, `workflow_run_id NULL`, `agent_key`, `provider`, `resource` (model ID / API), `unit` (`input_token`, `output_token`, `cache_read_token`, `request`, …), `quantity`, `price_per_million_micros` (a single token costs less than one micro), `cost_micros`, `price_source (VERIFIED/ESTIMATED)`, `occurred_at`. `ix(tenant_id, occurred_at)`; `ix(tenant_id, agent_key, occurred_at)` |
 | `schedules` | 1 | `id`, `tenant_id`, `cron`, `timezone`, `target_kind`, `target_input jsonb`, `enabled`, `next_run_at`, `last_run_at` |
 | `audit_logs` | 1 | `id`, `tenant_id NULL` (platform events), `actor_kind`, `actor_id`, `action`, `target_ref jsonb`, `metadata jsonb`, `ip`, `occurred_at`. Append-only (app role has INSERT/SELECT only) |
 | `idempotency_keys` | 1 | `tenant_id`, `key`, `request_hash`, `response jsonb`, `expires_at`, `PK(tenant_id, key)` |
+
+**As built (GP-1.11).** Uniqueness rules and foreign keys include `tenant_id`, so conflicts cannot
+reveal other tenants and rows cannot reference them. The database also enforces: task lineage (a root
+has depth 0 and is its own root), a lease on every `RUNNING` task, a time on every scheduled retry,
+a pinned agent version that exists, and approval resolution consistency.
+
+| Application role may not | Tables |
+|---|---|
+| Update or delete | `agent_versions`, `policy_decisions`, `usage_records`; `events` (except `published_at`) |
+| Update beyond the outcome | `approvals` (only status and resolution columns), `tool_calls` (only status, output, cost, latency) |
+| Update | `execution_steps`, `audit_logs` |
+| Delete | `agents`, `workflow_runs`, `tasks`, `agent_executions`, `tool_calls`, `approvals`, `audit_logs` |
+
+Rows are still removed when their tenant is deleted. The retention job (GP-1.18) will need a defined
+way to purge `execution_steps` and old history; it may delete steps but not the tables above.
 
 ### 4.4 Business (CRM) entities
 

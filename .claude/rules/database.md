@@ -17,4 +17,5 @@ Authoritative: `docs/DATABASE_DESIGN.md`, ADR-0004, ADR-0007, ADR-0011.
 - Index every FK used in lookups; add partial indexes for queue-like queries (`status`, `next_attempt_at`, `lease_expires_at`).
 - Migrations are reviewed SQL, forward-only, backward compatible with the previous app version (expand → migrate → contract). Never edit an applied migration.
 - No transaction may span an LLM call or external HTTP call.
-- Each migration PR: RLS policy, tenant-isolation test coverage (automatic via catalog enumeration — verify it picked the table up), docs/DATABASE_DESIGN.md updated.
+- Each migration PR: RLS policy, a fixture row in `packages/db/src/testing-fixtures.ts` (the isolation suite fails without it), docs/DATABASE_DESIGN.md updated. Global tables must be justified and listed in `testing-catalog.ts`.
+- Uniqueness rules and foreign keys on tenant tables include `tenant_id`.

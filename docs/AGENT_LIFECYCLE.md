@@ -20,6 +20,9 @@ Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) · [ORCHESTRATION.md](OR
 
 `agent_executions` fulfils the role of "task attempts"; there is no separate `task_attempts` table.
 
+Workflow run statuses: `PENDING`, `RUNNING`, `SUCCEEDED`, `FAILED`, `CANCELLED` (transition rules are
+defined with the task service, GP-1.14).
+
 ## 2. Agent task state machine
 
 ```mermaid

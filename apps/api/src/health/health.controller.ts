@@ -1,6 +1,7 @@
 import { Controller, Get, HttpStatus, Inject, Res } from '@nestjs/common';
 import type { HealthReport } from '@growthpilot/platform';
 
+import { Public } from '../http/access.js';
 import { HealthService } from './health.service.js';
 
 interface StatusResponse {
@@ -8,6 +9,7 @@ interface StatusResponse {
 }
 
 /** Unauthenticated operational endpoints (docs/API_DESIGN.md §2 "Operational"). */
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(@Inject(HealthService) private readonly health: HealthService) {}

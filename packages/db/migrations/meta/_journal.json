@@ -15,6 +15,41 @@
       "when": 1795901697306,
       "tag": "0001_tenant_isolation",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795907100713,
+      "tag": "0002_identity_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795907104193,
+      "tag": "0003_identity_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795908068996,
+      "tag": "0004_execution_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795908069273,
+      "tag": "0005_execution_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795908302113,
+      "tag": "0006_least_privilege",
+      "breakpoints": true
     }
   ]
 }

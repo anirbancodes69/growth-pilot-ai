@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@growthpilot/config": "workspace:*",
+    "@growthpilot/contracts": "workspace:*",
     "@growthpilot/testing": "workspace:*",
     "ioredis": "6.1.0",
     "pg": "8.23.1"

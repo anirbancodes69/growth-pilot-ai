@@ -74,42 +74,42 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** DATABASE_DESIGN §2, §6.
 
 ### GP-1.07 — Identity and tenancy schema
-- **Status:** READY · **Depends on:** GP-1.06
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.06
 - **Scope:** `tenants`, `users`, `memberships`, `sessions`, `audit_logs`, `idempotency_keys` with constraints, indexes and RLS.
 - **Acceptance:** cross-tenant access impossible for all tenant tables.
 - **Tests:** generic tenant-isolation suite enumerating tenant tables from catalog (SEC-AC-1).
 - **Docs:** DATABASE_DESIGN §4.1.
 
 ### GP-1.08 — Authentication
-- **Status:** NOT_STARTED · **Depends on:** GP-1.07 · **Reqs:** FR-AUTH-1/2 · **Decision:** OD-001 resolved → [ADR-0016](decisions/0016-first-party-session-authentication.md)
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.07 · **Reqs:** FR-AUTH-1/2 · **Decision:** OD-001 resolved → [ADR-0016](decisions/0016-first-party-session-authentication.md)
 - **Scope:** register/login/logout/me; argon2id; session cookies; CSRF; rate limits; audit log entries.
 - **Acceptance:** PRD MVP criterion 1.
 - **Tests:** integration (Supertest): happy paths, wrong password, rate limit, expired/revoked session, CSRF rejection.
 - **Docs:** SECURITY §3, API_DESIGN.
 
 ### GP-1.09 — Tenants, RBAC and seed data
-- **Status:** NOT_STARTED · **Depends on:** GP-1.08 · **Reqs:** FR-TEN-1/2, FR-RBAC-1
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.08 · **Reqs:** FR-TEN-1/2, FR-RBAC-1
 - **Scope:** `POST /tenants`, `GET/PATCH /tenants/current`, `X-Tenant-Id` verification, permission guard (fail closed), role matrix; `make seed` (dev user + tenant).
 - **Acceptance:** PRD MVP criterion 2; route without permission metadata fails tests (SEC-AC-3).
 - **Tests:** RBAC matrix tests; header spoofing test.
 - **Docs:** SECURITY §4, API_DESIGN.
 
 ### GP-1.10 — Contracts package
-- **Status:** READY · **Depends on:** GP-1.04
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.04
 - **Scope:** `packages/contracts`: event envelope + Phase 1 events (`APPROVAL_REQUESTED`, `APPROVAL_RESOLVED`), problem+json error schema, task/workflow DTOs, JSON Schema generation, compatibility checker.
 - **Acceptance:** contract snapshots generated; incompatible change without version bump fails CI.
 - **Tests:** contract tests.
 - **Docs:** EVENT_CONTRACTS, API_DESIGN.
 
 ### GP-1.11 — Execution and control schema
-- **Status:** NOT_STARTED · **Depends on:** GP-1.07
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.07
 - **Scope:** `agents`, `agent_versions`, `tenant_agent_configs`, `workflow_runs`, `tasks`, `agent_executions`, `execution_steps`, `tool_calls`, `policy_decisions`, `approvals`, `events`, `event_consumptions`, `usage_records`, `schedules` (DATABASE_DESIGN §4.2–4.3).
 - **Acceptance:** migrations apply; all tenant tables under RLS; required indexes exist.
 - **Tests:** isolation suite covers new tables automatically; constraint tests (dedupe key uniqueness, attempt uniqueness).
 - **Docs:** DATABASE_DESIGN.
 
 ### GP-1.12 — Agent SDK
-- **Status:** NOT_STARTED · **Depends on:** GP-1.10
+- **Status:** READY · **Depends on:** GP-1.10
 - **Scope:** `defineAgent()`, `Tool` interface + action classes, `ExecutionContext`, `LlmProvider` interface; `AnthropicProvider` (official `@anthropic-ai/sdk`, structured outputs, `tool_choice: auto`, explicit effort, refusal handling, streaming, prompt-caching layout, usage capture); `FakeLlmProvider`; untrusted-content wrapper; prompt file loading + hashing.
 - **Acceptance:** an agent can be defined and run against the fake provider in a unit test end-to-end (tool call → result → structured final output validated).
 - **Tests:** unit tests incl. schema → JSON Schema compatibility with structured outputs; refusal path; parallel tool results in one message.
@@ -138,21 +138,21 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 ### GP-1.16 — Agent runtime worker
 - **Status:** NOT_STARTED · **Depends on:** GP-1.14, GP-1.15
-- **Scope:** BullMQ consumers per `agent.<key>` (respect `AGENT_QUEUES`), claim/lease/heartbeat, execution loop with checkpoints, resume from steps, timeouts, cooperative cancellation, retry classification, graceful shutdown.
+- **Scope:** a separate database role for worker processes without access to `users` or `sessions` (SECURITY §15 SR-01); BullMQ consumers per `agent.<key>` (respect `AGENT_QUEUES`), claim/lease/heartbeat, execution loop with checkpoints, resume from steps, timeouts, cooperative cancellation, retry classification, graceful shutdown.
 - **Acceptance:** FR-TASK-4/5; MVP criteria 9 & 13 for the diagnostic agent.
 - **Tests:** integration: happy path, retryable failure → retry, non-retryable → FAILED, exhausted → DEAD_LETTERED, cancel mid-run, kill worker → resume.
 - **Docs:** AGENT_LIFECYCLE, ORCHESTRATION.
 
 ### GP-1.17 — Outbox relay and event router
 - **Status:** NOT_STARTED · **Depends on:** GP-1.10, GP-1.14
-- **Scope:** `events` append API (producer check), relay (SKIP LOCKED batches), `events` queue, router with subscriptions, `event_consumptions` dedupe, failure handling.
+- **Scope:** ADR for the cross-tenant read the relay needs under forced RLS (DATABASE_DESIGN §2.4); `events` append API (producer check), relay (SKIP LOCKED batches), `events` queue, router with subscriptions, `event_consumptions` dedupe, failure handling.
 - **Acceptance:** FR-EVT-1; duplicate delivery produces one downstream task.
 - **Tests:** integration: transactional atomicity (rollback → no event), duplicate publish, out-of-order tolerance.
 - **Docs:** EVENT_CONTRACTS, ORCHESTRATION §4.
 
 ### GP-1.18 — Scheduler service
 - **Status:** NOT_STARTED · **Depends on:** GP-1.16, GP-1.17
-- **Scope:** leader election (advisory lock), lease reaper, reconciler (Redis loss), retry dispatcher, cron engine over `schedules`, approval expiry, retention job skeleton.
+- **Scope:** retention privileges (DATABASE_DESIGN §4.3 "As built"); leader election (advisory lock), lease reaper, reconciler (Redis loss), retry dispatcher, cron engine over `schedules`, approval expiry, retention job skeleton.
 - **Acceptance:** Redis `FLUSHALL` during a run → all QUEUED tasks re-enqueued and completed; only one active scheduler with two replicas.
 - **Tests:** integration recovery tests.
 - **Docs:** ORCHESTRATION §11.
@@ -194,7 +194,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 ### GP-1.24 — Production image hardening and prod Compose draft
 - **Status:** NOT_STARTED · **Depends on:** GP-1.02, GP-1.03
-- **Scope:** pinned digests, read-only rootfs, resource limits, Redis auth, `docker-compose.prod.yml` (no mounts, internal backend network, secrets files, log driver), image scan in CI.
+- **Scope:** HSTS at the proxy and `__Host-` cookie prefix (SECURITY §15); pinned digests, read-only rootfs, resource limits, Redis auth, `docker-compose.prod.yml` (no mounts, internal backend network, secrets files, log driver), image scan in CI.
 - **Acceptance:** prod Compose starts locally with production images; SEC-AC-8/9.
 - **Tests:** compose lint script; image scan; non-root/read-only checks.
 - **Docs:** DOCKER_ARCHITECTURE §6, CONTAINER_SECURITY, DEPLOYMENT.

@@ -147,6 +147,9 @@ services:
     environment:
       DATABASE_URL: postgres://growthpilot_app:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
       REDIS_URL: redis://redis-test:6379
+      APP_ORIGINS: http://web-e2e:3000
+      # Closed by default in production; the sign-in test needs it.
+      REGISTRATION_ENABLED: "true"
     depends_on:
       migrate-e2e:
         condition: service_completed_successfully
@@ -196,6 +199,7 @@ services:
       HOME: /tmp
       CI: "${CI-}"
       E2E_BASE_URL: http://web-e2e:3000
+      E2E_API_URL: http://api-e2e:3001
     volumes:
       - ./:/workspace:ro
     depends_on:
