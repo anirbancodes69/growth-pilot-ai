@@ -5,7 +5,7 @@
 ## Where we are
 
 Phase 0 and GP-1.01 to GP-1.11 are merged into `develop` (PRs #1, #3 and #5). GP-1.12 to GP-1.16 are
-implemented on `feature/GP-1.12-1.16-agent-control-plane`, awaiting review. **An agent can now be run
+implemented on `feature/GP-1.12-1.16-agent-control-plane` (PR #6 into `develop`), awaiting review. **An agent can now be run
 end to end**: only the internal diagnostic agent exists.
 
 ## What exists
@@ -25,7 +25,7 @@ end to end**: only the internal diagnostic agent exists.
 | Spending limits | **Not enforced** (GP-1.20) |
 | Database | Identity and execution tables with forced row-level security; **no business (CRM) tables** (Phase 2) |
 | Tests | `make test` (694) and `make test-e2e` (5) pass from a fresh clone of `21d08e7`, 2026-11-29 |
-| CI | Green on PR #5; not yet run for this branch |
+| CI | Green on PR #5; for this branch, see the checks on PR #6 |
 | Production images | Build and run locally; nothing deployed |
 
 ## Next task
@@ -42,4 +42,4 @@ in [SECURITY.md](SECURITY.md) §15; SR-13 (no rate or spending limit) matters be
 ## Branch state
 
 - `develop` (`e78ad12`) contains Phase 0 and GP-1.01–1.11.
-- `feature/GP-1.12-1.16-agent-control-plane`: local, not pushed.
+- `feature/GP-1.12-1.16-agent-control-plane`: pushed; PR #6 open.
