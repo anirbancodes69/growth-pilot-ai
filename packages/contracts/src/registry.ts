@@ -16,7 +16,13 @@ import {
 import {
   createTaskRequestSchema,
   createWorkflowRunRequestSchema,
+  listTasksQuerySchema,
+  listWorkflowRunsQuerySchema,
+  taskDetailResponseSchema,
+  taskListResponseSchema,
   taskResponseSchema,
+  workflowRunDetailResponseSchema,
+  workflowRunListResponseSchema,
   workflowRunResponseSchema,
 } from './api/tasks.js';
 import {
@@ -67,4 +73,10 @@ export const PUBLISHED_CONTRACTS: readonly PublishedContract[] = [
   api('task.response', taskResponseSchema, 'output'),
   api('create-workflow-run.request', createWorkflowRunRequestSchema, 'input'),
   api('workflow-run.response', workflowRunResponseSchema, 'output'),
+  api('list-tasks.query', listTasksQuerySchema, 'input'),
+  api('task-detail.response', taskDetailResponseSchema, 'output'),
+  api('task-list.response', taskListResponseSchema, 'output'),
+  api('list-workflow-runs.query', listWorkflowRunsQuerySchema, 'input'),
+  api('workflow-run-detail.response', workflowRunDetailResponseSchema, 'output'),
+  api('workflow-run-list.response', workflowRunListResponseSchema, 'output'),
 ];

@@ -35,13 +35,19 @@ sequenceDiagram
 
 | Queue | Producer | Consumer | Payload |
 |---|---|---|---|
-| `agent.<agent_key>` (one per agent) | Outbox relay | agent-runtime | `{ taskId }` only — never business data |
+| `agent.<agent_key>` (one per agent) | Task Service after commit; agent-runtime for retries; scheduler reconciler (GP-1.18) | agent-runtime | `{ tenantId, taskId }` — identifiers only, never business data |
 | `events` | Outbox relay | Event router (agent-runtime) | `{ eventId }` |
 | `scheduler.tick` (repeatable) | scheduler | scheduler | cron evaluation |
 
 Rules: job payloads carry IDs only (data is read from PostgreSQL under RLS); BullMQ `jobId` is
-deterministic (`<taskId>:<attempt>`) so double-publishing is a no-op; `removeOnComplete` keeps Redis
+deterministic (`<taskId>.<attempt>`; BullMQ forbids `:`) so double-publishing is a no-op; `removeOnComplete` keeps Redis
 small (history lives in PostgreSQL).
+
+**Dispatch as built (GP-1.14, 1.16):** the Task Service commits the task, moves it `PENDING → QUEUED`
+and then adds the job. `tenantId` travels with the job so the worker can set the tenant context; a
+forged value finds no task under row-level security. If adding the job fails, the task stays `QUEUED`
+until the reconciler (GP-1.18) re-enqueues it — **until then such a task is not picked up**. The
+outbox relay (GP-1.17) publishes events; it does not carry task dispatch.
 
 ## 3. Why BullMQ is sufficient for the MVP (Temporal evaluation)
 
@@ -98,7 +104,7 @@ only if **all** hold:
 | Depth limit | Creation rejected when `depth > MAX_DEPTH` |
 | Per-run caps | Max tasks, max cost, max wall-clock per workflow run |
 | Dedupe keys | Same subscription on same entity cannot create a second task |
-| Cycle check | Creation rejected if the same `(agent_key, primary_entity_id)` already appears in the task's ancestor chain |
+| Cycle check | Creation rejected if the same `(agent_key, primary_entity_id)` already appears in the task's ancestor chain (needs an entity column on `tasks`; GP-1.17) |
 | Rate limits | Per tenant per agent task-creation rate (Redis token bucket), plus global concurrency per agent |
 
 Violations are recorded as policy decisions (`DENY`, reason `LOOP_GUARD`) and surface on the dashboard.
@@ -117,7 +123,7 @@ Violations are recorded as policy decisions (`DENY`, reason `LOOP_GUARD`) and su
 |---|---|
 | API POST that creates resources | `Idempotency-Key` header stored per tenant for 24 h |
 | Task creation | `tasks(tenant_id, dedupe_key)` unique |
-| Job dispatch | BullMQ `jobId = taskId:attempt` |
+| Job dispatch | BullMQ `jobId = taskId.attempt` |
 | Task claim | CAS on status |
 | Event consumption | `event_consumptions(tenant_id, event_id, consumer)` unique |
 | External side effects | `tool_calls(tenant_id, idempotency_key)` unique; the key is passed to the provider where supported |

@@ -123,14 +123,14 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** AGENT_ARCHITECTURE, API_DESIGN.
 
 ### GP-1.14 — Task service and workflow runs
-- **Status:** IN_PROGRESS · **Depends on:** GP-1.11, GP-1.13
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.11, GP-1.13
 - **Scope:** create task/run (validation against agent input schema, dedupe, depth, run caps), CAS transitions, cancel (incl. transitive), manual retry; REST endpoints with idempotency keys.
 - **Acceptance:** PRD MVP criterion 4 (diagnostic run); FR-TASK-1/2/3/6.
 - **Tests:** state-machine unit tests (all transitions); concurrency test for CAS; idempotent creation.
 - **Docs:** AGENT_LIFECYCLE, API_DESIGN.
 
 ### GP-1.15 — Policy engine and Tool Gateway
-- **Status:** READY · **Depends on:** GP-1.11, GP-1.12
+- **Status:** IN_PROGRESS · **Depends on:** GP-1.11, GP-1.12
 - **Scope:** `packages/policy` per AUTONOMY_POLICY §4 (pure, default deny, hard rules, scopes, `POLICY_VERSION`); Tool Gateway that loads facts, evaluates, persists `policy_decisions`, executes with idempotency keys, records `tool_calls`.
 - **Acceptance:** SEC-AC-4, SEC-AC-5.
 - **Tests:** table-driven rule tests; property tests (never escalates; hard rules never ALLOW); gateway integration.
@@ -145,7 +145,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 ### GP-1.17 — Outbox relay and event router
 - **Status:** NOT_STARTED · **Depends on:** GP-1.10, GP-1.14
-- **Scope:** ADR for the cross-tenant read the relay needs under forced RLS (DATABASE_DESIGN §2.4); `events` append API (producer check), relay (SKIP LOCKED batches), `events` queue, router with subscriptions, `event_consumptions` dedupe, failure handling.
+- **Scope:** ADR for the cross-tenant read the relay needs under forced RLS (DATABASE_DESIGN §2.4); agent-requested tasks (`tasks.request`) with policy check and cycle guard (entity column on `tasks`); `events` append API (producer check), relay (SKIP LOCKED batches), `events` queue, router with subscriptions, `event_consumptions` dedupe, failure handling.
 - **Acceptance:** FR-EVT-1; duplicate delivery produces one downstream task.
 - **Tests:** integration: transactional atomicity (rollback → no event), duplicate publish, out-of-order tolerance.
 - **Docs:** EVENT_CONTRACTS, ORCHESTRATION §4.

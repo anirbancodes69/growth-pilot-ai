@@ -23,7 +23,9 @@
     "@growthpilot/contracts": "workspace:*",
     "@growthpilot/db": "workspace:*",
     "@growthpilot/shared": "workspace:*",
+    "bullmq": "6.7.10",
     "drizzle-orm": "0.45.4",
+    "ioredis": "6.1.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 import { EnvValidationError, loadEnv } from '@growthpilot/config/env';
 import { AGENTS } from '@growthpilot/agents';
-import { syncAgentDefinitions } from '@growthpilot/control-plane';
+import { createTaskQueue, syncAgentDefinitions } from '@growthpilot/control-plane';
 import { createDatabase, migrationsCheck } from '@growthpilot/db';
 import { postgresDependency, redisDependency, registerShutdown } from '@growthpilot/platform';
 import { createLogger } from '@growthpilot/shared';
@@ -45,14 +45,24 @@ redis.on('error', (error: Error) => {
 
 await syncAgentDefinitions(database, AGENTS);
 
+const taskQueue = createTaskQueue({ connection: redis, logger });
 const app = await createApp(
-  { logger, healthChecks: dependencies, database, redis, auth: authSettings(env) },
+  {
+    logger,
+    healthChecks: dependencies,
+    database,
+    redis,
+    auth: authSettings(env),
+    agents: AGENTS,
+    taskQueue,
+  },
   { trustProxyHops: env.TRUST_PROXY_HOPS },
 );
 registerShutdown({
   logger,
   tasks: [
     () => app.close(),
+    () => taskQueue.close(),
     () => database.close(),
     () => {
       redis.disconnect();

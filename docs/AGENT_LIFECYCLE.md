@@ -20,8 +20,9 @@ Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) · [ORCHESTRATION.md](OR
 
 `agent_executions` fulfils the role of "task attempts"; there is no separate `task_attempts` table.
 
-Workflow run statuses: `PENDING`, `RUNNING`, `SUCCEEDED`, `FAILED`, `CANCELLED` (transition rules are
-defined with the task service, GP-1.14).
+Workflow run statuses are derived from the run's tasks whenever one changes: `PENDING` until a task
+is first attempted, `RUNNING` while any task is unfinished, then `FAILED` if any task failed or was
+dead-lettered, `CANCELLED` if all were cancelled, otherwise `SUCCEEDED`. Cancelling a run is final.
 
 ## 2. Agent task state machine
 
@@ -44,6 +45,7 @@ stateDiagram-v2
   RUNNING --> CANCELLED: cooperative cancel at checkpoint
   RETRY_SCHEDULED --> CANCELLED
   DEAD_LETTERED --> QUEUED: manual retry (operator)
+  DEAD_LETTERED --> CANCELLED: discarded (operator)
   FAILED --> QUEUED: manual retry (operator)
   SUCCEEDED --> [*]
   CANCELLED --> [*]
@@ -63,8 +65,8 @@ stateDiagram-v2
 
 \* Terminal for automation; an operator may manually retry (creates a new execution, same task).
 
-All transitions go through `TaskService.transition(taskId, from, to)` which performs a
-**compare-and-set** (`UPDATE … WHERE id=$1 AND status=$from`). A transition that loses the race is a
+Allowed transitions are declared once (`TASK_TRANSITIONS`, `@growthpilot/control-plane`). Every change
+is made under a row lock or as a **compare-and-set** (`UPDATE … WHERE id=$1 AND status=$from`). A transition that loses the race is a
 no-op — this is the core of concurrency safety.
 
 ## 3. Execution lifecycle

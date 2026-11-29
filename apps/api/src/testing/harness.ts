@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AGENTS } from '@growthpilot/agents';
-import { syncAgentDefinitions } from '@growthpilot/control-plane';
+import { createTaskQueue, syncAgentDefinitions } from '@growthpilot/control-plane';
 import { createDatabase, type Database } from '@growthpilot/db';
 import { createTestDatabase, type TestDatabase } from '@growthpilot/db/testing';
 import type { Role } from '@growthpilot/contracts';
@@ -41,6 +41,8 @@ export interface Harness {
   readonly database: Database;
   readonly testDatabase: TestDatabase;
   readonly keyPrefix: string;
+  /** Connection used by the task queue, for tests that inspect or break it. */
+  readonly queueConnection: Redis;
   http(): ReturnType<typeof request>;
   register(email?: string): Promise<{ userId: string; email: string }>;
   signIn(email?: string): Promise<SignedIn>;
@@ -102,6 +104,12 @@ export async function startHarness(
     redisKeyPrefix: keyPrefix,
     ...overrides,
   };
+  const queueConnection = new Redis(env.TEST_REDIS_URL);
+  const taskQueue = createTaskQueue({
+    connection: queueConnection,
+    prefix: keyPrefix,
+    logger: createLogger({ service: 'api', env: 'test', version: '0', level: 'silent' }),
+  });
   const app = await createApp({
     logger: createLogger({
       service: 'api',
@@ -115,6 +123,8 @@ export async function startHarness(
     redis,
     auth,
     clock: clock.now,
+    agents: AGENTS,
+    taskQueue,
   });
   await app.init();
 
@@ -170,6 +180,7 @@ export async function startHarness(
     database,
     testDatabase,
     keyPrefix,
+    queueConnection,
     http,
     register,
     async signIn(email) {
@@ -189,6 +200,8 @@ export async function startHarness(
     },
     async close() {
       await app.close();
+      await taskQueue.close();
+      queueConnection.disconnect();
       redis.disconnect();
       await database.close();
       await admin.end();

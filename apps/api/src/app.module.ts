@@ -1,5 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import type { AgentDefinition } from '@growthpilot/agent-sdk';
+import { TaskService, type TaskQueue } from '@growthpilot/control-plane';
 import type { Database } from '@growthpilot/db';
 import type { HealthCheck } from '@growthpilot/platform';
 import { systemClock, type Clock, type Logger } from '@growthpilot/shared';
@@ -16,7 +18,16 @@ import { SecurityGuard } from './http/security.guard.js';
 import { TenantAccessService } from './tenants/tenant-access.service.js';
 import { TenantsController } from './tenants/tenants.controller.js';
 import { TenantsService } from './tenants/tenants.service.js';
-import { AUTH_SETTINGS, CLOCK, DATABASE, HEALTH_CHECKS, LOGGER, REDIS } from './tokens.js';
+import { TasksController, WorkflowRunsController } from './tasks/tasks.controller.js';
+import {
+  AUTH_SETTINGS,
+  CLOCK,
+  DATABASE,
+  HEALTH_CHECKS,
+  LOGGER,
+  REDIS,
+  TASK_SERVICE,
+} from './tokens.js';
 
 export interface AppDependencies {
   readonly logger: Logger;
@@ -25,6 +36,8 @@ export interface AppDependencies {
   readonly redis: Redis;
   readonly auth: AuthSettings;
   readonly clock?: Clock;
+  readonly agents: readonly AgentDefinition[];
+  readonly taskQueue: TaskQueue;
 }
 
 @Module({})
@@ -33,7 +46,14 @@ export class AppModule {
   static register(dependencies: AppDependencies): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, TenantsController, AgentsController],
+      controllers: [
+        HealthController,
+        AuthController,
+        TenantsController,
+        AgentsController,
+        TasksController,
+        WorkflowRunsController,
+      ],
       providers: [
         HealthService,
         AuthService,
@@ -47,6 +67,16 @@ export class AppModule {
         { provide: REDIS, useValue: dependencies.redis },
         { provide: AUTH_SETTINGS, useValue: dependencies.auth },
         { provide: CLOCK, useValue: dependencies.clock ?? systemClock },
+        {
+          provide: TASK_SERVICE,
+          useValue: new TaskService({
+            database: dependencies.database,
+            queue: dependencies.taskQueue,
+            agents: dependencies.agents,
+            clock: dependencies.clock ?? systemClock,
+            logger: dependencies.logger,
+          }),
+        },
       ],
     };
   }
