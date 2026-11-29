@@ -1,3 +1,84 @@
-import { startWorker } from '@growthpilot/platform';
+import { AGENTS } from '@growthpilot/agents';
+import { EnvValidationError, loadEnv } from '@growthpilot/config/env';
+import { createDatabase, migrationsCheck } from '@growthpilot/db';
+import {
+  postgresDependency,
+  redisDependency,
+  registerShutdown,
+  startHeartbeat,
+} from '@growthpilot/platform';
+import { createLogger } from '@growthpilot/shared';
 
-await startWorker('agent-runtime');
+import { runtimeEnvSchema } from './env.js';
+import { anthropicModels, simulatedModels } from './models.js';
+import { startRuntime } from './runtime.js';
+
+function loadOrExit() {
+  try {
+    return loadEnv(runtimeEnvSchema);
+  } catch (error) {
+    if (!(error instanceof EnvValidationError)) throw error;
+    process.stderr.write(`agent-runtime: ${error.message}\n`);
+    process.exit(1);
+  }
+}
+
+const env = loadOrExit();
+const logger = createLogger({
+  service: 'agent-runtime',
+  env: env.NODE_ENV,
+  version: env.APP_VERSION,
+  level: env.LOG_LEVEL,
+});
+const database = createDatabase({
+  connectionString: env.DATABASE_URL,
+  onError: (error) => {
+    logger.warn({ err: error }, 'database connection error');
+  },
+});
+
+const models =
+  env.LLM_PROVIDER === 'anthropic' && env.ANTHROPIC_API_KEY
+    ? anthropicModels(env.ANTHROPIC_API_KEY, {
+        fast: env.LLM_MODEL_FAST,
+        standard: env.LLM_MODEL_STANDARD,
+        deep: env.LLM_MODEL_DEEP,
+      })
+    : simulatedModels;
+if (env.LLM_PROVIDER === 'anthropic') {
+  logger.warn('using the Claude API; spending limits are NOT enforced until GP-1.20');
+}
+
+const runtime = await startRuntime({
+  database,
+  redisUrl: env.REDIS_URL,
+  agents: AGENTS,
+  models,
+  logger,
+  leaseMs: env.TASK_LEASE_SECONDS * 1_000,
+  externalCommunicationEnabled: env.EXTERNAL_COMMUNICATION_ENABLED,
+  ...(env.AGENT_QUEUES ? { queues: env.AGENT_QUEUES } : {}),
+  ...(env.QUEUE_PREFIX ? { queuePrefix: env.QUEUE_PREFIX } : {}),
+});
+
+const dependencies = [
+  postgresDependency(env.DATABASE_URL, logger),
+  redisDependency(env.REDIS_URL, logger),
+  migrationsCheck(env.DATABASE_URL),
+];
+const beat = startHeartbeat({ file: env.HEARTBEAT_FILE, checks: dependencies, logger });
+registerShutdown({
+  logger,
+  // Must finish within the container's stop grace period.
+  timeoutMs: 15_000,
+  tasks: [
+    () => {
+      beat.stop();
+    },
+    () => runtime.stop(),
+    () => database.close(),
+    ...dependencies.map((dependency) => () => dependency.close()),
+  ],
+});
+await beat.beat();
+logger.info({ provider: env.LLM_PROVIDER ?? 'simulated' }, 'agent-runtime started');

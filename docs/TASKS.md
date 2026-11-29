@@ -137,14 +137,14 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** AUTONOMY_POLICY.
 
 ### GP-1.16 — Agent runtime worker
-- **Status:** IN_PROGRESS · **Depends on:** GP-1.14, GP-1.15
-- **Scope:** a separate database role for worker processes without access to `users` or `sessions` (SECURITY §15 SR-01); BullMQ consumers per `agent.<key>` (respect `AGENT_QUEUES`), claim/lease/heartbeat, execution loop with checkpoints, resume from steps, timeouts, cooperative cancellation, retry classification, graceful shutdown.
+- **Status:** COMPLETED (2026-11-29) · **Depends on:** GP-1.14, GP-1.15
+- **Scope:** a separate database role for worker processes without access to `users` or `sessions` (SECURITY §15 SR-01, ADR-0019); BullMQ consumers per `agent.<key>` (respect `AGENT_QUEUES`), claim/lease/heartbeat, execution loop with checkpoints, resume from steps, timeouts, cooperative cancellation, retry classification, graceful shutdown.
 - **Acceptance:** FR-TASK-4/5; MVP criteria 9 & 13 for the diagnostic agent.
 - **Tests:** integration: happy path, retryable failure → retry, non-retryable → FAILED, exhausted → DEAD_LETTERED, cancel mid-run, kill worker → resume.
 - **Docs:** AGENT_LIFECYCLE, ORCHESTRATION.
 
 ### GP-1.17 — Outbox relay and event router
-- **Status:** NOT_STARTED · **Depends on:** GP-1.10, GP-1.14
+- **Status:** READY · **Depends on:** GP-1.10, GP-1.14
 - **Scope:** ADR for the cross-tenant read the relay needs under forced RLS (DATABASE_DESIGN §2.4); agent-requested tasks (`tasks.request`) with policy check and cycle guard (entity column on `tasks`); `events` append API (producer check), relay (SKIP LOCKED batches), `events` queue, router with subscriptions, `event_consumptions` dedupe, failure handling.
 - **Acceptance:** FR-EVT-1; duplicate delivery produces one downstream task.
 - **Tests:** integration: transactional atomicity (rollback → no event), duplicate publish, out-of-order tolerance.
@@ -158,14 +158,14 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** ORCHESTRATION §11.
 
 ### GP-1.19 — Approvals
-- **Status:** NOT_STARTED · **Depends on:** GP-1.15, GP-1.16
+- **Status:** READY · **Depends on:** GP-1.15, GP-1.16
 - **Scope:** approve/reject endpoints (role by action class), resume/cancel task, expiry, audit. (Approval creation, payload-hash binding and gateway handling of resolved approvals delivered in GP-1.15.)
 - **Acceptance:** FR-APR-1/2 using diagnostic agent's approval-requiring test tool.
 - **Tests:** integration: approve → resumes from checkpoint; reject → CANCELLED; tampered payload → new approval required.
 - **Docs:** AGENT_LIFECYCLE §8, API_DESIGN.
 
 ### GP-1.20 — Usage tracking and budgets
-- **Status:** NOT_STARTED · **Depends on:** GP-1.16
+- **Status:** READY · **Depends on:** GP-1.16
 - **Scope:** pricing table with provenance, `usage_records`, reserve/commit at execution/run/tenant levels, 80%/100% handling, `GET /usage`.
 - **Acceptance:** FR-USE-1, FR-BUD-1.
 - **Tests:** unit (arithmetic), integration (run stops at budget, no partial side effects).
@@ -187,13 +187,13 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 ### GP-1.23 — Diagnostic agent and Phase 1 end-to-end
 - **Status:** NOT_STARTED · **Depends on:** GP-1.16–GP-1.22
-- **Scope:** `system_diagnostic` agent (fake tools incl. one approval-requiring tool and one flaky tool); e2e + chaos tests (kill runtime, restart Redis).
+- **Scope:** extend the `system_diagnostic` agent (basic version with an approval-requiring tool delivered in GP-1.13; add a flaky tool); e2e + chaos tests (kill runtime, restart Redis).
 - **Acceptance:** Phase 1 exit criteria (DEVELOPMENT_ROADMAP).
 - **Tests:** e2e + recovery suite in `make test` (chaos nightly).
 - **Docs:** CURRENT, PROJECT_STATUS, CHANGELOG.
 
 ### GP-1.24 — Production image hardening and prod Compose draft
-- **Status:** NOT_STARTED · **Depends on:** GP-1.02, GP-1.03
+- **Status:** READY · **Depends on:** GP-1.02, GP-1.03
 - **Scope:** HSTS at the proxy and `__Host-` cookie prefix (SECURITY §15); pinned digests, read-only rootfs, resource limits, Redis auth, `docker-compose.prod.yml` (no mounts, internal backend network, secrets files, log driver), image scan in CI.
 - **Acceptance:** prod Compose starts locally with production images; SEC-AC-8/9.
 - **Tests:** compose lint script; image scan; non-root/read-only checks.

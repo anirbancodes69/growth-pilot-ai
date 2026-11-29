@@ -121,6 +121,7 @@ services:
       DATABASE_ADMIN_URL: postgres://growthpilot_test:growthpilot_test_only@postgres-test:5432/growthpilot_test
       DATABASE_OWNER_URL: postgres://growthpilot_owner:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
       DATABASE_URL: postgres://growthpilot_app:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
+      DATABASE_WORKER_URL: postgres://growthpilot_worker:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
       DATABASE_READONLY_URL: postgres://growthpilot_readonly:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
     depends_on:
       postgres-test:
@@ -150,6 +151,37 @@ services:
       APP_ORIGINS: http://web-e2e:3000
       # Closed by default in production; the sign-in test needs it.
       REGISTRATION_ENABLED: "true"
+    depends_on:
+      migrate-e2e:
+        condition: service_completed_successfully
+      postgres-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+    networks:
+      - test
+
+  runtime-e2e:
+    profiles: ["e2e"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/node-service/Dockerfile
+      args:
+        APP: "@growthpilot/agent-runtime"
+    image: growthpilot/agent-runtime:e2e
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      DATABASE_URL: postgres://growthpilot_worker:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
+      REDIS_URL: redis://redis-test:6379
+      # No model and no API key: the diagnostic agent is simulated.
+      LLM_PROVIDER: simulated
     depends_on:
       migrate-e2e:
         condition: service_completed_successfully
@@ -204,6 +236,8 @@ services:
       - ./:/workspace:ro
     depends_on:
       web-e2e:
+        condition: service_healthy
+      runtime-e2e:
         condition: service_healthy
     networks:
       - test

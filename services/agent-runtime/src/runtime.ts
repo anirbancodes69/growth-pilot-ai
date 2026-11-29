@@ -1,0 +1,148 @@
+import type { AgentDefinition } from '@growthpilot/agent-sdk';
+import {
+  agentQueueName,
+  createTaskQueue,
+  syncAgentDefinitions,
+  ToolGateway,
+  type TaskJob,
+} from '@growthpilot/control-plane';
+import type { Database } from '@growthpilot/db';
+import { InternalError, systemClock, uuidv7, type Logger } from '@growthpilot/shared';
+import { DelayedError, Worker, type Job } from 'bullmq';
+import { Redis } from 'ioredis';
+
+import { TaskExecutor } from './executor.js';
+import type { ModelResolver } from './models.js';
+
+const INFRASTRUCTURE_RETRY_MS = 5_000;
+
+export interface RuntimeOptions {
+  readonly database: Database;
+  readonly redisUrl: string;
+  readonly agents: readonly AgentDefinition[];
+  readonly models: ModelResolver;
+  readonly logger: Logger;
+  readonly leaseMs: number;
+  readonly externalCommunicationEnabled: boolean;
+  /** Agent keys to serve; every agent when unset. */
+  readonly queues?: readonly string[];
+  readonly queuePrefix?: string;
+}
+
+export interface AgentRuntime {
+  readonly workerId: string;
+  readonly queues: readonly string[];
+  /** Hands running tasks back and disconnects. */
+  stop(): Promise<void>;
+  /** Test hook: disappears without handing anything back, like a crash. */
+  abandon(): Promise<void>;
+}
+
+function select(agents: readonly AgentDefinition[], keys: readonly string[] | undefined) {
+  if (!keys) return agents;
+  return keys.map((key) => {
+    const agent = agents.find((candidate) => candidate.key === key);
+    if (!agent) throw new InternalError(`AGENT_QUEUES names an unknown agent: ${key}`);
+    return agent;
+  });
+}
+
+/** Consumes one queue per agent and runs tasks (docs/ORCHESTRATION.md). */
+export async function startRuntime(options: RuntimeOptions): Promise<AgentRuntime> {
+  const { database, logger, leaseMs } = options;
+  const serving = select(options.agents, options.queues);
+  await syncAgentDefinitions(database, options.agents);
+
+  const workerId = `runtime-${uuidv7()}`;
+  // BullMQ blocking commands must be allowed to wait.
+  const connection = new Redis(options.redisUrl, { maxRetriesPerRequest: null });
+  const producer = new Redis(options.redisUrl, { maxRetriesPerRequest: 1 });
+  for (const redis of [connection, producer]) {
+    redis.on('error', (error: Error) => {
+      logger.warn({ err: error }, 'redis connection error');
+    });
+  }
+  const prefix = options.queuePrefix ? { prefix: options.queuePrefix } : {};
+  const queue = createTaskQueue({ connection: producer, logger, ...prefix });
+  const executor = new TaskExecutor({
+    database,
+    gateway: new ToolGateway({
+      database,
+      externalCommunicationEnabled: options.externalCommunicationEnabled,
+      clock: systemClock,
+    }),
+    models: options.models,
+    workerId,
+    leaseMs,
+    logger,
+  });
+
+  const workers = serving.map((agent) => {
+    const process = async (job: Job<TaskJob>, token?: string): Promise<void> => {
+      const later = async (delayMs: number): Promise<never> => {
+        await job.moveToDelayed(Date.now() + delayMs, token);
+        throw new DelayedError();
+      };
+      let outcome;
+      try {
+        outcome = await executor.execute(job.data, agent);
+      } catch (error) {
+        // The database or Redis is unavailable. Keep the job and try again; if
+        // the task was claimed, its lease expires and it is taken over.
+        logger.error({ err: error, taskId: job.data.taskId }, 'could not run task');
+        return later(INFRASTRUCTURE_RETRY_MS);
+      }
+      if (outcome.kind === 'later') return later(outcome.delayMs);
+      if (outcome.kind === 'retry') {
+        try {
+          await queue.enqueue({
+            ...job.data,
+            agentKey: agent.key,
+            attempt: outcome.attempt,
+            delayMs: outcome.delayMs,
+          });
+        } catch (error) {
+          // The task stays RETRY_SCHEDULED for the reconciler (GP-1.18).
+          logger.error({ err: error, taskId: job.data.taskId }, 'could not schedule retry');
+        }
+      }
+    };
+    const worker = new Worker<TaskJob>(agentQueueName(agent.key), process, {
+      connection,
+      ...prefix,
+      concurrency: agent.concurrency.global,
+      // A job whose worker disappears is offered to another after the lease period.
+      lockDuration: leaseMs,
+      stalledInterval: Math.max(Math.floor(leaseMs / 2), 500),
+      // Attempts are limited by the task in PostgreSQL, not by the queue.
+      maxStalledCount: 1_000,
+    });
+    worker.on('error', (error) => {
+      logger.warn({ err: error, queue: worker.name }, 'queue worker error');
+    });
+    return worker;
+  });
+
+  await Promise.all(workers.map((worker) => worker.waitUntilReady()));
+  const queues = workers.map((worker) => worker.name);
+  logger.info({ workerId, queues }, 'agent runtime consuming');
+
+  const disconnect = async () => {
+    await queue.close();
+    connection.disconnect();
+    producer.disconnect();
+  };
+  return {
+    workerId,
+    queues,
+    async stop() {
+      executor.stop();
+      await Promise.all(workers.map((worker) => worker.close()));
+      await disconnect();
+    },
+    async abandon() {
+      await Promise.all(workers.map((worker) => worker.close(true)));
+      await disconnect();
+    },
+  };
+}

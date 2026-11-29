@@ -26,6 +26,7 @@ ADR process: [decisions/0001-record-architecture-decisions.md](decisions/0001-re
 | [0016](decisions/0016-first-party-session-authentication.md) | First-party server-side session authentication | Accepted (resolves OD-001) |
 | [0017](decisions/0017-toolchain-versions.md) | Toolchain versions: Node 26 LTS, pnpm 12, TypeScript 6.0 | Accepted |
 | [0018](decisions/0018-user-scoped-rls-for-identity.md) | User-scoped read policies for identity lookups | Accepted |
+| [0019](decisions/0019-separate-worker-database-role.md) | Separate least-privilege database role for workers | Accepted |
 
 ## Open decisions (owner input required)
 

@@ -1,0 +1,453 @@
+// The runtime against real PostgreSQL and Redis: PRD §5 criteria 9 and 13.
+import { spawn, type ChildProcess } from 'node:child_process';
+import { join } from 'node:path';
+
+import { createSimulatedProvider } from '@growthpilot/agent-sdk';
+import { AGENTS } from '@growthpilot/agents';
+import {
+  createTaskQueue,
+  syncAgentDefinitions,
+  TaskService,
+  type TaskQueue,
+} from '@growthpilot/control-plane';
+import { createDatabase, type Database } from '@growthpilot/db';
+import { createTestDatabase, type TestDatabase } from '@growthpilot/db/testing';
+import { seedTenant } from '@growthpilot/db/fixtures';
+import { createLogger, uuidv7 } from '@growthpilot/shared';
+import { testStackEnv, waitFor } from '@growthpilot/testing';
+import { Redis } from 'ioredis';
+import pg from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { simulatedModels, type ModelResolver } from './models.js';
+import { startRuntime, type AgentRuntime, type RuntimeOptions } from './runtime.js';
+
+const env = testStackEnv();
+const logger = createLogger({ service: 'runtime', env: 'test', version: '0', level: 'silent' });
+
+let testDatabase: TestDatabase;
+let appDatabase: Database;
+let workerDatabase: Database;
+let admin: pg.Client;
+let redis: Redis;
+let queue: TaskQueue;
+let prefix: string;
+let tenantId: string;
+let service: TaskService;
+const runtimes: AgentRuntime[] = [];
+const children: ChildProcess[] = [];
+
+beforeAll(async () => {
+  testDatabase = await createTestDatabase(env.TEST_DATABASE_ADMIN_URL);
+  appDatabase = createDatabase({ connectionString: testDatabase.appUrl });
+  // The runtime connects exactly as in production: with the restricted worker role.
+  workerDatabase = createDatabase({ connectionString: testDatabase.workerUrl });
+  admin = new pg.Client({ connectionString: testDatabase.adminUrl });
+  await admin.connect();
+});
+
+afterAll(async () => {
+  await admin.end();
+  await workerDatabase.close();
+  await appDatabase.close();
+  await testDatabase.drop();
+});
+
+beforeEach(async () => {
+  prefix = `rt:${uuidv7()}`;
+  redis = new Redis(env.TEST_REDIS_URL);
+  queue = createTaskQueue({ connection: redis, logger, prefix });
+  // Definitions are registered per test database; tests may only alter code-side limits.
+  await syncAgentDefinitions(appDatabase, AGENTS);
+  tenantId = (await seedTenant(admin)).tenantId;
+  service = new TaskService({
+    database: appDatabase,
+    queue,
+    agents: AGENTS,
+    clock: Date.now,
+    logger,
+  });
+});
+
+afterEach(async () => {
+  for (const child of children.splice(0)) child.kill('SIGKILL');
+  await Promise.all(runtimes.splice(0).map((runtime) => runtime.stop().catch(() => undefined)));
+  await queue.close();
+  redis.disconnect();
+});
+
+async function start(options: Partial<RuntimeOptions> = {}): Promise<AgentRuntime> {
+  const runtime = await startRuntime({
+    database: workerDatabase,
+    redisUrl: env.TEST_REDIS_URL,
+    agents: AGENTS,
+    models: simulatedModels,
+    logger,
+    leaseMs: 2_000,
+    externalCommunicationEnabled: false,
+    queuePrefix: prefix,
+    ...options,
+  });
+  runtimes.push(runtime);
+  return runtime;
+}
+
+const actor = { kind: 'system', id: 'test' } as const;
+
+async function createRun(input: object): Promise<{ runId: string; taskId: string }> {
+  const run = await service.createWorkflowRun(
+    tenantId,
+    { kind: 'diagnostic_run', input: input as Record<string, unknown>, budgetMicros: '1000000' },
+    `key-${uuidv7()}`,
+    actor,
+  );
+  return { runId: run.id, taskId: run.tasks[0]?.id ?? '' };
+}
+
+const task = (taskId: string) => service.getTask(tenantId, taskId);
+
+const waitForStatus = (taskId: string, status: string, timeoutMs = 20_000) =>
+  waitFor(
+    async () => {
+      const current = await task(taskId);
+      return current.status === status ? current : undefined;
+    },
+    { timeoutMs },
+  );
+
+const rows = async <T extends pg.QueryResultRow>(text: string, values: unknown[]) =>
+  (await admin.query<T>(text, values)).rows;
+
+const echoCalls = async (taskId: string) =>
+  rows<{ status: string }>(
+    `select c.status from tool_calls c
+       join agent_executions e on e.id = c.execution_id
+      where e.task_id = $1 and c.tool_key = 'diagnostic.echo'`,
+    [taskId],
+  );
+
+describe('running a task', () => {
+  it('completes a workflow run and records everything', async () => {
+    await start();
+    const { runId, taskId } = await createRun({ message: 'ping', steps: 2 });
+    const done = await waitForStatus(taskId, 'SUCCEEDED');
+
+    expect(done.output).toEqual({ echoed: ['ping (1)', 'ping (2)'], completed: true });
+    expect(done.executions).toEqual([
+      expect.objectContaining({ attempt: 1, status: 'SUCCEEDED', error: null }),
+    ]);
+    expect(done.executions[0]?.inputTokens).toBeGreaterThan(0);
+    await expect(service.getWorkflowRun(tenantId, runId)).resolves.toMatchObject({
+      status: 'SUCCEEDED',
+    });
+    const steps = await rows<{ kind: string }>(
+      `select s.kind from execution_steps s join agent_executions e on e.id = s.execution_id
+        where e.task_id = $1 order by s.step_no`,
+      [taskId],
+    );
+    expect(steps.map((step) => step.kind)).toEqual([
+      'SYSTEM',
+      'MODEL_TURN',
+      'TOOL_RESULT',
+      'MODEL_TURN',
+      'TOOL_RESULT',
+      'MODEL_TURN',
+    ]);
+    const decisions = await rows(
+      `select d.decision from tool_calls c join policy_decisions d on d.id = c.policy_decision_id
+        join agent_executions e on e.id = c.execution_id where e.task_id = $1`,
+      [taskId],
+    );
+    expect(decisions).toEqual([{ decision: 'ALLOW' }, { decision: 'ALLOW' }]);
+  });
+
+  it('runs a task that was queued before any worker started', async () => {
+    const { taskId } = await createRun({ message: 'early' });
+    await start();
+    await waitForStatus(taskId, 'SUCCEEDED');
+  });
+
+  it('executes once when the same job is published again', async () => {
+    const { taskId } = await createRun({ message: 'once', delayMs: 200 });
+    await queue.enqueue({ tenantId, taskId, agentKey: 'system_diagnostic', attempt: 99 });
+    await start();
+    const done = await waitForStatus(taskId, 'SUCCEEDED');
+    expect(done.executions).toHaveLength(1);
+    expect(await echoCalls(taskId)).toHaveLength(1);
+  });
+
+  it('ignores a job that names the wrong tenant', async () => {
+    const other = (await seedTenant(admin)).tenantId;
+    const { taskId } = await createRun({ message: 'mine' });
+    await start({ queuePrefix: `${prefix}:isolated` });
+    const forged = createTaskQueue({ connection: redis, logger, prefix: `${prefix}:isolated` });
+    await forged.enqueue({ tenantId: other, taskId, agentKey: 'system_diagnostic', attempt: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(await task(taskId)).toMatchObject({ status: 'QUEUED', executions: [] });
+    await forged.close();
+  });
+});
+
+describe('failures', () => {
+  it('retries a retryable failure and resumes from the checkpoint', async () => {
+    await start();
+    const { taskId } = await createRun({ message: 'flaky', steps: 2, fail: 'once' });
+    const done = await waitForStatus(taskId, 'SUCCEEDED');
+    expect(done.executions.map((execution) => execution.status)).toEqual(['FAILED', 'SUCCEEDED']);
+    expect(done.executions[0]?.error).toEqual({
+      name: 'ExternalServiceError',
+      message: 'Simulated model provider outage',
+      retryable: true,
+    });
+    // The first step was not repeated by the second attempt.
+    expect(await echoCalls(taskId)).toHaveLength(2);
+    expect(done.lastError).toBeNull();
+  });
+
+  it('dead-letters a task after its last attempt, and allows a manual retry', async () => {
+    await start();
+    const { runId, taskId } = await createRun({ message: 'down', fail: 'always' });
+    const dead = await waitForStatus(taskId, 'DEAD_LETTERED');
+    expect(dead.executions).toHaveLength(3);
+    expect(dead.lastError).toMatchObject({ retryable: true });
+    await expect(service.getWorkflowRun(tenantId, runId)).resolves.toMatchObject({
+      status: 'FAILED',
+    });
+
+    await service.retryTask(tenantId, taskId, actor);
+    const again = await waitFor(
+      async () => {
+        const current = await task(taskId);
+        return current.executions.length === 6 && current.status === 'DEAD_LETTERED' && current;
+      },
+      { timeoutMs: 30_000 },
+    );
+    expect(again.maxAttempts).toBe(6);
+  });
+
+  it('fails at once when the model refuses', async () => {
+    await start();
+    const { taskId } = await createRun({ message: 'no', fail: 'refuse' });
+    const failed = await waitForStatus(taskId, 'FAILED');
+    expect(failed.executions).toHaveLength(1);
+    expect(failed.lastError).toMatchObject({ name: 'ModelRefusalError', retryable: false });
+  });
+
+  it('never stores the details of unexpected errors', async () => {
+    const leaky: ModelResolver = () => ({
+      model: 'x',
+      llm: {
+        name: 'leaky',
+        complete: () => Promise.reject(new Error('connect postgres://u:hunter2@db')),
+      },
+    });
+    await start({ models: leaky });
+    const { taskId } = await createRun({ message: 'x' });
+    const failed = await waitForStatus(taskId, 'FAILED');
+    expect(JSON.stringify(failed)).not.toContain('hunter2');
+    expect(failed.lastError).toEqual({
+      name: 'Error',
+      message: 'Unexpected error',
+      retryable: false,
+    });
+  });
+
+  it('times out an execution and retries it', async () => {
+    // A model that never answers.
+    const silent: ModelResolver = () => ({
+      model: 'x',
+      llm: {
+        name: 'silent',
+        complete: (_request, signal) =>
+          new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () => {
+              reject(signal.reason as Error);
+            });
+          }),
+      },
+    });
+    const impatient = AGENTS.map((agent) => ({
+      ...agent,
+      limits: { ...agent.limits, timeoutMs: 300 },
+    }));
+    // Register the shipped definition, then serve with the shorter limit.
+    const runtime = await startRuntime({
+      database: workerDatabase,
+      redisUrl: env.TEST_REDIS_URL,
+      agents: impatient.map((agent) => ({ ...agent, version: '1.0.1' })),
+      models: silent,
+      logger,
+      leaseMs: 2_000,
+      externalCommunicationEnabled: false,
+      queuePrefix: prefix,
+    });
+    runtimes.push(runtime);
+    const { taskId } = await createRun({ message: 'slow' });
+    const result = await waitFor(
+      async () => {
+        const current = await task(taskId);
+        return current.executions.some((e) => e.status === 'TIMED_OUT') && current;
+      },
+      { timeoutMs: 20_000 },
+    );
+    expect(result.executions[0]?.error).toMatchObject({ name: 'TimeoutError', retryable: true });
+  });
+});
+
+describe('approval', () => {
+  it('pauses for approval, then runs the approved action exactly once', async () => {
+    await start();
+    const { taskId } = await createRun({ message: 'pay', requestApproval: true });
+    const waiting = await waitForStatus(taskId, 'WAITING_APPROVAL');
+    expect(waiting.executions).toEqual([expect.objectContaining({ status: 'SUSPENDED' })]);
+    const pending = await rows<{ id: string; status: string; action_class: string }>(
+      'select id, status, action_class from approvals where task_id = $1',
+      [taskId],
+    );
+    expect(pending).toEqual([
+      { id: expect.any(String) as string, status: 'PENDING', action_class: 'FINANCIAL' },
+    ]);
+
+    // The approval API arrives in GP-1.19; this performs its effect.
+    await admin.query(
+      "update approvals set status = 'APPROVED', resolved_at = now() where task_id = $1",
+      [taskId],
+    );
+    await admin.query("update tasks set status = 'QUEUED' where id = $1", [taskId]);
+    await queue.enqueue({ tenantId, taskId, agentKey: 'system_diagnostic', attempt: 2 });
+
+    const done = await waitForStatus(taskId, 'SUCCEEDED');
+    expect(done.executions).toHaveLength(2);
+    const payments = await rows(
+      `select c.status from tool_calls c join agent_executions e on e.id = c.execution_id
+        where e.task_id = $1 and c.tool_key = 'diagnostic.simulate_payment'`,
+      [taskId],
+    );
+    expect(payments).toEqual([{ status: 'SUCCEEDED' }]);
+    expect(await echoCalls(taskId)).toHaveLength(1);
+  });
+});
+
+describe('cancellation and shutdown', () => {
+  it('stops a running task', async () => {
+    await start();
+    const { runId, taskId } = await createRun({ message: 'long', delayMs: 30_000 });
+    await waitForStatus(taskId, 'RUNNING');
+    await service.cancelTask(tenantId, taskId, actor);
+    const cancelled = await waitForStatus(taskId, 'CANCELLED', 5_000);
+    expect(cancelled.executions).toEqual([expect.objectContaining({ status: 'CANCELLED' })]);
+    await expect(service.getWorkflowRun(tenantId, runId)).resolves.toMatchObject({
+      status: 'CANCELLED',
+    });
+  });
+
+  it('hands a running task back on shutdown without using up an attempt', async () => {
+    const first = await start();
+    const { taskId } = await createRun({ message: 'handover', delayMs: 700 });
+    await waitForStatus(taskId, 'RUNNING');
+    await first.stop();
+    expect(await task(taskId)).toMatchObject({
+      status: 'QUEUED',
+      attemptCount: 1,
+      maxAttempts: 4,
+      executions: [expect.objectContaining({ status: 'ABANDONED' })],
+    });
+    await start();
+    const done = await waitForStatus(taskId, 'SUCCEEDED');
+    expect(done.executions).toHaveLength(2);
+  });
+
+  it('cancels instead of running when the agent was disabled meanwhile', async () => {
+    const { taskId } = await createRun({ message: 'late' });
+    await admin.query(
+      "insert into tenant_agent_configs (tenant_id, agent_key, enabled) values ($1, 'system_diagnostic', false)",
+      [tenantId],
+    );
+    await start();
+    const cancelled = await waitForStatus(taskId, 'CANCELLED');
+    expect(cancelled.executions).toEqual([]);
+    expect(cancelled.lastError).toMatchObject({ name: 'AgentDisabled' });
+  });
+
+  it('respects the per-tenant concurrency limit', async () => {
+    const single = AGENTS.map((agent) => ({
+      ...agent,
+      version: '1.0.2',
+      concurrency: { perTenant: 1, global: 4 },
+    }));
+    let running = 0;
+    let peak = 0;
+    const counting: ModelResolver = (agent, context) => {
+      const inner = createSimulatedProvider(agent, context);
+      return {
+        model: 'simulated',
+        llm: {
+          name: 'counting',
+          async complete(request, signal) {
+            running += 1;
+            peak = Math.max(peak, running);
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            running -= 1;
+            return inner.complete(request, signal);
+          },
+        },
+      };
+    };
+    await start({ agents: single, models: counting });
+    const ids = [
+      (await createRun({ message: 'a' })).taskId,
+      (await createRun({ message: 'b' })).taskId,
+      (await createRun({ message: 'c' })).taskId,
+    ];
+    for (const id of ids) await waitForStatus(id, 'SUCCEEDED');
+    expect(peak).toBe(1);
+  });
+});
+
+describe('crash recovery (PRD §5 criterion 13)', () => {
+  it('completes a task whose worker process was killed mid-execution', async () => {
+    const child = spawn(
+      process.execPath,
+      ['--conditions=development', '--import', '@swc-node/register/esm-register', 'src/main.ts'],
+      {
+        cwd: join(import.meta.dirname, '..'),
+        env: {
+          PATH: process.env['PATH'],
+          NODE_ENV: 'test',
+          DATABASE_URL: testDatabase.workerUrl,
+          REDIS_URL: env.TEST_REDIS_URL,
+          QUEUE_PREFIX: prefix,
+          TASK_LEASE_SECONDS: '2',
+          HEARTBEAT_FILE: `/tmp/heartbeat-${uuidv7()}`,
+        },
+        stdio: 'ignore',
+      },
+    );
+    children.push(child);
+
+    const { runId, taskId } = await createRun({ message: 'survive', steps: 2, delayMs: 1_500 });
+    // Wait until the first step is checkpointed and the second is under way.
+    await waitFor(
+      async () => {
+        const calls = await echoCalls(taskId);
+        return calls.length === 2 && calls.some((call) => call.status === 'STARTED');
+      },
+      { timeoutMs: 20_000 },
+    );
+    child.kill('SIGKILL');
+    expect(await task(taskId)).toMatchObject({ status: 'RUNNING' });
+
+    await start();
+    const done = await waitForStatus(taskId, 'SUCCEEDED', 30_000);
+    expect(done.executions.map((execution) => execution.status)).toEqual([
+      'ABANDONED',
+      'SUCCEEDED',
+    ]);
+    expect(done.output).toEqual({ echoed: ['survive (1)', 'survive (2)'], completed: true });
+    // The finished step was kept; the interrupted one was completed, not duplicated.
+    expect(await echoCalls(taskId)).toEqual([{ status: 'SUCCEEDED' }, { status: 'SUCCEEDED' }]);
+    await expect(service.getWorkflowRun(tenantId, runId)).resolves.toMatchObject({
+      status: 'SUCCEEDED',
+    });
+  });
+});

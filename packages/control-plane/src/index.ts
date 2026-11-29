@@ -27,3 +27,18 @@ export {
   type RiskFacts,
   type ToolGatewayDependencies,
 } from './tool-gateway.js';
+export {
+  backoffMs,
+  claimTask,
+  endExecution,
+  errorRecord,
+  heartbeat,
+  loadHistory,
+  recordStep,
+  type ClaimedTask,
+  type ClaimRequest,
+  type ClaimResult,
+  type Ended,
+  type Ending,
+  type ErrorRecord,
+} from './execution.js';

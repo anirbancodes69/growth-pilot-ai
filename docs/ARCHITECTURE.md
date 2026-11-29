@@ -1,6 +1,6 @@
 # GrowthPilot AI — System Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** components, boundaries, tech stack, cross-cutting design
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** core platform partly IMPLEMENTED (see CURRENT.md) · **Authoritative for:** components, boundaries, tech stack, cross-cutting design
 
 Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [SECURITY.md](SECURITY.md) · [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) · [DECISIONS.md](DECISIONS.md)
 

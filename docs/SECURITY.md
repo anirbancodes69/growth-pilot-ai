@@ -1,6 +1,6 @@
 # GrowthPilot AI — Security Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** authentication (GP-1.08) and RBAC (GP-1.09) IMPLEMENTED; later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** authentication, RBAC, policy enforcement and worker isolation IMPLEMENTED (GP-1.08–1.16); later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
 
 Related: [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §2 · [INTEGRATIONS.md](INTEGRATIONS.md) §3 · [runbooks/security-incident.md](runbooks/security-incident.md)
 
@@ -191,7 +191,7 @@ privilege probes on the running database. **This is not an independent review.**
 | SR-00 | High | Database errors carried SQL parameters (emails, password hashes) into logs | Fixed in GP-1.08: errors are serialised from an allow-list; regression tests |
 | SR-02 | Medium | `growthpilot_readonly` could read password hashes and session token hashes | Fixed: migration `0006`; test |
 | SR-03 | Medium | The application role could rewrite an approval's payload or a tool call's input | Fixed: migration `0006` (column grants); tests |
-| SR-01 | Medium | `agent-runtime` and `scheduler` share the API's database role, so they can read `users` and `sessions` | Open: separate worker role in GP-1.16, before agents run |
+| SR-01 | Medium | `agent-runtime` and `scheduler` share the API's database role, so they can read `users` and `sessions` | Fixed in GP-1.16: `growthpilot_worker` role (ADR-0019); tests |
 | SR-04 | Low | Registration reveals whether an email is registered | Open: needs email verification; closed by default in production |
 | SR-05 | Low | Session cookie lacks the `__Host-` prefix, so a sibling subdomain could overwrite it | Open: GP-1.24 |
 | SR-06 | Low | No HSTS (no TLS terminator yet) | Open: GP-1.24 |

@@ -138,6 +138,11 @@ hash). Output schemas require claims (findings, score components) to reference `
 runtime verifies each referenced ID exists, belongs to the tenant and was captured in this workflow
 run or is still within its freshness window.
 
+**Runtime configuration:** `LLM_PROVIDER=simulated` (default outside production, where it must be
+chosen explicitly) runs only agents that define a simulation. `anthropic` requires
+`ANTHROPIC_API_KEY` and uses the tier model IDs. **Spending limits are not enforced until GP-1.20**;
+turn, tool-call and time limits are.
+
 ## 4. Tools
 
 A **tool** is a typed capability implemented in code: `{ key, description, inputSchema, outputSchema,

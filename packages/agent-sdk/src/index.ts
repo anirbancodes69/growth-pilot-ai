@@ -11,6 +11,7 @@ export {
 export * from './errors.js';
 export { createAnthropicProvider, type AnthropicProviderOptions } from './llm/anthropic.js';
 export { createFakeProvider, fakeTurn, type FakeReply, type FakeScript } from './llm/fake.js';
+export { createSimulatedProvider } from './llm/simulated.js';
 export type * from './llm/types.js';
 export {
   renderTaskInput,

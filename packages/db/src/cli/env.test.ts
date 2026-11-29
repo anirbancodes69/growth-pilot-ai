@@ -6,6 +6,7 @@ const urls = {
   DATABASE_ADMIN_URL: 'postgres://admin:a@db/x',
   DATABASE_OWNER_URL: 'postgres://growthpilot_owner:o%40wner@db/x',
   DATABASE_URL: 'postgres://growthpilot_app:app@db/x',
+  DATABASE_WORKER_URL: 'postgres://growthpilot_worker:wk@db/x',
   DATABASE_READONLY_URL: 'postgres://growthpilot_readonly:ro@db/x',
 };
 
@@ -14,6 +15,7 @@ describe('loadMigrateEnv', () => {
     expect(loadMigrateEnv(urls).bootstrap?.passwords).toEqual({
       owner: 'o@wner',
       app: 'app',
+      worker: 'wk',
       readonly: 'ro',
     });
   });

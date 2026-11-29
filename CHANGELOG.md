@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ## [Unreleased]
 
 ### Added
+- GP-1.16: agent runtime — per-agent queue consumers, leased and fenced execution with checkpoints and resumption, retries, dead-lettering, timeouts, cancellation, graceful hand-over and crash recovery; separate least-privilege worker database role (ADR-0019, closes SR-01).
 - GP-1.15: deterministic policy engine (`@growthpilot/policy`) with exhaustive tests, and the Tool Gateway: validation, recorded decisions, at-most-once execution, approval requests bound to the payload, and re-evaluation before any repeat.
 - GP-1.14: workflow runs and tasks — creation with schema validation, required idempotency keys, dedupe and loop guards, state machine, cancel (transitive) and manual retry, listing with cursors, and BullMQ dispatch.
 - GP-1.13: agent registry (`@growthpilot/control-plane`) with immutable versions, agent list/detail/version and tenant configuration endpoints, and the `system_diagnostic` agent (`@growthpilot/agents`).

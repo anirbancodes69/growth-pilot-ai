@@ -7,7 +7,7 @@
 | Milestone | Phase | Status | Tasks done / total | Notes |
 |---|---|---|---|---|
 | M0 Foundation | 0 | COMPLETED | 8 / 8 | Docs, ADRs, Docker infra verified |
-| M1 Core platform | 1 | IN_PROGRESS | 11 / 24 | GP-1.01–1.06 merged; GP-1.07–1.11 in review (PR #5, CI green); GP-1.12 READY |
+| M1 Core platform | 1 | IN_PROGRESS | 16 / 24 | GP-1.01–1.11 merged; GP-1.12–1.16 on a feature branch; GP-1.17, 1.19, 1.20, 1.24 READY |
 | M2 MVP (v0.1.0) | 2 | NOT_STARTED | 0 / 14 | GP-2.02 blocked on OD-002; GP-2.12 on OD-005 |
 | M3 Sales workflows | 3 | NOT_STARTED | epics | Needs OD-003, OD-007, OD-011 |
 | M4 Commercial workflows | 4 | NOT_STARTED | epics | |
@@ -27,7 +27,9 @@
 | R-07 | Over-engineering slows delivery for a solo operator | Medium | Medium | Modular monolith, deferred Temporal/K8s/Prometheus, diagnostic agent instead of framework-first | Engineering | Open |
 | R-08 | Self-built orchestration has subtle recovery bugs | Medium | Medium | CAS state machine, chaos tests, Temporal revisit triggers | Engineering | Open |
 | R-11 | Cross-tenant system jobs (relay, reaper) cannot use `SECURITY DEFINER` under forced RLS; a careless workaround would weaken isolation | Medium | High | ADR in GP-1.17 before building the relay; narrow role and column-limited access | Engineering | Open |
-| R-12 | Worker processes can read credentials tables (SR-01) | Low | High | Separate worker database role in GP-1.16, before any agent runs | Engineering | Open |
+| R-12 | Worker processes can read credentials tables (SR-01) | Low | High | Separate worker database role (GP-1.16, ADR-0019) | Engineering | Closed |
+| R-13 | Real model calls have no spending limit until GP-1.20 | Medium | Medium | Simulated provider by default; provider-side limit; do GP-1.20 before real runs | Engineering | Open |
+| R-14 | A lost queue job leaves a task waiting until the reconciler exists | Low | Medium | GP-1.18; runbook note | Engineering | Open |
 | R-09 | Gmail restricted scopes require costly verification for SaaS | High (for SaaS) | Medium | Single-tenant internal use first; evaluate alternatives in OD-003 | Founder | Open |
 | R-10 | Model/API behaviour changes (model retirements, API drift) | Medium | Medium | Model IDs in config, provider interface, eval gates on version bumps | Engineering | Open |
 

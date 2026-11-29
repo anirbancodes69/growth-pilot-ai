@@ -50,6 +50,13 @@
       "when": 1795908302113,
       "tag": "0006_least_privilege",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795911643549,
+      "tag": "0007_worker_role",
+      "breakpoints": true
     }
   ]
 }
