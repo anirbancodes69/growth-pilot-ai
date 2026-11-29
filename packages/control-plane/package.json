@@ -25,6 +25,7 @@
     "@growthpilot/policy": "workspace:*",
     "@growthpilot/shared": "workspace:*",
     "bullmq": "6.7.10",
+    "cron-parser": "5.10.6",
     "drizzle-orm": "0.45.4",
     "ioredis": "6.1.0",
     "zod": "4.6.7"
