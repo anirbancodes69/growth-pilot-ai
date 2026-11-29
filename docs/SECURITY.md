@@ -58,6 +58,7 @@ change (FR-AUTH-3) and no MFA; consider the `__Host-` cookie prefix. Behind a re
 |---|:-:|:-:|:-:|:-:|
 | View data, runs, executions | ✓ | ✓ | ✓ | ✓ |
 | View spend and token reports | ✓ | ✓ | | |
+| View monitoring (own tenant) | ✓ | ✓ | ✓ | ✓ |
 | Create workflow runs / tasks, cancel, retry | ✓ | ✓ | ✓ | |
 | Review leads | ✓ | ✓ | ✓ | |
 | Approve INTERNAL/EXTERNAL_COMMUNICATION approvals | ✓ | ✓ | ✓ | |

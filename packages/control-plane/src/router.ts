@@ -12,6 +12,7 @@ import { MAX_EVENT_ATTEMPTS, type EventJob } from './event-queue.js';
 import { errorRecord } from './execution.js';
 import { assessFollowUp } from './task-guards.js';
 import type { TaskService } from './task-service.js';
+import { withSpan } from './tracing.js';
 
 const { events, eventConsumptions, policyDecisions } = schema;
 
@@ -163,7 +164,7 @@ const isRetryable = (error: unknown) => !(error instanceof AppError) || error.re
  * succeed where this one did not.
  */
 export async function routeEvent(dependencies: RouterDependencies, job: EventJob): Promise<void> {
-  const { database, tasks, subscriptions, logger } = dependencies;
+  const { database, logger } = dependencies;
   const [row] = await withTenant(database.db, job.tenantId, (tx) =>
     tx.select().from(events).where(eq(events.id, job.eventId)),
   );
@@ -188,6 +189,29 @@ export async function routeEvent(dependencies: RouterDependencies, job: EventJob
     return;
   }
 
+  await withSpan(
+    'event.route',
+    {
+      parent: row.traceContext,
+      attributes: {
+        'growthpilot.tenant_id': job.tenantId,
+        'growthpilot.event_id': job.eventId,
+        'growthpilot.event_type': event.eventType,
+      },
+    },
+    () => deliver(dependencies, job, event, mark),
+  );
+}
+
+type Mark = (consumer: string, outcome: Parameters<typeof recordConsumption>[3]) => Promise<number>;
+
+async function deliver(
+  dependencies: RouterDependencies,
+  job: EventJob,
+  event: DomainEvent,
+  mark: Mark,
+): Promise<void> {
+  const { tasks, subscriptions, logger } = dependencies;
   let retry: unknown;
   for (const subscription of subscriptions) {
     if (

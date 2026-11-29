@@ -5,6 +5,8 @@ import { parseEvent, type DomainEvent } from '@growthpilot/contracts';
 import { schema, type TenantTransaction } from '@growthpilot/db';
 import { InternalError, uuidv7 } from '@growthpilot/shared';
 
+import { currentTraceparent } from './tracing.js';
+
 const { events } = schema;
 
 export interface EventProducer {
@@ -57,6 +59,7 @@ export async function appendEvent(tx: TenantTransaction, request: AppendEvent): 
     entityRefs: event.entityRefs,
     payload: event.payload,
     occurredAt: new Date(event.occurredAt),
+    traceContext: currentTraceparent(),
   });
   return event.eventId;
 }

@@ -38,6 +38,7 @@ import {
 import type { TaskQueue } from './queue.js';
 import { refreshRunStatus } from './run-status.js';
 import { assessFollowUp, MAX_TASK_DEPTH, type FollowUp } from './task-guards.js';
+import { currentTraceparent } from './tracing.js';
 import { isFinished } from './task-state.js';
 
 const { workflowRuns, tasks, agentExecutions, approvals, tenantAgentConfigs } = schema;
@@ -567,6 +568,7 @@ export class TaskService {
         dedupeKey: request.dedupeKey ?? null,
         primaryEntityType: request.entity?.type ?? null,
         primaryEntityId: request.entity?.id ?? null,
+        traceContext: currentTraceparent(),
         ...lineage,
         maxAttempts: agent.retry.maxAttempts,
         createdByKind: actor.kind,

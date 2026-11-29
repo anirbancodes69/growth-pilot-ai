@@ -1,11 +1,13 @@
 import { AGENTS } from '@growthpilot/agents';
 import { EnvValidationError, loadEnv } from '@growthpilot/config/env';
+import { activeTraceIds } from '@growthpilot/control-plane';
 import { createDatabase, migrationsCheck } from '@growthpilot/db';
 import {
   postgresDependency,
   redisDependency,
   registerShutdown,
   startHeartbeat,
+  startTracing,
 } from '@growthpilot/platform';
 import { createLogger } from '@growthpilot/shared';
 
@@ -28,6 +30,13 @@ const logger = createLogger({
   env: env.NODE_ENV,
   version: env.APP_VERSION,
   level: env.LOG_LEVEL,
+  traceContext: activeTraceIds,
+});
+const tracing = startTracing({
+  service: 'scheduler',
+  version: env.APP_VERSION,
+  environment: env.NODE_ENV,
+  endpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT,
 });
 const connect = (connectionString: string) =>
   createDatabase({
@@ -71,6 +80,7 @@ registerShutdown({
     () => database.close(),
     () => discovery.close(),
     ...dependencies.map((dependency) => () => dependency.close()),
+    () => tracing.shutdown(),
   ],
 });
 await beat.beat();

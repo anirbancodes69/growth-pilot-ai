@@ -37,6 +37,11 @@ import {
   tenantResponseSchema,
   updateTenantRequestSchema,
 } from './api/tenants.js';
+import {
+  agentHealthResponseSchema,
+  monitoringQuerySchema,
+  queueHealthResponseSchema,
+} from './api/monitoring.js';
 import { usageQuerySchema, usageResponseSchema } from './api/usage.js';
 import { EVENT_DEFINITIONS } from './events/registry.js';
 import { problemDetailsSchema } from './problem.js';
@@ -92,4 +97,7 @@ export const PUBLISHED_CONTRACTS: readonly PublishedContract[] = [
   api('resolve-approval.request', resolveApprovalRequestSchema, 'input'),
   api('usage.query', usageQuerySchema, 'input'),
   api('usage.response', usageResponseSchema, 'output'),
+  api('monitoring.query', monitoringQuerySchema, 'input'),
+  api('agent-health.response', agentHealthResponseSchema, 'output'),
+  api('queue-health.response', queueHealthResponseSchema, 'output'),
 ];

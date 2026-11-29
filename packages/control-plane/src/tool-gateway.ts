@@ -25,6 +25,7 @@ import { appendEvent, APPROVAL_PRODUCER } from './events.js';
 import { assertLease, type Lease } from './lease.js';
 import { assessFollowUp } from './task-guards.js';
 import type { TaskService } from './task-service.js';
+import { withSpan } from './tracing.js';
 
 const { tenants, tenantAgentConfigs, workflowRuns, policyDecisions, toolCalls, approvals } = schema;
 
@@ -103,7 +104,33 @@ type Prepared =
 export class ToolGateway {
   constructor(private readonly dependencies: ToolGatewayDependencies) {}
 
-  async invoke(execution: GatewayExecution, call: ToolCall, stepNo: number): Promise<ToolOutcome> {
+  invoke(execution: GatewayExecution, call: ToolCall, stepNo: number): Promise<ToolOutcome> {
+    const tool = execution.agent.tools.find((candidate) => toolName(candidate.key) === call.name);
+    return withSpan(
+      'tool.invoke',
+      {
+        attributes: {
+          // Never the arguments or the result: those can carry personal data.
+          'growthpilot.tool': tool?.key ?? 'unknown',
+          'growthpilot.action_class': tool?.actionClass ?? 'unknown',
+        },
+      },
+      async (span) => {
+        const outcome = await this.handle(execution, call, stepNo);
+        span.setAttribute(
+          'growthpilot.outcome',
+          outcome.kind === 'result' ? (outcome.isError ? 'error' : 'ok') : outcome.kind,
+        );
+        return outcome;
+      },
+    );
+  }
+
+  private async handle(
+    execution: GatewayExecution,
+    call: ToolCall,
+    stepNo: number,
+  ): Promise<ToolOutcome> {
     const tool = execution.agent.tools.find((candidate) => toolName(candidate.key) === call.name);
     if (!tool) {
       execution.logger.warn({ tool: call.name }, 'model requested a tool the agent does not have');

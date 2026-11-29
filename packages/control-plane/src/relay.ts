@@ -5,6 +5,7 @@ import type { Logger } from '@growthpilot/shared';
 import { and, asc, inArray, isNull, sql } from 'drizzle-orm';
 
 import type { EventQueue } from './event-queue.js';
+import { withSpan } from './tracing.js';
 
 const { events } = schema;
 
@@ -36,16 +37,20 @@ export async function relayEvents(dependencies: RelayDependencies): Promise<numb
   for (const { tenantId } of tenants) {
     published += await withTenant(database.db, tenantId, async (tx) => {
       const batch = await tx
-        .select({ id: events.id })
+        .select({ id: events.id, traceContext: events.traceContext })
         .from(events)
         .where(isNull(events.publishedAt))
         .orderBy(asc(events.occurredAt), asc(events.id))
         .limit(batchSize)
         .for('update', { skipLocked: true });
       const sent: string[] = [];
-      for (const { id } of batch) {
+      for (const { id, traceContext } of batch) {
         try {
-          await queue.publish({ tenantId, eventId: id });
+          await withSpan(
+            'outbox.publish',
+            { parent: traceContext, attributes: { 'growthpilot.event_id': id } },
+            () => queue.publish({ tenantId, eventId: id }),
+          );
         } catch (error) {
           // Keep what was sent; the rest is picked up by a later pass.
           logger.warn({ err: error, tenantId, eventId: id }, 'could not publish event');

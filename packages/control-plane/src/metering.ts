@@ -14,6 +14,7 @@ import { and, eq, gt, gte, lte, sql, type SQL } from 'drizzle-orm';
 
 import { appendEvent } from './events.js';
 import { costOf, hasPrice, worstCaseCost, type PriceBook } from './pricing.js';
+import { withSpan } from './tracing.js';
 
 const {
   tenants,
@@ -75,22 +76,38 @@ export class Meter {
   wrap(llm: LlmProvider, scope: MeterScope): LlmProvider {
     return {
       name: llm.name,
-      complete: async (request, signal): Promise<AssistantTurn> => {
-        const reservationId = await this.reserve(scope, request);
-        let turn: AssistantTurn;
-        try {
-          turn = await llm.complete(request, signal);
-        } catch (error) {
-          await this.release(scope, reservationId).catch((releaseError: unknown) => {
-            // It expires by itself.
-            this.dependencies.logger.warn({ err: releaseError }, 'could not release reservation');
-          });
-          throw error;
-        }
-        const attempts = turn.billing ?? [{ model: turn.model, usage: turn.usage }];
-        await this.commit(scope, reservationId, llm.name, attempts);
-        return turn;
-      },
+      complete: (request, signal): Promise<AssistantTurn> =>
+        withSpan(
+          'llm.call',
+          { attributes: { 'gen_ai.request.model': request.model, 'gen_ai.system': llm.name } },
+          async (span) => {
+            const reservationId = await this.reserve(scope, request);
+            let turn: AssistantTurn;
+            try {
+              turn = await llm.complete(request, signal);
+            } catch (error) {
+              await this.release(scope, reservationId).catch((releaseError: unknown) => {
+                // It expires by itself.
+                this.dependencies.logger.warn(
+                  { err: releaseError },
+                  'could not release reservation',
+                );
+              });
+              throw error;
+            }
+            const attempts = turn.billing ?? [{ model: turn.model, usage: turn.usage }];
+            const cost = await this.commit(scope, reservationId, llm.name, attempts);
+            span.setAttributes({
+              'gen_ai.response.model': turn.model,
+              'gen_ai.usage.input_tokens': turn.usage.inputTokens,
+              'gen_ai.usage.output_tokens': turn.usage.outputTokens,
+              'growthpilot.cache_read_tokens': turn.usage.cacheReadTokens,
+              'growthpilot.cost_micros': Number(cost),
+              'growthpilot.stop_reason': turn.stopReason,
+            });
+            return turn;
+          },
+        ),
     };
   }
 
@@ -147,7 +164,7 @@ export class Meter {
     reservationId: string,
     provider: string,
     attempts: readonly Attempt[],
-  ): Promise<void> {
+  ): Promise<bigint> {
     const { database, prices } = this.dependencies;
     return withTenant(database.db, scope.tenantId, async (tx) => {
       await this.lock(tx, scope.tenantId);
@@ -176,7 +193,7 @@ export class Meter {
           })),
         );
       }
-      if (total === 0n) return;
+      if (total === 0n) return total;
       await tx
         .update(agentExecutions)
         .set({ costMicros: sql`${agentExecutions.costMicros} + ${total}` })
@@ -191,6 +208,7 @@ export class Meter {
           .where(eq(workflowRuns.id, scope.workflowRunId));
       }
       await this.announce(tx, scope, before, total);
+      return total;
     });
   }
 

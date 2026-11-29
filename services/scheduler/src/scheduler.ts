@@ -1,8 +1,10 @@
 import type { AgentDefinition } from '@growthpilot/agent-sdk';
 import {
+  ALERT_THRESHOLDS,
   createEventQueue,
   createTaskQueue,
   expireApprovals,
+  pauseFailingAgents,
   purgeExpired,
   reapExpiredLeases,
   reconcileEvents,
@@ -11,6 +13,7 @@ import {
   runDueSchedules,
   syncAgentDefinitions,
   TaskService,
+  unpublishedBefore,
   type Maintenance,
 } from '@growthpilot/control-plane';
 import type { Database } from '@growthpilot/db';
@@ -27,6 +30,7 @@ export interface Intervals {
   readonly reconcileMs: number;
   readonly approvalsMs: number;
   readonly schedulesMs: number;
+  readonly alertsMs: number;
   readonly retentionMs: number;
 }
 
@@ -37,6 +41,7 @@ export const DEFAULT_INTERVALS: Intervals = {
   reconcileMs: 10_000,
   approvalsMs: 30_000,
   schedulesMs: 5_000,
+  alertsMs: 60_000,
   retentionMs: 60 * 60_000,
 };
 
@@ -119,6 +124,14 @@ export async function startScheduler(options: SchedulerOptions): Promise<Schedul
     ),
     job('approval-expiry', intervals.approvalsMs, () => expireApprovals(maintenance, systemClock)),
     job('schedules', intervals.schedulesMs, () => runDueSchedules(maintenance, tasks, systemClock)),
+    job('alerts', intervals.alertsMs, async () => {
+      await pauseFailingAgents(maintenance);
+      const waiting = await unpublishedBefore(
+        discovery,
+        ALERT_THRESHOLDS.outboxLagMinutes * 60_000,
+      );
+      if (waiting > 0) logger.warn({ events: waiting }, 'events are waiting to be published');
+    }),
     job('retention', intervals.retentionMs, async () => {
       const purged = await purgeExpired(discovery, {
         executionStepDays: options.executionStepDays,

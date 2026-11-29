@@ -1,8 +1,13 @@
 import { EnvValidationError, loadEnv } from '@growthpilot/config/env';
 import { AGENTS } from '@growthpilot/agents';
-import { createTaskQueue, syncAgentDefinitions } from '@growthpilot/control-plane';
+import { activeTraceIds, createTaskQueue, syncAgentDefinitions } from '@growthpilot/control-plane';
 import { createDatabase, migrationsCheck } from '@growthpilot/db';
-import { postgresDependency, redisDependency, registerShutdown } from '@growthpilot/platform';
+import {
+  postgresDependency,
+  redisDependency,
+  registerShutdown,
+  startTracing,
+} from '@growthpilot/platform';
 import { createLogger } from '@growthpilot/shared';
 import { Redis } from 'ioredis';
 
@@ -25,6 +30,13 @@ const logger = createLogger({
   env: env.NODE_ENV,
   version: env.APP_VERSION,
   level: env.LOG_LEVEL,
+  traceContext: activeTraceIds,
+});
+const tracing = startTracing({
+  service: 'api',
+  version: env.APP_VERSION,
+  environment: env.NODE_ENV,
+  endpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT,
 });
 const dependencies = [
   postgresDependency(env.DATABASE_URL, logger),
@@ -68,6 +80,7 @@ registerShutdown({
       redis.disconnect();
     },
     ...dependencies.map((dependency) => () => dependency.close()),
+    () => tracing.shutdown(),
   ],
 });
 await app.listen(env.API_PORT, env.API_HOST);

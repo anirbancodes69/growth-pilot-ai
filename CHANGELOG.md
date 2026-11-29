@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ## [Unreleased]
 
 ### Added
+- GP-1.21: one trace per workflow run across API, queues, events and follow-ups (`make observability` for a local collector and Jaeger), trace IDs in logs and executions, `GET /monitoring/agents` and `/monitoring/queues` with alerts, and automatic pause of an agent whose executions mostly fail, resumable only by a person.
 - GP-1.20: price book with provenance, reservation of every model call against execution, run, agent-day and tenant-month budgets, per-attempt usage records (including refusal fallbacks), `BUDGET_THRESHOLD_REACHED` events and `GET /usage`.
 - GP-1.18: scheduler with leader election, lease reaper, task and event reconcilers (work survives a wiped Redis), approval expiry, cron schedules and retention purging; the worker role can no longer change what a schedule runs (SR-15).
 - GP-1.19: approval inbox, approve and reject endpoints (owners only for financial, contractual and irreversible actions), resumption or cancellation of the waiting task, and `APPROVAL_REQUESTED`/`APPROVAL_RESOLVED` events; a reused tool call ID with different input is refused (SR-16).

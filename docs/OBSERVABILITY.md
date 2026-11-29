@@ -1,6 +1,6 @@
 # GrowthPilot AI — Observability & Operations
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** logs, traces, metrics, health checks, alerting
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** logs, health, manual tracing, tenant monitoring and automatic pause IMPLEMENTED (GP-1.21); the rest DOCUMENTED · **Authoritative for:** logs, traces, metrics, health checks, alerting
 
 Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [COST_MODEL.md](COST_MODEL.md) · [runbooks/](runbooks/) · [ADR-0014](decisions/0014-observability-stack.md)
 
@@ -42,6 +42,26 @@ Trace context propagates through job data (`traceparent`) and event envelopes so
 run is one connected trace tree (linked spans across async hops). `trace_id` is stored on
 `agent_executions` for UI → trace navigation.
 
+**As built (GP-1.21).** Tracing is off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set;
+`make observability` starts the collector and Jaeger and sets it. Spans are written in application
+code only — there is **no auto-instrumentation** yet, so database and Redis calls and the web app do
+not appear (Node's module hooks for ESM instrumentation are still to be evaluated).
+
+| Span | Where | Main attributes |
+|---|---|---|
+| `HTTP <method> <route>` | `api` (health routes excluded) | method, route pattern, status |
+| `agent.execution` | `agent-runtime` | tenant, task, execution, agent, version, attempt, outcome |
+| `llm.call` | meter | model, tokens, cost, stop reason |
+| `tool.invoke` | Tool Gateway | tool, action class, outcome |
+| `execution.commit` | control plane | how the execution ended |
+| `outbox.publish` | `scheduler` | event ID |
+| `event.route` | `agent-runtime` | tenant, event ID and type |
+
+The trace context is stored on tasks and events (`trace_context`), not in job payloads, so a run, its
+tool calls and every follow-up form one trace; `agent_executions.trace_id` records it. Spans never
+carry inputs, outputs, tool arguments, prompts, paths or error messages. Log records include
+`traceId` and `spanId` while a span is active, and the API's `X-Request-Id` is the trace ID.
+
 ## 4. Metrics (definitions)
 
 | Metric | Source | Dimensions |
@@ -76,6 +96,19 @@ run is one connected trace tree (linked spans across async hops). `trace_id` is 
 | Lease reaper activity | > 5 abandoned executions in 15 min (crash loop) |
 | Outbox lag | unpublished events older than 2 min |
 | Approval backlog | pending approvals older than 24 h |
+
+**As built (GP-1.21).** `GET /monitoring/agents?windowMinutes=` returns, per agent, task counts,
+execution outcomes, failure rate, p50/p95 duration, retries, tokens, cost, policy denials, pending
+approvals and mean approval wait, plus workflow completion times and the alerts above (computed on
+request; nothing is emailed). `GET /monitoring/queues` returns the tenant's waiting work from
+PostgreSQL; Redis queue depth spans tenants and is not exposed. Not served: API latency and error
+rate, Claude API latency and 429 rate (visible in traces only), worker heartbeat freshness, and the
+cost-anomaly rule.
+
+The scheduler checks failure rates every minute and **pauses** the agent for that tenant (a paused
+agent's tasks wait). Failed, timed-out and interrupted executions count as failures; work handed back
+on shutdown does not. Only a person resumes it (`PATCH /agents/{key}/config` with `paused: false`),
+and earlier failures then stop counting. It also logs a warning when events wait to be published.
 
 ## 6. Runbooks
 

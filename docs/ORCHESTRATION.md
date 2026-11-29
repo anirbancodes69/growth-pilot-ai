@@ -155,8 +155,9 @@ Violations are recorded as policy decisions (`DENY`, reason `LOOP_GUARD`) and su
 
 Dead-lettered tasks stay in PostgreSQL with the last error, all attempts and steps. They appear in
 the dashboard's dead-letter view; operators can inspect, fix config, and **retry** or **discard**
-(discard = `CANCELLED` with reason). A spike in dead letters for one agent auto-pauses that agent
-for the tenant. See [runbooks/stuck-or-dead-lettered-tasks.md](runbooks/stuck-or-dead-lettered-tasks.md).
+(discard = `CANCELLED` with reason). Repeated dead letters raise an alert; an agent whose executions
+mostly fail is paused for the tenant ([OBSERVABILITY.md](OBSERVABILITY.md) §5). The dashboard view
+arrives with GP-1.22. See [runbooks/stuck-or-dead-lettered-tasks.md](runbooks/stuck-or-dead-lettered-tasks.md).
 
 ## 10. Budgets (execution side)
 
@@ -182,6 +183,7 @@ under a lock, so two leaders briefly overlapping do no harm.
 | Event reconciler | 10 s | Published events without a `router` mark are published again (events up to 7 days old) |
 | Approval expiry | 30 s | Overdue approvals become `EXPIRED`; their tasks are cancelled |
 | Schedules | 5 s | Due schedules create a task or workflow run and move on in one transaction; missed firings collapse into one. An invalid schedule is disabled; a refused one (disabled agent) skips that firing. No API creates schedules yet (Phase 5) |
+| Alerts | 1 min | Pauses agents whose executions mostly fail; warns about unpublished events |
 | Retention | 1 h | Expired idempotency keys, sessions dead for 7 days, and execution steps of succeeded or cancelled tasks older than `EXECUTION_STEP_RETENTION_DAYS` (default 90, minimum 30) |
 
 Redis holds nothing that cannot be rebuilt: after it is wiped, waiting tasks and unrouted events are

@@ -104,6 +104,8 @@ export const tasks = pgTable(
     /** What the task is about; the same agent never handles it twice in one chain. */
     primaryEntityType: text('primary_entity_type', { enum: ENTITY_TYPES }),
     primaryEntityId: uuid('primary_entity_id'),
+    /** W3C trace context of whatever created the task. */
+    traceContext: text('trace_context'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -373,6 +375,7 @@ export const events = pgTable(
     occurredAt: timestampColumn('occurred_at').notNull(),
     /** The only column the application may change. */
     publishedAt: timestampColumn('published_at'),
+    traceContext: text('trace_context'),
   },
   (t) => [
     unique('uq_events_tenant_id').on(t.tenantId, t.id),

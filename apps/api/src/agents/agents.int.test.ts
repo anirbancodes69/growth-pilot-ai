@@ -44,6 +44,8 @@ describe('agent registry API', () => {
             dailyBudgetMicros: null,
             disabledTools: [],
             pinnedVersion: null,
+            pausedAt: null,
+            pausedReason: null,
           },
         },
       ],

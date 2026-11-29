@@ -86,6 +86,14 @@ export const PRICE_SOURCES = ['VERIFIED', 'ESTIMATED'] as const;
 export const SCHEDULE_TARGET_KINDS = ['workflow_run', 'task'] as const;
 export const BUDGET_SCOPES = ['workflow_run', 'agent_day', 'tenant_month'] as const;
 export const USAGE_GROUPINGS = ['agent', 'model', 'day', 'workflow_run'] as const;
+export const ALERT_RULES = [
+  'failure_rate',
+  'dead_letters',
+  'queue_age',
+  'abandoned_executions',
+  'outbox_lag',
+  'approval_backlog',
+] as const;
 
 export const ENTITY_TYPES = [
   'tenant',

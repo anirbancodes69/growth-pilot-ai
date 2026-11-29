@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "windowMinutes": {
+      "default": 1440,
+      "maximum": 10080,
+      "minimum": 5,
+      "type": "integer"
+    }
+  },
+  "type": "object"
+}

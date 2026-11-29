@@ -55,6 +55,9 @@ describe('growthpilot_worker', () => {
     'delete from approvals',
     'update tenants set default_autonomy_level = 3',
     'update tenant_agent_configs set enabled = true',
+    'update tenant_agent_configs set resumed_at = now()',
+    'update tenant_agent_configs set daily_budget_micros = null',
+    'delete from tenant_agent_configs',
     "update tasks set input = '{}'",
     'update tasks set tenant_id = tenant_id',
     'update workflow_runs set budget_micros = 999999999',
@@ -183,6 +186,31 @@ describe('growthpilot_worker', () => {
     it.each(['APPROVED', 'REJECTED', 'CANCELLED'])('cannot mark it %s', async (status) => {
       expect(await asTenant(settle(status))).toBe(DENIED);
     });
+  });
+
+  it('may pause an agent, but never resume one', async () => {
+    expect(await asTenant('update tenant_agent_configs set paused_at = now()')).toBe(1);
+    expect(await asTenant('update tenant_agent_configs set paused_at = null')).toBe(DENIED);
+  });
+
+  const newConfig = (columns: string, values: string) =>
+    `insert into tenant_agent_configs (tenant_id, agent_key${columns})
+     values ('${tenant.tenantId}', 'another_agent'${values})`;
+
+  it('may record a pause for an agent without settings', async () => {
+    await admin.query(
+      `insert into agents (key, type, name, description)
+       values ('another_agent', 'system', 'A', 'A') on conflict do nothing`,
+    );
+    expect(await asTenant(newConfig(', paused_at', ', now()'))).toBe(1);
+  });
+
+  it.each([
+    ['no pause', '', ''],
+    ['a budget', ', paused_at, daily_budget_micros', ', now(), 5'],
+    ['an autonomy level', ', paused_at, autonomy_level', ', now(), 3'],
+  ])('cannot add settings with %s', async (_label, columns, values) => {
+    expect(await asTenant(newConfig(columns, values))).toBe(DENIED);
   });
 
   it('still sees only the current tenant', async () => {

@@ -13,6 +13,8 @@ export interface LoggerOptions {
   readonly level?: string;
   /** Test hook; defaults to stdout. */
   readonly destination?: DestinationStream;
+  /** Identifiers of the active trace, added to each record. */
+  readonly traceContext?: () => { traceId: string; spanId: string } | undefined;
 }
 
 const SENSITIVE_KEYS = [
@@ -92,6 +94,8 @@ export function createLogger(options: LoggerOptions): Logger {
       serializers: {
         err: (error: unknown) => serializeError(error),
       },
+      // Adds the active trace to every record, so a log line leads to its trace.
+      ...(options.traceContext ? { mixin: () => options.traceContext?.() ?? {} } : {}),
       hooks: {
         logMethod(args, method) {
           const scrubbed = args.map((arg: unknown) =>

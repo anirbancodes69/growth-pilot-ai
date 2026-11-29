@@ -62,6 +62,8 @@ export {
   type Rates,
 } from './pricing.js';
 export { summarizeUsage } from './usage.js';
+export { agentHealth, ALERT_THRESHOLDS, pauseFailingAgents, queueHealth } from './monitoring.js';
+export { activeTraceIds, currentTraceparent, withSpan, type SpanOptions } from './tracing.js';
 export { canTransition, FINISHED_STATUSES, isFinished, TASK_TRANSITIONS } from './task-state.js';
 export { assertLease, LeaseLostError, type Lease } from './lease.js';
 export {
@@ -80,6 +82,7 @@ export {
   heartbeat,
   loadHistory,
   recordStep,
+  setExecutionTrace,
   type ClaimedTask,
   type ClaimRequest,
   type ClaimResult,
