@@ -28,6 +28,8 @@ ADR process: [decisions/0001-record-architecture-decisions.md](decisions/0001-re
 | [0018](decisions/0018-user-scoped-rls-for-identity.md) | User-scoped read policies for identity lookups | Accepted |
 | [0019](decisions/0019-separate-worker-database-role.md) | Separate least-privilege database role for workers | Accepted |
 | [0020](decisions/0020-system-role-for-cross-tenant-discovery.md) | Discovery role for work that spans tenants | Accepted |
+| [0021](decisions/0021-evidence-first-growth-pipeline.md) | The MVP is the growth pipeline, built evidence first | Accepted |
+| [0022](decisions/0022-platform-seams-for-business-agents.md) | Platform seams for business agents: new chains, growable vocabulary, domain writes | Accepted |
 
 ## Open decisions (owner input required)
 
@@ -54,3 +56,9 @@ Each has a recommendation; the owner may accept it as-is. "Needed by" is the fir
 | ID | Decision | Outcome | Date | Record |
 |---|---|---|---|---|
 | OD-001 | Authentication approach | First-party server-side sessions (argon2id, opaque hashed tokens, CSRF, rate limits); OIDC SSO later | 2026-11-28 | [ADR-0016](decisions/0016-first-party-session-authentication.md) |
+| D1, D4, D8 | Order and MVP | The MVP is the growth pipeline, evidence first on imported data; automated discovery follows DI-4 | 2026-11-30 | [ADR-0021](decisions/0021-evidence-first-growth-pipeline.md) |
+| D2 | New agents? | No: the documented agents are extended | 2026-11-30 | [ADR-0021](decisions/0021-evidence-first-growth-pipeline.md) |
+| D3 | First channel | Manual import, then fake and Mailpit adapters; a real provider with OD-003 | 2026-11-30 | [GROWTH_PIPELINE_PLAN.md](GROWTH_PIPELINE_PLAN.md) §7 |
+| D5 | Autopilot at first | Off by default; every message approved | 2026-11-30 | [GROWTH_PIPELINE_PLAN.md](GROWTH_PIPELINE_PLAN.md) §7 |
+| D6 | Live model trials | Not before DI-1 passes with fakes and SR-18 and SR-29 are closed; OD-005 stays open | 2026-11-30 | [GROWTH_PIPELINE_PLAN.md](GROWTH_PIPELINE_PLAN.md) §7 |
+| D7 | Real conversations | Synthetic data until retention and deletion are decided (OD-013) | 2026-11-30 | [ADR-0021](decisions/0021-evidence-first-growth-pipeline.md) |

@@ -1,6 +1,6 @@
 # Production Agent: Outreach (`outreach`)
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Phase:** 3
+**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** DOCUMENTED · **Phase:** 2 (DI-2, DI-4); real sending in 3
 
 Policy: [../AUTONOMY_POLICY.md](../AUTONOMY_POLICY.md). Integrations: [../INTEGRATIONS.md](../INTEGRATIONS.md) (MailSendPort, OD-003).
 

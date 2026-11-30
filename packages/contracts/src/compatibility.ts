@@ -2,14 +2,17 @@
  * Breaking-change detection between two JSON Schemas (docs/EVENT_CONTRACTS.md §5).
  *
  * Deliberately conservative. The only compatible changes are:
- *   - adding an optional property, and
+ *   - adding an optional property,
+ *   - adding values to a vocabulary marked `x-growable` (ADR-0022), and
  *   - editing annotations (title, description, examples).
  * Anything else — removing or retyping a property, changing requiredness, enum
  * values, formats or limits — requires a new version.
  */
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
-const ANNOTATIONS = new Set(['title', 'description', 'examples', '$comment']);
+/** Declared by the newer schema: its `enum` may hold values the older one lacks. */
+const GROWABLE = 'x-growable';
+const ANNOTATIONS = new Set(['title', 'description', 'examples', '$comment', GROWABLE]);
 
 const isObject = (value: Json | undefined): value is Record<string, Json> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -45,6 +48,12 @@ function compare(previous: Json, next: Json, path: string, problems: string[]): 
         const replacement = after[name];
         if (replacement === undefined) problems.push(`${path}.${name}: property removed`);
         else compare(schema, replacement, `${path}.${name}`, problems);
+      }
+    } else if (key === 'enum' && next[GROWABLE] === true && Array.isArray(after)) {
+      for (const value of Array.isArray(before) ? before : []) {
+        if (!after.includes(value)) {
+          problems.push(`${path}.enum: ${JSON.stringify(value)} removed`);
+        }
       }
     } else if (key === 'required') {
       // Requiredness of pre-existing properties must not change, and new ones must be optional.

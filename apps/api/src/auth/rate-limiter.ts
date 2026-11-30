@@ -11,7 +11,7 @@ const TOO_MANY = 'Too many attempts. Try again later.';
 const FAILURE_MEMORY_SECONDS = 24 * 60 * 60;
 
 /**
- * Redis-backed limits on sign-in, registration and starting work. Fails closed:
+ * Redis-backed limits on sign-in, registration, starting work and importing. Fails closed:
  * if Redis is unavailable the request is refused rather than left unlimited.
  */
 @Injectable()
@@ -38,18 +38,41 @@ export class RateLimiter {
    * Counts one request to start work for a tenant (a task, a workflow run or a
    * manual retry). A refused request does not use up the daily allowance.
    */
-  async consumeRunStart(tenantId: string): Promise<void> {
-    const { perMinute, perDay } = this.settings.limits.runStartsPerTenant;
+  consumeRunStart(tenantId: string): Promise<void> {
+    return this.consumeTenant(
+      'runs',
+      tenantId,
+      this.settings.limits.runStartsPerTenant,
+      'started too much work',
+    );
+  }
+
+  /** Counts one request to import a pipeline record for a tenant, the same way. */
+  consumeImport(tenantId: string): Promise<void> {
+    return this.consumeTenant(
+      'imports',
+      tenantId,
+      this.settings.limits.importsPerTenant,
+      'imported too many records',
+    );
+  }
+
+  private async consumeTenant(
+    scope: string,
+    tenantId: string,
+    { perMinute, perDay }: { readonly perMinute: number; readonly perDay: number },
+    refusal: string,
+  ): Promise<void> {
     for (const [window, max, seconds] of [
       ['minute', perMinute, 60],
       ['day', perDay, 24 * 60 * 60],
     ] as const) {
-      const key = this.key(`runs:${window}`, tenantId);
+      const key = this.key(`${scope}:${window}`, tenantId);
       const [count, , ttl] = await this.run(
         this.redis.multi().incr(key).expire(key, seconds, 'NX').ttl(key),
       );
       if (Number(count) > max) {
-        throw new RateLimitedError(`This workspace has started too much work this ${window}`, {
+        throw new RateLimitedError(`This workspace has ${refusal} this ${window}`, {
           retryAfterMs: Math.max(Number(ttl), 1) * 1_000,
         });
       }

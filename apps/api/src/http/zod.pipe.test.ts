@@ -26,6 +26,13 @@ describe('findUnstorable', () => {
     expect(findUnstorable({ a: { [`b${NUL}`]: 1 } })).toEqual({ path: 'a', message });
   });
 
+  it('names where half a surrogate pair is, and accepts whole ones', () => {
+    const message = 'Must be well-formed Unicode';
+    expect(findUnstorable({ a: ['😀', 'b\ud800'] })).toEqual({ path: 'a.1', message });
+    expect(findUnstorable({ ['\udc00']: 1 })).toEqual({ path: '', message });
+    expect(findUnstorable('😀')).toBeUndefined();
+  });
+
   it('allows nesting up to the limit and no further', () => {
     expect(findUnstorable(nested(MAX_DEPTH))).toBeUndefined();
     expect(findUnstorable(nested(MAX_DEPTH + 1))).toMatchObject({

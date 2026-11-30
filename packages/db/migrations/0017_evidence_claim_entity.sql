@@ -1,0 +1,2 @@
+ALTER TABLE "tasks" DROP CONSTRAINT "ck_tasks_entity_type";--> statement-breakpoint
+ALTER TABLE "tasks" ADD CONSTRAINT "ck_tasks_entity_type" CHECK ("tasks"."primary_entity_type" IN ('tenant', 'user', 'workflow_run', 'task', 'agent_execution', 'tool_call', 'approval', 'company', 'contact', 'lead', 'website_audit', 'campaign', 'message', 'conversation', 'proposal', 'deal', 'report', 'evidence_claim'));

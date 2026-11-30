@@ -1,6 +1,6 @@
 # GrowthPilot AI — Production Agent Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** SDK IMPLEMENTED (`packages/agent-sdk`, GP-1.12); business agents DOCUMENTED · **Authoritative for:** what a production agent is, its definition, tools, execution loop, model use
+**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** SDK IMPLEMENTED (`packages/agent-sdk`, GP-1.12); business agents DOCUMENTED · **Authoritative for:** what a production agent is, its definition, tools, execution loop, model use
 
 Related: [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [AGENT_MEMORY.md](AGENT_MEMORY.md) · [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [agents/](agents/) · [ADR-0009](decisions/0009-self-hosted-agent-loop-on-claude-api.md)
 
@@ -14,13 +14,13 @@ Related: [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [ORCHESTRATION.md](ORCHESTR
 | Agent key | Name | Primary output | Phase | Spec |
 |---|---|---|---|---|
 | `market_intelligence` | Market Intelligence | Market opportunity reports, segment recommendations | 5 | [agents/MARKET_INTELLIGENCE.md](agents/MARKET_INTELLIGENCE.md) |
-| `prospecting` | Prospecting | Companies, contacts, leads (stage PROSPECT) | 2 | [agents/PROSPECTING.md](agents/PROSPECTING.md) |
-| `website_audit` | Website Audit | Website audits with evidenced findings | 2 | [agents/WEBSITE_AUDIT.md](agents/WEBSITE_AUDIT.md) |
-| `lead_qualification` | Lead Qualification | Lead scores & qualification decisions | 2 | [agents/LEAD_QUALIFICATION.md](agents/LEAD_QUALIFICATION.md) |
-| `outreach` | Outreach | Campaign plans, message drafts, sends (under policy) | 3 | [agents/OUTREACH.md](agents/OUTREACH.md) |
-| `engagement` | Engagement | Reply classifications, suggested responses, escalations | 3 | [agents/ENGAGEMENT.md](agents/ENGAGEMENT.md) |
+| `prospecting` | Prospecting | Companies, contacts, leads (stage PROSPECT) | 2, after the MVP | [agents/PROSPECTING.md](agents/PROSPECTING.md) |
+| `website_audit` | Website Audit | Website audits with evidenced findings | 2, after the MVP | [agents/WEBSITE_AUDIT.md](agents/WEBSITE_AUDIT.md) |
+| `lead_qualification` | Lead Qualification | Lead scores & qualification decisions | 2, after the MVP | [agents/LEAD_QUALIFICATION.md](agents/LEAD_QUALIFICATION.md) |
+| `outreach` | Outreach | Campaign plans, message drafts, sends (under policy) | 2 (MVP) | [agents/OUTREACH.md](agents/OUTREACH.md) |
+| `engagement` | Engagement | Reply classifications, suggested responses, escalations | 2 (MVP) | [agents/ENGAGEMENT.md](agents/ENGAGEMENT.md) |
 | `proposal` | Proposal | Proposals, statements of work | 4 | [agents/PROPOSAL.md](agents/PROPOSAL.md) |
-| `growth_analyst` | Growth Analyst | Analytics reports, strategy recommendations | 4 | [agents/GROWTH_ANALYST.md](agents/GROWTH_ANALYST.md) |
+| `growth_analyst` | Growth Analyst | Analytics reports, strategy recommendations | 2 (MVP), 4 | [agents/GROWTH_ANALYST.md](agents/GROWTH_ANALYST.md) |
 
 A ninth, internal agent `system_diagnostic` (IMPLEMENTED, `packages/agents`) exercises the runtime
 end-to-end with no external calls; it is a test fixture, not a business agent. Its tools echo text,
@@ -136,6 +136,14 @@ Every model turn and tool call is persisted as an `execution_step` **before** th
 On resume (after crash, approval, or retry) the runtime rebuilds the conversation from steps and
 continues. Tool calls with side effects are keyed `(execution_id, step_no, call_id)`; if a result is
 already recorded the tool is not re-executed.
+
+**Domain writes (GP-2.16, [ADR-0022](decisions/0022-platform-seams-for-business-agents.md)).** The
+module that owns a record registers a *completion* for an agent with the runtime
+(`defineCompletion`). On success it runs inside the committing transaction, receives the validated
+input and output, writes the records and returns events to announce, limited to the agent's `emits`.
+If it throws an `AppError`, nothing is written and the attempt fails; a retryable error repeats the
+commit from the recorded answer without calling the model again. No business agent registers one yet.
+Tools that need a domain service are built by a function that receives it (first used in GP-2.20).
 
 ### 3.5 Evidence
 Agents record evidence through the `evidence.record` tool (URL, capture time, excerpt/metric, content

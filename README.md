@@ -7,10 +7,11 @@ their websites, qualify leads with evidence, run outreach under policy, manage r
 proposals and analyse what works. Agents run independently and are governed by a central control plane
 (registry, tasks, policy engine, budgets, approvals), with every execution observable and auditable.
 
-> **Status: Phase 1 (core platform) implemented, awaiting review.** The platform runs agent tasks end
-> to end with sign-in, tenants, policy-checked tools, approvals, budgets, events, a scheduler, crash
-> recovery, tracing and an operator console, using an internal diagnostic agent. No business agent or
-> business feature exists yet, and nothing is deployed. See [docs/CURRENT.md](docs/CURRENT.md).
+> **Status: core platform complete (Phase 1); growth pipeline in progress (Phase 2).** The platform
+> runs agent tasks end to end with sign-in, tenants, policy-checked tools, approvals, budgets,
+> events, recovery and an operator console. Campaigns, prospects and conversations can be imported
+> through the API, and opt-outs are recorded. No business agent runs yet, nothing can send a message,
+> and nothing is deployed. See [docs/CURRENT.md](docs/CURRENT.md).
 
 ## Quick start
 
@@ -30,13 +31,13 @@ Then open http://127.0.0.1:3000 (operator console) or http://127.0.0.1:3001/heal
 
 | Agent | Purpose | Phase |
 |---|---|---|
-| Prospecting | Discover potential customers from permitted sources | 2 (MVP) |
-| Website Audit | Evidence-backed digital improvement opportunities | 2 (MVP) |
-| Lead Qualification | Transparent, evidence-linked lead scoring | 2 (MVP) |
-| Outreach | Personalised campaigns within permissions | 3 |
-| Engagement | Reply classification, responses, escalation | 3 |
+| Prospecting | Discover potential customers from permitted sources | 2, after the MVP |
+| Website Audit | Evidence-backed digital improvement opportunities | 2, after the MVP |
+| Lead Qualification | Transparent, evidence-linked lead scoring | 2, after the MVP |
+| Outreach | Personalised campaigns within permissions | 2 (MVP) |
+| Engagement | Evidence from replies, classification, responses, escalation | 2 (MVP) |
 | Proposal | Proposals and statements of work | 4 |
-| Growth Analyst | Analytics and strategy recommendations | 4 |
+| Growth Analyst | Analytics and strategy recommendations | 2 (MVP), 4 |
 | Market Intelligence | Segment and opportunity discovery | 5 |
 
 These are application components in `packages/agents/` (from Phase 2) — not Claude Code subagents.

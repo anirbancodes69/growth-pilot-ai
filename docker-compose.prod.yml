@@ -102,6 +102,7 @@ services:
       # Open it only to create the first account, then close it again.
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
       DIAGNOSTIC_AGENTS_ENABLED: ${DIAGNOSTIC_AGENTS_ENABLED:-false}
+      PIPELINE_IMPORT_ENABLED: ${PIPELINE_IMPORT_ENABLED:-false}
       RUN_STARTS_PER_MINUTE: ${RUN_STARTS_PER_MINUTE:-}
       RUN_STARTS_PER_DAY: ${RUN_STARTS_PER_DAY:-}
     secrets:

@@ -31,7 +31,7 @@ describe('agent registry API', () => {
           name: 'System diagnostic',
           description: expect.any(String) as string,
           status: 'ACTIVE',
-          currentVersion: '1.2.0',
+          currentVersion: '1.3.0',
           capabilities: ['diagnostics'],
           tools: [
             { key: 'diagnostic.echo', actionClass: 'INTERNAL_READ' },
@@ -53,7 +53,7 @@ describe('agent registry API', () => {
     });
     await harness.as(owner).get(KEY).expect(200);
     const versions = await harness.as(owner).get(`${KEY}/versions`).expect(200);
-    expect(versions.body).toMatchObject({ data: [{ version: '1.2.0' }] });
+    expect(versions.body).toMatchObject({ data: [{ version: '1.3.0' }] });
   });
 
   it('stores settings per tenant', async () => {
@@ -63,7 +63,7 @@ describe('agent registry API', () => {
       enabled: false,
       dailyBudgetMicros: '5000000',
       disabledTools: ['diagnostic.echo', 'diagnostic.echo'],
-      pinnedVersion: '1.2.0',
+      pinnedVersion: '1.3.0',
       autonomyLevel: 1,
     }).expect(200);
     expect(updated.body).toMatchObject({
@@ -72,7 +72,7 @@ describe('agent registry API', () => {
         autonomyLevel: 1,
         dailyBudgetMicros: '5000000',
         disabledTools: ['diagnostic.echo'],
-        pinnedVersion: '1.2.0',
+        pinnedVersion: '1.3.0',
       },
     });
     // A partial change keeps the rest.

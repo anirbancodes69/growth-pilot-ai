@@ -16,6 +16,12 @@ export interface SeededTenant {
   readonly policyDecisionId: string;
   readonly toolCallId: string;
   readonly eventId: string;
+  readonly campaignId: string;
+  readonly companyId: string;
+  readonly contactId: string;
+  readonly leadId: string;
+  readonly conversationId: string;
+  readonly messageId: string;
 }
 
 /** Inserts rows with an administrative connection (which bypasses row-level security). */
@@ -56,6 +62,12 @@ export async function seedTenant(admin: pg.Client): Promise<SeededTenant> {
   const policyDecisionId = uuidv7();
   const toolCallId = uuidv7();
   const eventId = uuidv7();
+  const campaignId = uuidv7();
+  const companyId = uuidv7();
+  const contactId = uuidv7();
+  const leadId = uuidv7();
+  const conversationId = uuidv7();
+  const messageId = uuidv7();
 
   await insert(
     "insert into agents (key, type, name, description) values ($1, 'system', 'Fixture', 'Fixture')",
@@ -137,6 +149,54 @@ export async function seedTenant(admin: pg.Client): Promise<SeededTenant> {
     [uuidv7(), tenantId],
   );
 
+  await insert("insert into campaigns (id, tenant_id, name) values ($1, $2, 'Fixture')", [
+    campaignId,
+    tenantId,
+  ]);
+  await insert(
+    `insert into companies (id, tenant_id, name, domain, source)
+     values ($1, $2, 'Fixture', 'fixture.test', '{}')`,
+    [companyId, tenantId],
+  );
+  await insert(
+    `insert into contacts (id, tenant_id, company_id, full_name, email, provenance)
+     values ($1, $2, $3, 'Fixture Person', 'person@fixture.test', '{}')`,
+    [contactId, tenantId, companyId],
+  );
+  await insert('insert into leads (id, tenant_id, company_id) values ($1, $2, $3)', [
+    leadId,
+    tenantId,
+    companyId,
+  ]);
+  await insert('insert into campaign_leads (tenant_id, campaign_id, lead_id) values ($1, $2, $3)', [
+    tenantId,
+    campaignId,
+    leadId,
+  ]);
+  await insert(
+    `insert into conversations (id, tenant_id, lead_id, company_id, contact_id, campaign_id,
+       channel, external_thread_id)
+     values ($1, $2, $3, $4, $5, $6, 'EMAIL', 'fixture-thread')`,
+    [conversationId, tenantId, leadId, companyId, contactId, campaignId],
+  );
+  await insert(
+    `insert into messages (id, tenant_id, conversation_id, channel, direction, external_id, body,
+       occurred_at)
+     values ($1, $2, $3, 'EMAIL', 'INBOUND', 'fixture-message', 'Fixture body', now())`,
+    [messageId, tenantId, conversationId],
+  );
+  await insert(
+    `insert into suppression_list (tenant_id, kind, value, reason, source_message_id)
+     values ($1, 'EMAIL', 'gone@fixture.test', 'OPT_OUT', $2)`,
+    [tenantId, messageId],
+  );
+  await insert(
+    `insert into evidence_claims (id, tenant_id, conversation_id, message_id, type, quote,
+       quote_start, quote_end, directness, confidence_percent, explanation, execution_id)
+     values ($1, $2, $3, $4, 'PROBLEM_SIGNAL', 'Fixture', 0, 7, 'STATED', 50, 'Fixture', $5)`,
+    [uuidv7(), tenantId, conversationId, messageId, executionId],
+  );
+
   return {
     tenantId,
     userId,
@@ -148,5 +208,11 @@ export async function seedTenant(admin: pg.Client): Promise<SeededTenant> {
     policyDecisionId,
     toolCallId,
     eventId,
+    campaignId,
+    companyId,
+    contactId,
+    leadId,
+    conversationId,
+    messageId,
   };
 }

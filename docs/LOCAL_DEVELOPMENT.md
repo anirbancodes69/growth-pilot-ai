@@ -1,6 +1,6 @@
 # GrowthPilot AI — Local Development
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Authoritative for:** developer workflow on a local machine
+**Doc version:** 0.1.1 · **Last reviewed:** 2026-11-30 · **Authoritative for:** developer workflow on a local machine
 
 Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) · [TESTING_STRATEGY.md](TESTING_STRATEGY.md) · [GIT_WORKFLOW.md](GIT_WORKFLOW.md) · [runbooks/local-environment-troubleshooting.md](runbooks/local-environment-troubleshooting.md)
 
@@ -78,6 +78,13 @@ curl -s -b cookies.txt http://127.0.0.1:3001/api/v1/tasks
 Input options: `fail` (`once`, `always`, `refuse`), `delayMs`, `toolFailures` (0–3),
 `requestApproval`, `followUps`, `delegations`. No model or API key
 is used.
+
+### Growth pipeline (GP-2.18, GP-2.19)
+
+There is no console screen yet. Signed-in members use the API under `/api/v1`: `campaigns`,
+`prospects`, `conversations`, `conversations/{id}/messages` and `suppressions`
+([API_DESIGN.md](API_DESIGN.md) §2). Use **synthetic data only**: records cannot be deleted
+(OD-013). `PIPELINE_IMPORT_ENABLED=false` switches imports off.
 
 ## 3. Command reference
 

@@ -41,6 +41,8 @@ in the same change (see [Documentation rules](#documentation-rules)).
 | Operational procedures | [runbooks/](runbooks/) | |
 | Git workflow | [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | Summary in [../CONTRIBUTING.md](../CONTRIBUTING.md) |
 | Phase 1 step-by-step plan | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | |
+| Growth pipeline requirements and DI phase plan | [GROWTH_PIPELINE_PLAN.md](GROWTH_PIPELINE_PLAN.md) | Read before any DI phase; D1–D8 accepted 2026-11-30 |
+| Growth pipeline audit (snapshot, 2026-11-30) | [audits/2026-11-30-growth-pipeline-audit.md](audits/2026-11-30-growth-pipeline-audit.md) | Not authoritative; findings C1–C19 |
 
 ## Status markers used in documents
 

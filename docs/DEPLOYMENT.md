@@ -1,6 +1,6 @@
 # GrowthPilot AI — Deployment Strategy
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** production Compose draft IMPLEMENTED (GP-1.24); nothing deployed · **Authoritative for:** environments, production topology, release process, backups/DR
+**Doc version:** 0.1.1 · **Last reviewed:** 2026-11-30 · **Status:** production Compose draft IMPLEMENTED (GP-1.24); nothing deployed · **Authoritative for:** environments, production topology, release process, backups/DR
 
 Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [OBSERVABILITY.md](OBSERVABILITY.md) · [COST_MODEL.md](COST_MODEL.md) · [ADR-0010](decisions/0010-docker-first-single-host-first.md) · [runbooks/backup-and-restore.md](runbooks/backup-and-restore.md)
 
@@ -65,6 +65,9 @@ or restrict access meanwhile.
 
 **Diagnostic agent.** Off in production. For a post-deploy check, set
 `DIAGNOSTIC_AGENTS_ENABLED=true` for as long as the check takes.
+
+**Pipeline imports.** Off in production (`PIPELINE_IMPORT_ENABLED`). Do not enable them for real
+people's data until retention and deletion are decided and built (OD-013, SR-37).
 
 **HSTS.** Browsers keep the policy for `HSTS_MAX_AGE` (default one year, without subdomains). Start
 a new domain with a short value until HTTPS is known to work.

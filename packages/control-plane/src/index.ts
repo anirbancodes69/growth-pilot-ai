@@ -13,12 +13,20 @@ export {
   TaskService,
   WORKFLOW_KINDS,
   type Actor,
+  type ChainStartTask,
   type FollowUpTask,
   type NewTask,
   type ScheduleTarget,
   type TaskServiceDependencies,
 } from './task-service.js';
-export { assessFollowUp, MAX_CHAIN_TASKS, MAX_TASK_DEPTH, type FollowUp } from './task-guards.js';
+export {
+  assessFollowUp,
+  assessRoot,
+  MAX_CHAIN_TASKS,
+  MAX_TASK_DEPTH,
+  type FollowUp,
+  type RootTask,
+} from './task-guards.js';
 export {
   ApprovalService,
   approvalPayloadHash,
@@ -75,6 +83,7 @@ export {
   type RiskFacts,
   type ToolGatewayDependencies,
 } from './tool-gateway.js';
+export { defineCompletion, type CompletedTask, type Completion } from './completion.js';
 export {
   backoffMs,
   claimTask,
@@ -89,5 +98,6 @@ export {
   type ClaimResult,
   type Ended,
   type Ending,
+  type EndOptions,
   type ErrorRecord,
 } from './execution.js';

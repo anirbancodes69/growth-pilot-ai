@@ -12,6 +12,7 @@ export function unusedInfrastructure(): {
   agents: [];
   taskQueue: TaskQueue;
   systemAgentsEnabled: boolean;
+  pipelineImportEnabled: boolean;
 } {
   return {
     // Empty objects: any real use fails immediately with a TypeError.
@@ -20,6 +21,7 @@ export function unusedInfrastructure(): {
     agents: [],
     taskQueue: {} as TaskQueue,
     systemAgentsEnabled: false,
+    pipelineImportEnabled: false,
     auth: {
       allowedOrigins: [],
       sessionIdleMs: 1,

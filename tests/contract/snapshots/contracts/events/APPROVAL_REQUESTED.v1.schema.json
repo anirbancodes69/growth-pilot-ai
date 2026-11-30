@@ -44,9 +44,11 @@
               "conversation",
               "proposal",
               "deal",
-              "report"
+              "report",
+              "evidence_claim"
             ],
-            "type": "string"
+            "type": "string",
+            "x-growable": true
           }
         },
         "required": [
@@ -121,9 +123,11 @@
                 "conversation",
                 "proposal",
                 "deal",
-                "report"
+                "report",
+                "evidence_claim"
               ],
-              "type": "string"
+              "type": "string",
+              "x-growable": true
             }
           },
           "required": [

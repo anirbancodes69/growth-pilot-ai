@@ -1,13 +1,14 @@
 # GrowthPilot AI — Current Development State
 
-**Last updated:** 2026-11-30 · **Current phase:** Phase 1 (Core Platform) — implemented, awaiting review (23 tasks completed, GP-1.23 in review)
+**Last updated:** 2026-12-01 · **Current phase:** Phase 2 (Growth Pipeline, MVP) — in progress; GP-2.15 to GP-2.19 in review
 
 ## Where we are
 
-Phase 0 and GP-1.01 to GP-1.21 are merged into `develop` (PRs #1, #3, #5, #6 and #9). GP-1.22 to
-GP-1.24 are implemented on `feature/GP-1.22-1.24-phase-1-completion` (PR #11 into `develop`),
-awaiting review. **The core
-platform and its operator console exist**; only the internal diagnostic agent runs on them.
+Phase 1 is complete and merged into `develop`. On 2026-11-30 the owner accepted the growth pipeline
+decisions D1–D8: the MVP is now that pipeline, evidence first
+([ADR-0021](decisions/0021-evidence-first-growth-pipeline.md)). DI-0 and the first part of DI-1 are
+implemented on `feature/GP-2.15-2.19-evidence-foundation` (PR #14 into `develop`, awaiting review): **prospects and conversations can be
+imported, and opt-outs are recorded. No agent reads them yet, and nothing can send a message.**
 
 ## What exists
 
@@ -16,25 +17,33 @@ platform and its operator console exist**; only the internal diagnostic agent ru
 | Product & architecture docs | DOCUMENTED (see [README.md](README.md) index) |
 | Business agent specs (8) | DOCUMENTED — no business agent implemented |
 | Docker dev stack: postgres, redis, mailpit, deps, migrate, web, api, agent-runtime, scheduler | IMPLEMENTED + VERIFIED 2026-11-30 |
-| `api` | Health; accounts; tenants and roles; agent registry and settings; workflow runs, tasks and executions; approvals; usage; monitoring |
-| `agent-runtime` | Executes tasks: checkpoints, retries, recovery, policy-checked tools, budgets; routes events |
+| `api` | Health; accounts; tenants and roles; agent registry and settings; workflow runs, tasks and executions; approvals; usage; monitoring; **campaigns, prospects, conversations, messages and suppressions** |
+| `agent-runtime` | Executes tasks: checkpoints, retries, recovery, policy-checked tools, budgets; routes events; can start a chain from an imported event and commit an agent's domain writes (no business agent uses either yet) |
 | `scheduler` | One leader: event relay, lease reaper, reconcilers, approval expiry, schedules (no API creates them), alerts, retention |
-| `web` | Operator console: sign-in, workspaces, diagnostic runs and task graph, executions, approvals, dead letters, agent settings, health. **No screens** for tenant settings, usage reports or members |
+| `web` | Operator console for the platform. **No pipeline screens** (GP-2.21, DI-5), tenant settings, usage reports or members |
+| Opt-out | Rules recognise English requests when a message is stored and suppress the sender. **The policy engine does not read the suppression list yet**: it still refuses every recipient |
 | Model | Simulated by default. The Claude API provider is implemented and tested against a stub; **it has never called the real API** |
 | Spending limits | Enforced per execution and run; agent-daily and tenant-monthly budgets are **unset by default** |
 | Tracing | Optional (`make observability`); hand-written spans only |
-| Database | Identity and execution tables with forced row-level security; **no business (CRM) tables** (Phase 2) |
+| Database | Identity, execution and pipeline tables with forced row-level security. Evidence claims have a table and no writer. Pipeline records **cannot be deleted** (synthetic data only) |
 | Production | Compose draft with TLS proxy, verified locally (`make prod-smoke`); **nothing deployed**; third-party images need updating first (SR-31) |
-| Tests | From a fresh clone of `3cd15a1`, 2026-11-30: `make test` (999) four times, `make test-e2e` (9) four times, `make prod-smoke`, `make scan-images` passed. `make test-chaos` passed in the fresh clone twice and 12 times in a row afterwards; one run was interrupted when the machine slept and failed on its time limit |
-| CI | For this branch, see the checks on PR #11. The nightly chaos workflow runs only once it is on the default branch |
+| Tests | Local, 2026-11-30: from a fresh clone of `6d2035f`, `make lint`, `make typecheck` and `make test` (1201) passed; `make secrets-scan` passed. With the same content before committing: `make contracts-check`, `make config`, `make compose-lint`, `make images`, `make test-e2e` (9), `make prod-smoke` and `make test-chaos` passed, and `make up` upgraded an existing development database to migration `0020`. Not run: `make scan-images` |
+| CI | Passed on `develop` after PRs #11 and #13. For this branch, see the checks on PR #14 |
 
 ## Next
 
-Review of this branch. Before Phase 2: **OD-002** (search and discovery providers) and, for live
-runs, **OD-005** (budget) ([DECISIONS.md](DECISIONS.md)).
+1. Review of this branch.
+2. **GP-2.20:** the `engagement` agent extracts evidence from a reply and verifies every quote.
+3. GP-2.21 (evidence review and screen) and GP-2.22 (datasets and DI-1 scenarios).
+
+Open decisions that matter later: **OD-013** (retention, before any real data), **OD-005** (budget,
+before real model calls), **OD-003**, **OD-007** and **OD-011** (before real mail), **OD-002** and
+**OD-009** (before automated discovery) ([DECISIONS.md](DECISIONS.md)).
 
 ## Known gaps to close
 
+- Before any real person's data: retention and erasure (SR-37, OD-013); read-only role access (SR-39).
+- Before real sending: opt-out coverage (SR-38), the send-time suppression check (audit C8), legal review.
 - Before any deployment: update the production `postgres` and `redis` images (SR-31, R-15).
 - Before real model use: tenant budgets, a provider-side limit, SR-18 and SR-29.
 
@@ -42,5 +51,5 @@ Open security findings are listed in [SECURITY.md](SECURITY.md) §15.
 
 ## Branch state
 
-- `develop` (`3449989`) contains Phase 0 and GP-1.01–1.21.
-- `feature/GP-1.22-1.24-phase-1-completion`: pushed; PR #11 open.
+- `develop` (`a4c1d10`) contains Phase 0, Phase 1 and the growth pipeline plan.
+- `feature/GP-2.15-2.19-evidence-foundation`: pushed; PR #14 open.

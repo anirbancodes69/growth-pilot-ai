@@ -8,6 +8,7 @@ const matrix: Record<Permission, readonly [boolean, boolean, boolean, boolean]> 
   'data:read': [true, true, true, true],
   'run:manage': [true, true, true, false],
   'lead:review': [true, true, true, false],
+  'pipeline:manage': [true, true, true, false],
   'approval:resolve': [true, true, true, false],
   'approval:resolve_restricted': [true, false, false, false],
   'tenant:update': [true, true, false, false],

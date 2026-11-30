@@ -1,6 +1,6 @@
 # GrowthPilot AI — Development Roadmap
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Authoritative for:** phases, objectives, dependencies, acceptance & exit criteria, risks
+**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Authoritative for:** phases, objectives, dependencies, acceptance & exit criteria, risks
 
 Related: [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md) · [TASKS.md](TASKS.md) · [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) · [PRD.md](PRD.md) §5
 
@@ -10,7 +10,7 @@ previous phase's exit criteria are met (small overlaps allowed when dependencies
 ```mermaid
 flowchart LR
   P0[Phase 0 Foundation] --> P1[Phase 1 Core platform]
-  P1 --> P2[Phase 2 First agents · MVP]
+  P1 --> P2[Phase 2 Growth pipeline · MVP]
   P2 --> P3[Phase 3 Sales workflows]
   P3 --> P4[Phase 4 Commercial workflows]
   P4 --> P5[Phase 5 Advanced autonomy]
@@ -31,9 +31,9 @@ flowchart LR
 | Risks | Over-specification before feedback → mitigated by reversible ADRs and open decisions |
 | Exit criteria | Owner reviews foundation and resolves OD-001 — done 2026-11-28 (ADR-0016) |
 
-## Phase 1 — Core Platform (implemented, awaiting review)
+## Phase 1 — Core Platform ✅ (COMPLETED 2026-11-30)
 
-Exit criteria demonstrated locally on 2026-11-30, except CI for the last tasks; evidence in
+Exit criteria demonstrated locally and in CI on 2026-11-30; evidence in
 [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 | Aspect | Content |
@@ -47,29 +47,35 @@ Exit criteria demonstrated locally on 2026-11-30, except CI for the last tasks; 
 | Risks | Building too much framework before a real agent exists (mitigate: diagnostic agent exercises every path; keep SDK minimal); RLS + pooling bugs (mitigate: dedicated tests); macOS bind-mount performance |
 | Exit criteria | Fresh clone → `docker compose up --build -d` → healthy full stack; `make test` green in CI; diagnostic run survives worker kill and Redis flush; SEC-AC-1–5, 8, 9 pass |
 
-## Phase 2 — First Working Agents (MVP)
+## Phase 2 — Growth Pipeline (MVP)
+
+Re-sequenced on 2026-11-30 ([ADR-0021](decisions/0021-evidence-first-growth-pipeline.md)). The DI
+phases, their rules and scenarios are in [GROWTH_PIPELINE_PLAN.md](GROWTH_PIPELINE_PLAN.md) §6.
 
 | Aspect | Content |
 |---|---|
-| Objectives | Prospecting, Website Audit and Lead Qualification agents producing evidence-backed, reviewable leads |
-| Dependencies | Phase 1; OD-002 (providers), OD-009 (audit engine), OD-005 (budget for live runs) |
-| Tasks | GP-2.01 – GP-2.14 |
-| Acceptance | **All 15 MVP criteria (PRD §5).** "A user can create a prospecting task, discover businesses, analyse websites, qualify leads and review the results." |
-| Testing | Agent eval datasets with baselines; injection corpus (SEC-AC-6); SSRF suite (SEC-AC-7); MVP acceptance e2e; chaos |
-| Deliverables | Three production agents v1, web-inspector, provider adapters, CRM schema, review UI, measured cost per lead, release v0.1.0 |
-| Risks | Provider terms forbid storing results (mitigate: verify first, ports allow swap); lead quality too low (mitigate: eval sets, operator overrides as feedback); cost per lead higher than expected (mitigate: tiering, caching, caps) |
-| Exit criteria | MVP acceptance suite green; ≥ 1 real prospecting run reviewed by the owner with usefulness rated; cost per qualified lead measured and within owner budget |
+| Objectives | Evidence from conversations, buying intent and hypotheses; outreach drafted, approved and sent through fake or Mailpit adapters; reporting. Then automated discovery |
+| Dependencies | Phase 1; D1–D8 answered. Automated discovery also needs OD-002, OD-009 and, for live runs, OD-005 |
+| Tasks | GP-2.15 (DI-0), GP-2.16–2.22 (DI-1); DI-2 to DI-6 are broken down when the previous phase is IN_REVIEW; automated discovery (DI-D) is GP-2.01–2.12; release GP-2.13–2.14 |
+| Acceptance | MVP criteria of [PRD.md](PRD.md) §5; automated discovery: §5.1 |
+| Testing | Extraction and injection datasets; the eleven end-to-end scenarios; chaos. Discovery: agent eval baselines, injection corpus (SEC-AC-6), SSRF suite (SEC-AC-7) |
+| Deliverables | Pipeline records and API, Engagement and Outreach agents, evidence review and pipeline screens, release v0.1.0. Later: Prospecting, Website Audit, Lead Qualification, web-inspector, provider adapters |
+| Risks | Fabricated or misread evidence (quote verification, human review); missed opt-outs (deterministic check, second check at send); personal data before retention is decided (synthetic data only); discovery provider terms (verify first) |
+| Exit criteria | MVP acceptance suite green; the owner has reviewed evidence from the pipeline and rated its usefulness |
 
 ## Phase 3 — Sales Workflows
 
+Campaigns, suppression, conversations, drafting and the approval experience are now built in Phase 2.
+What remains here is real sending and reading.
+
 | Aspect | Content |
 |---|---|
-| Objectives | Approved, compliant outreach and reply handling |
+| Objectives | Compliant outreach and reply handling over a real mailbox |
 | Dependencies | Phase 2; OD-003, OD-007, OD-011 |
-| Tasks | GP-3.01 – GP-3.07 (broken down when Phase 2 is IN_REVIEW) |
-| Acceptance | Operator approves drafts; authorised campaign sends within caps/windows to Mailpit in dev and real mailbox in prod-trial; replies classified; unsubscribes suppressed immediately; no send without policy ALLOW |
+| Tasks | GP-3.01 – GP-3.07 (re-scoped when Phase 2 is IN_REVIEW) |
+| Acceptance | Operator approves drafts; authorised campaign sends within caps/windows in a real mailbox trial; replies arrive and are classified; unsubscribes suppressed immediately; no send without policy ALLOW |
 | Testing | Policy tests for jurisdiction rules; suppression e2e; injection emails; deliverability checklist |
-| Deliverables | Email integration, suppression, campaigns + L2 authorisation, Outreach & Engagement agents, approval UX, SSE |
+| Deliverables | Email integration, jurisdiction profiles, deliverability setup, SSE |
 | Risks | Legal/compliance (gate on OD-007); domain reputation (separate domain, warm-up, low caps); OAuth verification limits |
 | Exit criteria | First real campaign run with zero policy violations; complaint rate tracked; owner sign-off |
 

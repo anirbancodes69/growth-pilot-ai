@@ -38,7 +38,14 @@ import {
 } from './mapping.js';
 import type { TaskQueue } from './queue.js';
 import { refreshRunStatus } from './run-status.js';
-import { assessFollowUp, MAX_CHAIN_TASKS, MAX_TASK_DEPTH, type FollowUp } from './task-guards.js';
+import {
+  assessFollowUp,
+  assessRoot,
+  MAX_CHAIN_TASKS,
+  MAX_TASK_DEPTH,
+  type FollowUp,
+  type RootTask,
+} from './task-guards.js';
 import { currentTraceparent } from './tracing.js';
 import { isFinished } from './task-state.js';
 
@@ -72,6 +79,11 @@ export type ScheduleTarget =
 
 export interface FollowUpTask extends FollowUp {
   readonly input: Readonly<Record<string, unknown>>;
+}
+
+export interface ChainStartTask extends RootTask {
+  readonly input: Readonly<Record<string, unknown>>;
+  readonly entity?: EntityRef | undefined;
 }
 
 export interface TaskServiceDependencies {
@@ -194,6 +206,36 @@ export class TaskService {
         agentKey: request.agentKey,
         input: { ...request.input },
         parentTaskId: request.parentTaskId,
+        dedupeKey: request.dedupeKey,
+        entity: request.entity,
+      },
+      actor,
+    );
+    return { taskId: row.id, created: true };
+  }
+
+  /**
+   * Creates the first task of a new chain inside the caller's transaction, once
+   * per dedupe key. The caller must `dispatch` it after committing.
+   */
+  async insertChainStart(
+    tx: TenantTransaction,
+    tenantId: string,
+    request: ChainStartTask,
+    actor: Actor,
+  ): Promise<{ taskId: string; created: boolean }> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`chain-start:${tenantId}:${request.dedupeKey}`}))`,
+    );
+    const assessment = await assessRoot(tx, request);
+    if (assessment.kind === 'exists') return { taskId: assessment.taskId, created: false };
+    if (assessment.kind === 'target_disabled') throw new ConflictError('This agent is disabled');
+    const row = await this.insertTask(
+      tx,
+      tenantId,
+      {
+        agentKey: request.agentKey,
+        input: { ...request.input },
         dedupeKey: request.dedupeKey,
         entity: request.entity,
       },

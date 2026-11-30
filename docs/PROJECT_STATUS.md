@@ -7,8 +7,8 @@
 | Milestone | Phase | Status | Tasks done / total | Notes |
 |---|---|---|---|---|
 | M0 Foundation | 0 | COMPLETED | 8 / 8 | Docs, ADRs, Docker infra verified |
-| M1 Core platform | 1 | IN_REVIEW | 23 / 24 | GP-1.01–1.21 merged; GP-1.22–1.24 on a feature branch; GP-1.23 in review until CI has run |
-| M2 MVP (v0.1.0) | 2 | NOT_STARTED | 0 / 14 | GP-2.02 blocked on OD-002; GP-2.12 on OD-005 |
+| M1 Core platform | 1 | COMPLETED | 24 / 24 | Merged into `develop`; CI passed 2026-11-30 (PR #11) |
+| M2 MVP (v0.1.0) | 2 | IN_PROGRESS | 0 / 22 | Growth pipeline (ADR-0021). GP-2.15–2.19 in review, not yet in CI; GP-2.02 blocked on OD-002 and GP-2.12 on OD-005 (both after the MVP) |
 | M3 Sales workflows | 3 | NOT_STARTED | epics | Needs OD-003, OD-007, OD-011 |
 | M4 Commercial workflows | 4 | NOT_STARTED | epics | |
 | M5 Advanced autonomy | 5 | NOT_STARTED | epics | Needs OD-012 |
@@ -17,7 +17,8 @@
 ## Phase 1 acceptance evidence
 
 Criteria of [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md), shown with the `system_diagnostic`
-agent. Observed locally on 2026-11-30 from fresh clones of `3cd15a1`; **not yet run in CI**.
+agent. Observed locally on 2026-11-30 from fresh clones of `3cd15a1`; CI then passed on PR #11 and on
+`develop`.
 “MVP n” refers to [PRD.md](PRD.md) §5.
 
 | Criterion | Evidence |
@@ -57,6 +58,8 @@ agent. Observed locally on 2026-11-30 from fresh clones of `3cd15a1`; **not yet 
 | R-13 | Real model calls can exceed a budget, or spend without one | Medium | Medium | Budgets enforced (GP-1.20). Tenant and agent budgets are unset by default and interrupted calls are not recorded: set budgets and a provider-side limit | Engineering | Mitigated |
 | R-14 | A lost queue job leaves a task waiting until the reconciler exists | Low | Medium | Scheduler reconciler (GP-1.18) | Engineering | Closed |
 | R-15 | The production file’s `postgres` and `redis` images have known, fixable HIGH and CRITICAL vulnerabilities (SR-31) | High if deployed | High | Move to current image versions (pgvector 0.8.7-pg17 and Redis 7.4.12 existed on 2026-11-30) and rescan before any deployment; prefer a managed database | Engineering | Open |
+| R-17 | Real personal data is imported while it cannot be erased and has no retention period (SR-37) | Medium | High | Synthetic data only; imports off in production; decide OD-013 and build erasure first | Founder | Open |
+| R-18 | A request not to be contacted is not recognised (other language or unusual wording, SR-38) | Medium | High | Rules lean towards suppressing; model as second check (GP-2.20); every message approved (DI-4); legal review (OD-007) | Engineering | Open |
 | R-16 | CVE-2026-78661 in the Caddy binary has no fixed release (SR-32) | Low | Low | Accepted until 2027-01-15; upgrade when released, or the image scan fails again | Engineering | Accepted |
 | R-09 | Gmail restricted scopes require costly verification for SaaS | High (for SaaS) | Medium | Single-tenant internal use first; evaluate alternatives in OD-003 | Founder | Open |
 | R-10 | Model/API behaviour changes (model retirements, API drift) | Medium | Medium | Model IDs in config, provider interface, eval gates on version bumps | Engineering | Open |
@@ -73,4 +76,5 @@ agent. Observed locally on 2026-11-30 from fresh clones of `3cd15a1`; **not yet 
 | TD-06 | `@swc-node/register` uses `module.register()`, deprecated in Node 26 (warning DEP0205 in dev processes) | GP-1.02 | Needed for decorator metadata in dev watch mode; production runs compiled `dist` | When the loader moves to `module.registerHooks()`, or before a Node upgrade removes the API | Accepted |
 | TD-07 | Traces come from hand-written spans only: no database, Redis or web-app instrumentation | GP-1.21 | ESM auto-instrumentation needs Node module hooks that were not evaluated | When a performance problem cannot be diagnosed from current spans | Accepted |
 | TD-08 | The web development server runs on webpack while production builds use Turbopack | GP-1.22 | Turbopack does not resolve the `.js` import names of workspace sources | When Turbopack supports `extensionAlias`, or the packages stop needing it | Accepted |
+| TD-10 | Pipeline changes for one tenant are serialised by one lock | GP-2.18 | Simplest way to make imports repeatable | When import volume makes requests wait | Accepted |
 | TD-09 | Production resource limits are starting values, not measurements | GP-1.24 | No load data | Before the first deployment (GP-6.04) | Accepted |

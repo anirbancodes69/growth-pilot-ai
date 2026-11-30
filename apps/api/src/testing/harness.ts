@@ -84,7 +84,12 @@ export async function startHarness(
   {
     onLog,
     systemAgentsEnabled = true,
-  }: { onLog?: (line: string) => void; systemAgentsEnabled?: boolean } = {},
+    pipelineImportEnabled = true,
+  }: {
+    onLog?: (line: string) => void;
+    systemAgentsEnabled?: boolean;
+    pipelineImportEnabled?: boolean;
+  } = {},
 ): Promise<Harness> {
   const env = testStackEnv();
   const testDatabase = await createTestDatabase(env.TEST_DATABASE_ADMIN_URL);
@@ -107,6 +112,7 @@ export async function startHarness(
       loginPerIp: { max: 10_000, windowSeconds: 60 },
       registerPerIp: { max: 10_000, windowSeconds: 60 },
       runStartsPerTenant: { perMinute: 10_000, perDay: 100_000 },
+      importsPerTenant: { perMinute: 10_000, perDay: 100_000 },
     },
     redisKeyPrefix: keyPrefix,
     ...overrides,
@@ -133,6 +139,7 @@ export async function startHarness(
     agents: AGENTS,
     taskQueue,
     systemAgentsEnabled,
+    pipelineImportEnabled,
   });
   await app.init();
 

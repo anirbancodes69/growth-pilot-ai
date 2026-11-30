@@ -7,6 +7,8 @@ export const ROLE_PERMISSIONS = {
   /** Create, cancel and retry workflow runs and tasks. */
   'run:manage': ['OWNER', 'ADMIN', 'OPERATOR'],
   'lead:review': ['OWNER', 'ADMIN', 'OPERATOR'],
+  /** Create campaigns, import prospects and conversations, add suppressions. */
+  'pipeline:manage': ['OWNER', 'ADMIN', 'OPERATOR'],
   /** Internal and external-communication approvals. */
   'approval:resolve': ['OWNER', 'ADMIN', 'OPERATOR'],
   /** Financial, contractual and pricing-exception approvals. */

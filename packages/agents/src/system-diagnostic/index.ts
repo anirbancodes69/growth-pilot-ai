@@ -104,7 +104,7 @@ const calls = (turns: readonly Turn[], name: string) =>
 export const systemDiagnosticAgent = defineAgent<DiagnosticInput, DiagnosticOutput>({
   key: 'system_diagnostic',
   type: 'system',
-  version: '1.2.0',
+  version: '1.3.0',
   name: 'System diagnostic',
   description: 'Checks that tasks run, pause, recover and report correctly. Does no business work.',
   objectives: ['Verify the agent platform end to end'],
