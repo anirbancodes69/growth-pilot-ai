@@ -14,6 +14,8 @@ export interface AuthSettings {
     readonly maxLockSeconds: number;
     /** How often one tenant may start work: tasks, workflow runs and manual retries. */
     readonly runStartsPerTenant: { readonly perMinute: number; readonly perDay: number };
+    /** How often one tenant may import pipeline records. */
+    readonly importsPerTenant: { readonly perMinute: number; readonly perDay: number };
   };
   /** Namespace for rate-limit keys in Redis. */
   readonly redisKeyPrefix: string;
@@ -27,4 +29,6 @@ export const DEFAULT_LIMITS: AuthSettings['limits'] = {
   // Capped so that an attacker cannot lock a victim out for long.
   maxLockSeconds: 15 * 60,
   runStartsPerTenant: { perMinute: 30, perDay: 1_000 },
+  // Each imported reply may start an agent task, so imports are bounded too.
+  importsPerTenant: { perMinute: 120, perDay: 5_000 },
 };

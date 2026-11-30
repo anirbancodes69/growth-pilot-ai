@@ -21,6 +21,13 @@ import { TenantAccessService } from './tenants/tenant-access.service.js';
 import { TenantsController } from './tenants/tenants.controller.js';
 import { TenantsService } from './tenants/tenants.service.js';
 import { TasksController, WorkflowRunsController } from './tasks/tasks.controller.js';
+import { ImportGate } from './pipeline/import-gate.js';
+import {
+  CampaignsController,
+  ConversationsController,
+  ProspectsController,
+  SuppressionsController,
+} from './pipeline/pipeline.controller.js';
 import { UsageController } from './usage/usage.controller.js';
 import { MonitoringController } from './monitoring/monitoring.controller.js';
 import {
@@ -30,6 +37,7 @@ import {
   DATABASE,
   HEALTH_CHECKS,
   LOGGER,
+  PIPELINE_IMPORT_ENABLED,
   REDIS,
   TASK_SERVICE,
 } from './tokens.js';
@@ -45,6 +53,8 @@ export interface AppDependencies {
   readonly taskQueue: TaskQueue;
   /** Whether people may start system (diagnostic) agents. */
   readonly systemAgentsEnabled: boolean;
+  /** Whether people may import prospects and conversations. */
+  readonly pipelineImportEnabled: boolean;
 }
 
 @Module({})
@@ -73,6 +83,10 @@ export class AppModule {
         ExecutionsController,
         UsageController,
         MonitoringController,
+        CampaignsController,
+        ProspectsController,
+        ConversationsController,
+        SuppressionsController,
       ],
       providers: [
         HealthService,
@@ -80,6 +94,8 @@ export class AppModule {
         RateLimiter,
         TenantAccessService,
         TenantsService,
+        ImportGate,
+        { provide: PIPELINE_IMPORT_ENABLED, useValue: dependencies.pipelineImportEnabled },
         { provide: APP_GUARD, useClass: SecurityGuard },
         { provide: LOGGER, useValue: dependencies.logger },
         { provide: HEALTH_CHECKS, useValue: dependencies.healthChecks },

@@ -1,7 +1,12 @@
 import { loadEnv } from '@growthpilot/config/env';
 import { describe, expect, it } from 'vitest';
 
-import { apiEnvSchema, authSettings, diagnosticAgentsEnabled } from './env.js';
+import {
+  apiEnvSchema,
+  authSettings,
+  diagnosticAgentsEnabled,
+  pipelineImportEnabled,
+} from './env.js';
 
 const base = { DATABASE_URL: 'postgres://a:b@db/x', REDIS_URL: 'redis://redis' };
 const production = { ...base, NODE_ENV: 'production', APP_ORIGINS: 'https://app.example.com' };
@@ -33,6 +38,15 @@ describe('API configuration', () => {
     expect(enabled(production)).toBe(false);
     expect(enabled({ ...production, DIAGNOSTIC_AGENTS_ENABLED: 'true' })).toBe(true);
     expect(enabled({ ...base, DIAGNOSTIC_AGENTS_ENABLED: 'false' })).toBe(false);
+  });
+
+  it('switches pipeline imports off in production unless asked', () => {
+    const enabled = (source: Record<string, string>) =>
+      pipelineImportEnabled(loadEnv(apiEnvSchema, source));
+    expect(enabled(base)).toBe(true);
+    expect(enabled(production)).toBe(false);
+    expect(enabled({ ...production, PIPELINE_IMPORT_ENABLED: 'true' })).toBe(true);
+    expect(enabled({ ...base, PIPELINE_IMPORT_ENABLED: 'false' })).toBe(false);
   });
 
   it('limits how often work is started, with configurable limits', () => {

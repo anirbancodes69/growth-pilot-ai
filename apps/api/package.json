@@ -20,6 +20,7 @@
     "@growthpilot/contracts": "workspace:*",
     "@growthpilot/control-plane": "workspace:*",
     "@growthpilot/db": "workspace:*",
+    "@growthpilot/pipeline": "workspace:*",
     "@growthpilot/platform": "workspace:*",
     "@growthpilot/shared": "workspace:*",
     "@nestjs/common": "12.6.3",

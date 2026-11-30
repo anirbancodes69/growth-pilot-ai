@@ -39,6 +39,12 @@ export const apiEnvSchema = serviceEnvSchema
      * purpose. Defaults to on in development and off in production.
      */
     DIAGNOSTIC_AGENTS_ENABLED: flag.optional(),
+    /**
+     * Whether people may import prospects and conversations. Defaults to on in
+     * development and off in production: real personal data waits until retention
+     * and deletion are decided (OD-013).
+     */
+    PIPELINE_IMPORT_ENABLED: flag.optional(),
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV !== 'production') return;
@@ -60,6 +66,9 @@ export const apiEnvSchema = serviceEnvSchema
 
 export const diagnosticAgentsEnabled = (env: z.output<typeof apiEnvSchema>): boolean =>
   env.DIAGNOSTIC_AGENTS_ENABLED ?? env.NODE_ENV !== 'production';
+
+export const pipelineImportEnabled = (env: z.output<typeof apiEnvSchema>): boolean =>
+  env.PIPELINE_IMPORT_ENABLED ?? env.NODE_ENV !== 'production';
 
 export function authSettings(env: z.output<typeof apiEnvSchema>): AuthSettings {
   const production = env.NODE_ENV === 'production';
