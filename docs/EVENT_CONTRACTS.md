@@ -1,6 +1,6 @@
 # GrowthPilot AI — Event Contracts
 
-**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** envelope, compatibility check, publishing, relay and routing IMPLEMENTED (GP-1.10, 1.17); `DIAGNOSTIC_COMPLETED`, the approval events, `BUDGET_THRESHOLD_REACHED`, `REPLY_RECEIVED` and `CONTACT_SUPPRESSED` are published; other events DOCUMENTED · **Authoritative for:** event envelope, event catalogue, delivery semantics, schema evolution
+**Doc version:** 0.3.0 · **Last reviewed:** 2026-12-01 · **Status:** envelope, compatibility check, publishing, relay and routing IMPLEMENTED (GP-1.10, 1.17); `DIAGNOSTIC_COMPLETED`, the approval events, `BUDGET_THRESHOLD_REACHED`, `REPLY_RECEIVED`, `CONTACT_SUPPRESSED` and `EVIDENCE_EXTRACTED` are published; other events DOCUMENTED · **Authoritative for:** event envelope, event catalogue, delivery semantics, schema evolution
 
 Related: [ORCHESTRATION.md](ORCHESTRATION.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §4.5 · [ADR-0006](decisions/0006-transactional-outbox.md) · [ADR-0012](decisions/0012-zod-schema-language.md)
 
@@ -52,8 +52,9 @@ evidence and reference `evidenceIds`).
 | `APPROVAL_RESOLVED` | 1 | system (approval service) | None yet: the task is resumed or cancelled in the same transaction | `approvalId`, `decision`, `taskId` | 1 |
 | `MESSAGE_APPROVED` | 1 | system (approval service) | outreach (send step) | `messageId`, `approvalId` | 3 |
 | `MESSAGE_SENT` | 1 | outreach (tool gateway) | engagement (tracking), growth_analyst | `messageId`, `providerMessageId`, `sentAt` | 3 |
-| `REPLY_RECEIVED` | 1 | conversation ingestion (a person’s import; mailbox sync later) | engagement, one chain per message (GP-2.20) | `conversationId`, `messageId`, `contactId?` | 2 |
-| `CONTACT_SUPPRESSED` | 1 | suppression (system for an opt-out; user for a manual contact entry) | None yet; sending checks the list itself (DI-4) | `contactId`, `reason (OPT_OUT/MANUAL)`, `sourceMessageId` (null if manual). Address and domain entries announce nothing | 2 |
+| `REPLY_RECEIVED` | 1 | conversation ingestion (a person’s import; mailbox sync later) | engagement, one chain per message | `conversationId`, `messageId`, `contactId?` | 2 |
+| `CONTACT_SUPPRESSED` | 1 | suppression (system for a rule's opt-out; engagement for one it reads; user for a manual contact entry) | None yet; sending checks the list itself (DI-4) | `contactId`, `reason (OPT_OUT/MANUAL)`, `sourceMessageId` (null if manual). Address and domain entries announce nothing | 2 |
+| `EVIDENCE_EXTRACTED` | 1 | engagement | None yet | `conversationId`, `messageId`, `claimIds[]` (added by this extraction), `refusedCount` | 2 |
 | `MEETING_REQUESTED` | 1 | engagement | Operator (approval for calendar), proposal | `conversationId`, `proposedTimes[]`, `leadId` | 3 |
 | `PROPOSAL_CREATED` | 1 | proposal | Approval flow / UI | `proposalId`, `dealId`, `totalMicros`, `currency` | 4 |
 | `DEAL_WON` | 1 | user / system | growth_analyst | `dealId`, `valueMicros`, `currency` | 4 |

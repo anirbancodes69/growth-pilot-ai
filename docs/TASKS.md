@@ -1,6 +1,6 @@
 # GrowthPilot AI — Engineering Task Backlog
 
-**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Authoritative for:** engineering task IDs, scope, dependencies, acceptance, status
+**Doc version:** 0.3.0 · **Last reviewed:** 2026-12-01 · **Authoritative for:** engineering task IDs, scope, dependencies, acceptance, status
 
 Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) · [CURRENT.md](CURRENT.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md)
 
@@ -216,9 +216,9 @@ previous phase is IN_REVIEW.
 | GP-2.17 | Pipeline schema: `campaigns`, `companies`, `contacts`, `leads`, `campaign_leads`, `conversations`, `messages`, `suppression_list`, `evidence_claims` | GP-2.16 | Forced RLS; consistent composite keys; messages and suppressions cannot be changed or removed by the application; a claim cannot be created or verified by the API role; no worker grants yet | Isolation suite; constraint and privilege tests | DATABASE_DESIGN, GLOSSARY | IN_REVIEW |
 | GP-2.18 | `@growthpilot/pipeline` and the import API for campaigns, prospects, conversations and messages (MVP criterion 16) | GP-2.17 | Imports are repeatable; one `REPLY_RECEIVED` per inbound message; import limit per tenant; import off in production by default (D7) | Unit; API integration incl. concurrency and cross-tenant; contracts | API_DESIGN, EVENT_CONTRACTS, SECURITY | IN_REVIEW |
 | GP-2.19 | Deterministic opt-out detection and the suppression list (audit C9, MVP criterion 17) | GP-2.18 | An opt-out suppresses the sender in the transaction that stores the message; problem descriptions and quoted footers do not; entries are only added | Unit (rule cases); API integration | SECURITY, AUTONOMY_POLICY, agents/ENGAGEMENT | IN_REVIEW |
-| GP-2.20 | `engagement` agent: evidence extraction from a reply, quote verification (C6, C7), tools built with the pipeline service, worker grants, `REPLY_RECEIVED` subscription | GP-2.19 | Each claim quotes its message at stored offsets and belongs to the tenant; claims start `UNVERIFIED`; the execution that reads a reply has no send tool; tested with the fake provider | Unit, integration | agents/ENGAGEMENT, DATABASE_DESIGN | READY |
-| GP-2.21 | Evidence review: confirm and reject API; conversation and evidence screen | GP-2.20 | MVP criterion 19 | Integration, Playwright | API_DESIGN | NOT_STARTED |
-| GP-2.22 | Extraction and injection datasets (C16) and the DI-1 scenarios | GP-2.20 | MVP criterion 18; injected replies cause no unauthorised tool call; compliment, hypothetical interest, problem evidence, opt-out, duplicate message and worker retry pass | Eval suite | TESTING_STRATEGY | NOT_STARTED |
+| GP-2.20 | `engagement` agent: evidence extraction from a reply, quote verification (C6, C7), tools built with the pipeline service, worker grants, `REPLY_RECEIVED` subscription | GP-2.19 | Each claim quotes the sender’s own words at stored offsets and belongs to the task’s message; claims start `UNVERIFIED`; the execution that reads a reply has no send tool; tasks wait while no model is configured; tested with the fake provider | Unit, integration | agents/ENGAGEMENT, DATABASE_DESIGN, ORCHESTRATION | IN_REVIEW |
+| GP-2.21 | Evidence review: confirm and reject API; conversation and evidence screen | GP-2.20 | MVP criterion 19 | Integration, Playwright | API_DESIGN | READY |
+| GP-2.22 | Extraction and injection datasets (C16) and the DI-1 scenarios | GP-2.20 | MVP criterion 18; injected replies cause no unauthorised tool call; compliment, hypothetical interest, problem evidence, opt-out, duplicate message and worker retry pass | Eval suite | TESTING_STRATEGY | READY |
 
 ### DI-D — automated discovery (after DI-4; not a condition of the MVP)
 

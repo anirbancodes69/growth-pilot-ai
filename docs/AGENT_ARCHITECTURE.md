@@ -1,6 +1,6 @@
 # GrowthPilot AI — Production Agent Architecture
 
-**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** SDK IMPLEMENTED (`packages/agent-sdk`, GP-1.12); business agents DOCUMENTED · **Authoritative for:** what a production agent is, its definition, tools, execution loop, model use
+**Doc version:** 0.3.0 · **Last reviewed:** 2026-12-01 · **Status:** SDK IMPLEMENTED (`packages/agent-sdk`, GP-1.12); `engagement` evidence extraction IMPLEMENTED with a fake model (GP-2.20); other business agents DOCUMENTED · **Authoritative for:** what a production agent is, its definition, tools, execution loop, model use
 
 Related: [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [AGENT_MEMORY.md](AGENT_MEMORY.md) · [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [agents/](agents/) · [ADR-0009](decisions/0009-self-hosted-agent-loop-on-claude-api.md)
 
@@ -142,8 +142,12 @@ module that owns a record registers a *completion* for an agent with the runtime
 (`defineCompletion`). On success it runs inside the committing transaction, receives the validated
 input and output, writes the records and returns events to announce, limited to the agent's `emits`.
 If it throws an `AppError`, nothing is written and the attempt fails; a retryable error repeats the
-commit from the recorded answer without calling the model again. No business agent registers one yet.
-Tools that need a domain service are built by a function that receives it (first used in GP-2.20).
+commit from the recorded answer without calling the model again. `engagement` registers one for
+evidence claims. Tools that need a domain service are built by a function that receives it
+(`createAgents`); the runtime composes them with the pipeline module
+(`services/agent-runtime/src/composition.ts`), and processes that only register agents use `AGENTS`.
+A tool that must stay within its task's records takes them from the task input (`taskInput`), never
+from the model.
 
 ### 3.5 Evidence
 Agents record evidence through the `evidence.record` tool (URL, capture time, excerpt/metric, content

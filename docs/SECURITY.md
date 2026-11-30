@@ -1,6 +1,6 @@
 # GrowthPilot AI — Security Architecture
 
-**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** authentication, RBAC, policy enforcement, worker isolation, the console, production container controls (GP-1.08–1.24) and the pipeline controls of §10 (GP-2.17–2.19) IMPLEMENTED; later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
+**Doc version:** 0.3.0 · **Last reviewed:** 2026-12-01 · **Status:** authentication, RBAC, policy enforcement, worker isolation, the console, production container controls (GP-1.08–1.24) and the pipeline controls of §10 (GP-2.17–2.20) IMPLEMENTED; later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
 
 Related: [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §2 · [INTEGRATIONS.md](INTEGRATIONS.md) §3 · [runbooks/security-incident.md](runbooks/security-incident.md)
 
@@ -156,16 +156,18 @@ encryption), PII redaction in logs and traces, retention limits ([AGENT_MEMORY.m
 data-subject access/erasure procedures (Phase 6), processor agreements with providers. Data sent to
 the Claude API is limited to what the task needs.
 
-**Pipeline records (GP-2.17–2.19) — IMPLEMENTED**
+**Pipeline records (GP-2.17–2.20) — IMPLEMENTED**
 
 | Control | As built |
 |---|---|
 | Synthetic data | Retention and erasure are not built or decided (OD-013, D7). Imports are off in production unless `PIPELINE_IMPORT_ENABLED=true`; nothing technical stops real data in development |
-| Immutability | The application role cannot change or remove messages or suppression entries, nor create or verify evidence claims; the worker role cannot read any pipeline table yet |
+| Immutability | The application role cannot change or remove messages or suppression entries, nor create or verify evidence claims; the worker role cannot change or remove any pipeline record, and can add only unverified claims and traced opt-outs |
 | Opt-out | Recognised by rules, without a model, in the transaction that stores an inbound message; suppresses the contact and the address. English only |
 | Suppression | Contact, address, or domain including subdomains; checked against the contact's and the company's domain. Entries are only added. Nothing can send yet, and the policy engine does not read the list until DI-4: it still treats every recipient as suppressed |
 | Leakage | Events carry identifiers only; audit entries carry no addresses or message text; message content is not logged, also when storing fails. Idempotency records keep an import's response, including the contact, for 24 h |
 | Access | Every member, including viewers, can read prospects and conversations |
+| Reading replies | The agent has one read-only tool bound to its task's conversation, and no tool that sends or changes anything. Message text reaches the model only as untrusted content. Whatever it answers, a claim is stored only if it quotes the sender's own words of that message; a model can suppress at most that sender. Not tested against a real model |
+| Copies of content | A thread the agent read is also kept in its tool call record (not purged) and execution steps (purged after 90 days); claims are also in the task output |
 
 ## 11. Rate limiting, quotas, budgets
 
@@ -209,6 +211,28 @@ retries, platform-admin access. Execution history (steps, tool calls, policy dec
 | SEC-AC-11 | External pen test + remediation before tenant #2 | Report | 6 |
 
 ## 15. Review log
+
+### 2026-12-01 — GP-2.20 (evidence extraction)
+
+Method: `/security-review-checklist` steps applied by the same Claude Code session that wrote the
+code, with privilege, cross-tenant and hostile-reply tests using a scripted model. No new package from
+outside the repository. **This is not an independent review.**
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| SR-41 | Low | By inspection: checking a quote that recurs thousands of times in a long reply took quadratic time inside the committing transaction | Fixed before release: one pass; timing test |
+| SR-42 | Medium | Message text is copied into tool call records, which have no retention period, and into task outputs and execution steps | **Open: part of erasure and retention (SR-37, OD-013)** |
+| SR-43 | Medium | Replies queue up while no model is configured; configuring one processes them all, and tenant and agent budgets are unset by default | Open: set budgets and a provider-side limit before configuring a real model (D6) |
+| SR-44 | Low | A claim's explanation is free text from a model that has read hostile input | Open: show it as text only (GP-2.21) |
+
+Checked and found as intended: a model that follows instructions in a reply cannot call another tool,
+read another conversation or store a claim about one; a task naming another tenant's message reads and
+stores nothing; the worker role cannot verify a claim, add a manual suppression, read a contact's name
+or change any record.
+
+Not reviewed: behaviour of a real model (none has been called), extraction quality and the injection
+corpus (GP-2.22), dependency source code, load, and any real host. SR-18 and SR-29 remain open and,
+by decision D6, must be closed before a live trial.
 
 ### 2026-11-30 — GP-2.15 to GP-2.19 (platform seams, pipeline records, import, opt-out)
 
