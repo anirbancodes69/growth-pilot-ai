@@ -1,9 +1,18 @@
 import type { AuthSettings } from './settings.js';
 import { csrfTokenFor } from './tokens.js';
 
-export const SESSION_COOKIE = 'gp_session';
-export const CSRF_COOKIE = 'gp_csrf';
 export const CSRF_HEADER = 'x-csrf-token';
+
+/**
+ * Over HTTPS the names carry the `__Host-` prefix: a browser then accepts the
+ * cookie only if it is Secure, for every path and for this host alone, so a
+ * sibling subdomain cannot plant or replace it. Plain-HTTP development cannot use
+ * the prefix. Only the name for the current mode is ever read.
+ */
+export function cookieNames({ cookieSecure }: Pick<AuthSettings, 'cookieSecure'>) {
+  const prefix = cookieSecure ? '__Host-' : '';
+  return { session: `${prefix}gp_session`, csrf: `${prefix}gp_csrf` } as const;
+}
 
 /** The part of the Express response used to manage cookies. */
 export interface CookieResponse {
@@ -34,12 +43,13 @@ export function setSessionCookies(
   session: { token: string; expiresAt: Date },
 ): string {
   const csrfToken = csrfTokenFor(session.token);
-  response.cookie(SESSION_COOKIE, session.token, {
+  const names = cookieNames(settings);
+  response.cookie(names.session, session.token, {
     ...attributes(settings, true),
     expires: session.expiresAt,
   });
   // Readable by the web app, which echoes it in the X-CSRF-Token header.
-  response.cookie(CSRF_COOKIE, csrfToken, {
+  response.cookie(names.csrf, csrfToken, {
     ...attributes(settings, false),
     expires: session.expiresAt,
   });
@@ -47,6 +57,7 @@ export function setSessionCookies(
 }
 
 export function clearSessionCookies(response: CookieResponse, settings: AuthSettings): void {
-  response.clearCookie(SESSION_COOKIE, attributes(settings, true));
-  response.clearCookie(CSRF_COOKIE, attributes(settings, false));
+  const names = cookieNames(settings);
+  response.clearCookie(names.session, attributes(settings, true));
+  response.clearCookie(names.csrf, attributes(settings, false));
 }

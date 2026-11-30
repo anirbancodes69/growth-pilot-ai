@@ -401,3 +401,52 @@ describe('queue outage', () => {
     expect((await getTask(task.id))['status']).toBe('QUEUED');
   });
 });
+
+describe('NUL characters (SR-17)', () => {
+  it.each([
+    ['a task input value', '/api/v1/tasks', { ...newTask, input: { message: 'a\u0000b' } }],
+    ['a property name', '/api/v1/tasks', { ...newTask, input: { 'a\u0000': 'b' } }],
+    ['a run input', '/api/v1/workflow-runs', { ...newRun, input: { message: '\u0000' } }],
+    ['a dedupe key', '/api/v1/tasks', { ...newTask, dedupeKey: 'k\u0000' }],
+  ])('are refused in %s', async (_name, path, body) => {
+    const response = await post(owner, path, body).expect(422);
+    expect(response.body).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      errors: [{ message: 'Must not contain the NUL character' }],
+    });
+  });
+});
+
+describe('diagnostic agents switched off (SR-14)', () => {
+  let closed: Harness;
+
+  beforeAll(async () => {
+    closed = await startHarness({}, { systemAgentsEnabled: false });
+  });
+
+  afterAll(async () => {
+    await closed.close();
+  });
+
+  it('refuses people who start or retry one, and creates nothing', async () => {
+    const user = await closed.newOwner();
+    const send = (path: string, body?: object) =>
+      closed.as(user, user.tenantId).post(path).set('Idempotency-Key', key()).send(body);
+    for (const [path, body] of [
+      ['/api/v1/tasks', newTask],
+      ['/api/v1/workflow-runs', newRun],
+    ] as const) {
+      const response = await send(path, body).expect(403);
+      expect(response.body).toMatchObject({
+        detail: 'Diagnostic agents are switched off in this environment',
+      });
+    }
+    const counts = await closed.admin.query<{ tasks: number; runs: number }>(
+      `select (select count(*) from tasks)::int as tasks,
+              (select count(*) from workflow_runs)::int as runs`,
+    );
+    expect(counts.rows).toEqual([{ tasks: 0, runs: 0 }]);
+    // The registry still lists the agent.
+    await closed.as(user, user.tenantId).get('/api/v1/agents').expect(200);
+  });
+});

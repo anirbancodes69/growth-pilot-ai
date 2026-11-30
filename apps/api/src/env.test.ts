@@ -1,7 +1,7 @@
 import { loadEnv } from '@growthpilot/config/env';
 import { describe, expect, it } from 'vitest';
 
-import { apiEnvSchema, authSettings } from './env.js';
+import { apiEnvSchema, authSettings, diagnosticAgentsEnabled } from './env.js';
 
 const base = { DATABASE_URL: 'postgres://a:b@db/x', REDIS_URL: 'redis://redis' };
 const production = { ...base, NODE_ENV: 'production', APP_ORIGINS: 'https://app.example.com' };
@@ -24,6 +24,29 @@ describe('API configuration', () => {
       registrationEnabled: false,
       allowedOrigins: ['https://app.example.com'],
     });
+  });
+
+  it('switches diagnostic agents off in production unless asked', () => {
+    const enabled = (source: Record<string, string>) =>
+      diagnosticAgentsEnabled(loadEnv(apiEnvSchema, source));
+    expect(enabled(base)).toBe(true);
+    expect(enabled(production)).toBe(false);
+    expect(enabled({ ...production, DIAGNOSTIC_AGENTS_ENABLED: 'true' })).toBe(true);
+    expect(enabled({ ...base, DIAGNOSTIC_AGENTS_ENABLED: 'false' })).toBe(false);
+  });
+
+  it('limits how often work is started, with configurable limits', () => {
+    expect(settings(production).limits.runStartsPerTenant).toEqual({
+      perMinute: 30,
+      perDay: 1_000,
+    });
+    expect(
+      settings({ ...production, RUN_STARTS_PER_MINUTE: '5', RUN_STARTS_PER_DAY: '50' }).limits
+        .runStartsPerTenant,
+    ).toEqual({ perMinute: 5, perDay: 50 });
+    expect(() => settings({ ...base, RUN_STARTS_PER_MINUTE: '0' })).toThrow(
+      /RUN_STARTS_PER_MINUTE/,
+    );
   });
 
   it('requires explicit origins in production', () => {

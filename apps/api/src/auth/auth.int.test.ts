@@ -2,8 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   cookiesFrom,
+  CSRF,
   ORIGIN,
   PASSWORD,
+  SESSION,
   startHarness,
   uniqueEmail,
   type Harness,
@@ -110,7 +112,7 @@ describe('sign-in', () => {
       user: { id: userId, email },
       memberships: [],
       activeTenantId: null,
-      csrfToken: cookiesFrom(response.headers)['gp_csrf'],
+      csrfToken: cookiesFrom(response.headers)[CSRF],
     });
     const [session, csrf] = response.headers['set-cookie'] as unknown as string[];
     for (const attribute of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/', 'Expires=']) {
@@ -119,7 +121,7 @@ describe('sign-in', () => {
     expect(csrf).toContain('Secure');
     expect(csrf).not.toContain('HttpOnly');
 
-    const token = cookiesFrom(response.headers)['gp_session'] ?? '';
+    const token = cookiesFrom(response.headers)[SESSION] ?? '';
     expect(token.length).toBeGreaterThanOrEqual(43);
     const stored = await harness.admin.query('select token_hash from sessions where user_id = $1', [
       userId,
@@ -127,6 +129,15 @@ describe('sign-in', () => {
     expect(stored.rows).toEqual([{ token_hash: hashSessionToken(token) }]);
     expect(response.text).not.toContain(token);
     expect(await auditActions(userId)).toEqual(['auth.user_registered', 'auth.login_succeeded']);
+  });
+
+  it('reads the session only from the host-bound cookie name', async () => {
+    const user = await harness.signIn();
+    const token = new RegExp(`${SESSION}=([^;]+)`).exec(user.cookie)?.[1] ?? '';
+    expect(token).not.toBe('');
+    await harness.http().get(ME).set('Cookie', `${SESSION}=${token}`).expect(200);
+    // A sibling subdomain can set this name; it cannot set the prefixed one.
+    await harness.http().get(ME).set('Cookie', `gp_session=${token}`).expect(401);
   });
 
   it('answers a wrong password and an unknown account identically', async () => {
@@ -172,7 +183,7 @@ describe('sign-in', () => {
     await harness
       .http()
       .get(ME)
-      .set('Cookie', `gp_session=${cookiesFrom(again.headers)['gp_session'] ?? ''}`)
+      .set('Cookie', `${SESSION}=${cookiesFrom(again.headers)[SESSION] ?? ''}`)
       .expect(200);
   });
 
@@ -196,7 +207,7 @@ describe('sign-in', () => {
 describe('sessions', () => {
   it.each([
     ['no cookie', ''],
-    ['a made-up token', 'gp_session=not-a-real-token'],
+    ['a made-up token', `${SESSION}=not-a-real-token`],
   ])('requires a valid session (%s)', async (_label, cookie) => {
     const response = await harness.http().get(ME).set('Cookie', cookie).expect(401);
     expect(response.body).toMatchObject({ code: 'UNAUTHENTICATED' });
@@ -239,7 +250,7 @@ describe('sessions', () => {
       .set('X-CSRF-Token', csrf)
       .set('Origin', ORIGIN)
       .expect(204);
-    expect(cookiesFrom(response.headers)).toEqual({ gp_session: '', gp_csrf: '' });
+    expect(cookiesFrom(response.headers)).toEqual({ [SESSION]: '', [CSRF]: '' });
     await harness.http().get(ME).set('Cookie', cookie).expect(401);
     expect(await auditActions(userId)).toContain('auth.logout');
   });
@@ -258,7 +269,7 @@ describe('cross-site request protection', () => {
     await harness
       .http()
       .post(LOGOUT)
-      .set('Cookie', `${mine.cookie.split(';')[0] ?? ''}; gp_csrf=planted`)
+      .set('Cookie', `${mine.cookie.split(';')[0] ?? ''}; ${CSRF}=planted`)
       .set('X-CSRF-Token', 'planted')
       .expect(403);
     await harness.http().get(ME).set('Cookie', mine.cookie).expect(200);

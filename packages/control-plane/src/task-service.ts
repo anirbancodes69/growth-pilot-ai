@@ -17,12 +17,13 @@ import {
   type TenantTransaction,
 } from '@growthpilot/db';
 import {
+  type Clock,
   ConflictError,
+  ForbiddenError,
+  type Logger,
   NotFoundError,
   uuidv7,
   ValidationError,
-  type Clock,
-  type Logger,
 } from '@growthpilot/shared';
 import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 
@@ -79,6 +80,11 @@ export interface TaskServiceDependencies {
   readonly agents: readonly AgentDefinition[];
   readonly clock: Clock;
   readonly logger: Logger;
+  /**
+   * False refuses people who start or retry a system agent. Work that already
+   * runs, and the follow-ups it asks for, are unaffected. Defaults to true.
+   */
+  readonly systemAgentsEnabled?: boolean;
 }
 
 const invalid = (path: string, message: string) =>
@@ -108,7 +114,10 @@ export class TaskService {
           hash: requestHash('POST /tasks', request),
           now: this.dependencies.clock(),
         },
-        async () => toTaskResponse(await this.insertTask(tx, tenantId, request, actor)),
+        async () => {
+          this.assertMayStart(request.agentKey, actor);
+          return toTaskResponse(await this.insertTask(tx, tenantId, request, actor));
+        },
       ),
     );
     if (!replayed) await this.dispatch(tenantId, response.id);
@@ -133,6 +142,7 @@ export class TaskService {
           now: this.dependencies.clock(),
         },
         async () => {
+          this.assertMayStart(kind.rootAgent, actor);
           const runId = await this.insertRun(tx, tenantId, request, actor);
           await this.insertTask(
             tx,
@@ -408,6 +418,7 @@ export class TaskService {
         throw new ConflictError(`A ${task.status} task cannot be retried`);
       }
       const agent = this.agent(task.agentKey);
+      this.assertMayStart(task.agentKey, actor);
       await this.assertEnabled(tx, task.agentKey);
       if (task.workflowRunId) {
         const [run] = await tx
@@ -485,6 +496,16 @@ export class TaskService {
     const agent = this.dependencies.agents.find((candidate) => candidate.key === key);
     if (!agent) throw invalid('agentKey', 'Unknown agent');
     return agent;
+  }
+
+  private assertMayStart(agentKey: string, actor: Actor): void {
+    if (
+      actor.kind === 'user' &&
+      this.dependencies.systemAgentsEnabled === false &&
+      this.agent(agentKey).type === 'system'
+    ) {
+      throw new ForbiddenError('Diagnostic agents are switched off in this environment');
+    }
   }
 
   private async assertEnabled(tx: TenantTransaction, agentKey: string): Promise<void> {

@@ -121,6 +121,10 @@ services:
       # Local development is plain HTTP on the loopback address only.
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
+      DIAGNOSTIC_AGENTS_ENABLED: ${DIAGNOSTIC_AGENTS_ENABLED:-true}
+      # Optional; per tenant (defaults: 30 a minute, 1000 a day).
+      RUN_STARTS_PER_MINUTE: ${RUN_STARTS_PER_MINUTE:-}
+      RUN_STARTS_PER_DAY: ${RUN_STARTS_PER_DAY:-}
       # Used only by `make seed`.
       SEED_EMAIL: ${SEED_EMAIL:-owner@growthpilot.test}
       SEED_PASSWORD: ${SEED_PASSWORD:-growthpilot-local-dev}

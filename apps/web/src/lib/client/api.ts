@@ -39,9 +39,11 @@ const browser: Transport = {
 };
 
 export function csrfToken(cookies: string): string | undefined {
-  for (const part of cookies.split(';')) {
-    const [name, ...value] = part.trim().split('=');
-    if (name === 'gp_csrf') return value.join('=') || undefined;
+  const pairs = cookies.split(';').map((part) => part.trim().split('='));
+  // The prefixed name is the one set over HTTPS; the other, in local development.
+  for (const wanted of ['__Host-gp_csrf', 'gp_csrf']) {
+    const found = pairs.find(([name]) => name === wanted);
+    if (found) return found.slice(1).join('=') || undefined;
   }
   return undefined;
 }

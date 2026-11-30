@@ -2,7 +2,13 @@ import { ROLES, type Role } from '@growthpilot/contracts';
 import { uuidv7 } from '@growthpilot/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { cookiesFrom, startHarness, type Harness, type SignedIn } from '../testing/harness.js';
+import {
+  cookiesFrom,
+  SESSION,
+  startHarness,
+  type Harness,
+  type SignedIn,
+} from '../testing/harness.js';
 
 let harness: Harness;
 
@@ -38,7 +44,7 @@ async function createTenant(user: SignedIn, body: object = { name: 'Acme Softwar
     tenant,
     owner: {
       ...user,
-      cookie: `gp_session=${cookies['gp_session'] ?? ''}`,
+      cookie: `${SESSION}=${cookies[SESSION] ?? ''}`,
       csrf: csrfToken,
       tenantId: response.status === 201 ? tenant.id : '',
     } satisfies Owner,

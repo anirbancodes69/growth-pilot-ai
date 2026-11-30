@@ -151,8 +151,9 @@ services:
       REDIS_URL: redis://redis-test:6379
       # The console, as the test browser addresses it.
       APP_ORIGINS: http://localhost:3000
-      # Closed by default in production; the sign-in test needs it.
+      # Closed by default in production; the tests need accounts and the diagnostic agent.
       REGISTRATION_ENABLED: "true"
+      DIAGNOSTIC_AGENTS_ENABLED: "true"
     depends_on:
       migrate-e2e:
         condition: service_completed_successfully

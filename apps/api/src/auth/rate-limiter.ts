@@ -11,8 +11,8 @@ const TOO_MANY = 'Too many attempts. Try again later.';
 const FAILURE_MEMORY_SECONDS = 24 * 60 * 60;
 
 /**
- * Redis-backed limits for authentication. Fails closed: if Redis is unavailable
- * the request is refused rather than left unlimited.
+ * Redis-backed limits on sign-in, registration and starting work. Fails closed:
+ * if Redis is unavailable the request is refused rather than left unlimited.
  */
 @Injectable()
 export class RateLimiter {
@@ -31,6 +31,28 @@ export class RateLimiter {
     );
     if (Number(count) > limit.max) {
       throw new RateLimitedError(TOO_MANY, { retryAfterMs: Math.max(Number(ttl), 1) * 1_000 });
+    }
+  }
+
+  /**
+   * Counts one request to start work for a tenant (a task, a workflow run or a
+   * manual retry). A refused request does not use up the daily allowance.
+   */
+  async consumeRunStart(tenantId: string): Promise<void> {
+    const { perMinute, perDay } = this.settings.limits.runStartsPerTenant;
+    for (const [window, max, seconds] of [
+      ['minute', perMinute, 60],
+      ['day', perDay, 24 * 60 * 60],
+    ] as const) {
+      const key = this.key(`runs:${window}`, tenantId);
+      const [count, , ttl] = await this.run(
+        this.redis.multi().incr(key).expire(key, seconds, 'NX').ttl(key),
+      );
+      if (Number(count) > max) {
+        throw new RateLimitedError(`This workspace has started too much work this ${window}`, {
+          retryAfterMs: Math.max(Number(ttl), 1) * 1_000,
+        });
+      }
     }
   }
 

@@ -39,7 +39,7 @@ Decision: first-party sessions ([ADR-0016](decisions/0016-first-party-session-au
 |---|---|
 | Passwords | argon2id (Node built-in), 19 MiB / 2 passes / 1 lane, per-password salt, rehashed on sign-in when parameters change; 12–128 characters |
 | Sessions | 256-bit random token, only its SHA-256 stored; idle timeout 12 h, absolute 14 days (configurable); previous session revoked on sign-in; revoked on sign-out |
-| Cookies | `gp_session` `HttpOnly; Secure; SameSite=Lax; Path=/`; `gp_csrf` readable by the web app. `Secure` can be disabled only outside production |
+| Cookies | `__Host-gp_session` `HttpOnly; Secure; SameSite=Lax; Path=/`, no `Domain`; `__Host-gp_csrf` readable by the web app. `Secure` can be disabled only outside production, and then the names lose the prefix; only the current mode’s name is read |
 | CSRF | State-changing requests: `Origin` must be in `APP_ORIGINS` when present, `Sec-Fetch-Site: cross-site` refused, bodies must be JSON; authenticated ones also need `X-CSRF-Token`, **derived from the session token** (so a planted cookie is useless) |
 | Rate limits | Per address: 30 sign-ins / 15 min, 10 registrations / hour. Per account: 5 free failures, then one attempt per delay, doubling from 30 s to a 15 min cap; parallel attempts cannot bypass it. Redis keys are hashed; **fails closed** if Redis is down |
 | Enumeration | Identical response and comparable work for unknown account, wrong password and disabled user |
@@ -49,7 +49,7 @@ Decision: first-party sessions ([ADR-0016](decisions/0016-first-party-session-au
 
 Known limits, to close before tenant #2: registration reveals whether an email is taken (no email
 verification yet); an attacker can delay a victim's sign-in by up to the cap; no password reset or
-change (FR-AUTH-3) and no MFA; consider the `__Host-` cookie prefix. Behind a reverse proxy set
+change (FR-AUTH-3) and no MFA. Behind a reverse proxy set
 `TRUST_PROXY_HOPS`, otherwise all callers share one address limit.
 
 ### Operator console (GP-1.22) — IMPLEMENTED
@@ -153,7 +153,8 @@ the Claude API is limited to what the task needs.
 
 ## 11. Rate limiting, quotas, budgets
 
-API rate limits (§1 of [API_DESIGN.md](API_DESIGN.md)), provider quotas ([INTEGRATIONS.md](INTEGRATIONS.md) §4),
+API rate limits (§1 of [API_DESIGN.md](API_DESIGN.md); sign-in, registration and starting work
+IMPLEMENTED, in Redis, refusing requests while Redis is down), provider quotas ([INTEGRATIONS.md](INTEGRATIONS.md) §4),
 agent and tenant budgets ([COST_MODEL.md](COST_MODEL.md) §5), outbound send caps per campaign/domain/day.
 
 ## 12. Audit logging

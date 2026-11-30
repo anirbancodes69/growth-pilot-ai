@@ -43,6 +43,8 @@ export interface AppDependencies {
   readonly clock?: Clock;
   readonly agents: readonly AgentDefinition[];
   readonly taskQueue: TaskQueue;
+  /** Whether people may start system (diagnostic) agents. */
+  readonly systemAgentsEnabled: boolean;
 }
 
 @Module({})
@@ -56,6 +58,7 @@ export class AppModule {
       agents: dependencies.agents,
       clock,
       logger: dependencies.logger,
+      systemAgentsEnabled: dependencies.systemAgentsEnabled,
     });
     return {
       module: AppModule,

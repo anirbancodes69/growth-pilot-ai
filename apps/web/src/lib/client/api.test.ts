@@ -107,6 +107,7 @@ describe('helpers', () => {
   it('finds the CSRF cookie only under its own name', () => {
     expect(csrfToken('x_gp_csrf=no; gp_csrf=yes')).toBe('yes');
     expect(csrfToken('gp_csrf=')).toBeUndefined();
+    expect(csrfToken('gp_csrf=planted; __Host-gp_csrf=real')).toBe('real');
     expect(csrfToken('')).toBeUndefined();
   });
 
