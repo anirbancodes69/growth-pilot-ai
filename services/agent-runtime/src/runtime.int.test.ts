@@ -3,10 +3,14 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { join } from 'node:path';
 
 import { createSimulatedProvider } from '@growthpilot/agent-sdk';
-import { AGENTS } from '@growthpilot/agents';
+import { AGENTS, SUBSCRIPTIONS } from '@growthpilot/agents';
 import {
   agentQueueName,
+  ApprovalService,
+  createEventQueue,
   createTaskQueue,
+  reconcileTasks,
+  relayEvents,
   syncAgentDefinitions,
   TaskService,
   type TaskQueue,
@@ -83,6 +87,7 @@ async function start(options: Partial<RuntimeOptions> = {}): Promise<AgentRuntim
     database: workerDatabase,
     redisUrl: env.TEST_REDIS_URL,
     agents: AGENTS,
+    subscriptions: SUBSCRIPTIONS,
     models: simulatedModels,
     logger,
     leaseMs: 2_000,
@@ -95,6 +100,13 @@ async function start(options: Partial<RuntimeOptions> = {}): Promise<AgentRuntim
 }
 
 const actor = { kind: 'system', id: 'test' } as const;
+
+const ownerOf = async (tenant: string) =>
+  (
+    await rows<{ user_id: string }>('select user_id from memberships where tenant_id = $1', [
+      tenant,
+    ])
+  )[0]?.user_id ?? '';
 
 async function createRun(input: object): Promise<{ runId: string; taskId: string }> {
   const run = await service.createWorkflowRun(
@@ -178,6 +190,119 @@ describe('running a task', () => {
     expect(await echoCalls(taskId)).toHaveLength(1);
   });
 
+  it.each([
+    ['APPROVED', 'SUCCEEDED'],
+    ['REJECTED', 'CANCELLED'],
+  ] as const)('after a payment is %s the task ends %s', async (outcome, status) => {
+    await start();
+    const { taskId } = await createRun({ message: 'pay', steps: 2, requestApproval: true });
+    await waitForStatus(taskId, 'WAITING_APPROVAL');
+    const approvals = new ApprovalService({
+      database: appDatabase,
+      dispatch: (tenant, id) => service.dispatch(tenant, id),
+      clock: Date.now,
+    });
+    const owner = { userId: await ownerOf(tenantId), role: 'OWNER' } as const;
+    const [pending] = (
+      await approvals.list(tenantId, { status: 'PENDING', limit: 10 }, owner)
+    ).data.filter((approval) => approval.taskId === taskId);
+
+    await approvals.resolve(tenantId, pending?.id ?? '', outcome, 'checked', owner);
+    const done = await waitForStatus(taskId, status);
+
+    // Nothing done before the pause was repeated.
+    expect(await echoCalls(taskId)).toHaveLength(2);
+    if (outcome === 'APPROVED') {
+      expect(done.output).toEqual({ echoed: ['pay (1)', 'pay (2)'], completed: true });
+      expect(done.executions.map((execution) => execution.status)).toEqual([
+        'SUSPENDED',
+        'SUCCEEDED',
+      ]);
+    }
+    const payments = await rows<{ status: string }>(
+      `select c.status from tool_calls c join agent_executions e on e.id = c.execution_id
+        where e.task_id = $1 and c.tool_key = 'diagnostic.simulate_payment'`,
+      [taskId],
+    );
+    expect(payments).toEqual([{ status: outcome === 'APPROVED' ? 'SUCCEEDED' : 'DENIED' }]);
+  });
+
+  it('follows events and task requests until the chain ends', async () => {
+    await start();
+    const system = createDatabase({ connectionString: testDatabase.systemUrl });
+    const events = createEventQueue({ connection: redis, logger, prefix });
+    const { runId } = await createRun({ message: 'chain', followUps: 2, delegations: 1 });
+
+    const finished = await waitFor(
+      async () => {
+        await relayEvents({ discovery: system, database: workerDatabase, queue: events, logger });
+        const run = await service.getWorkflowRun(tenantId, runId);
+        // The first task, two follow-ups from events and one that was requested.
+        return run.tasks.length === 4 && run.status === 'SUCCEEDED' ? run : undefined;
+      },
+      { timeoutMs: 30_000 },
+    );
+    expect(finished.tasks.map((item) => item.status)).toEqual(Array(4).fill('SUCCEEDED'));
+    await events.close();
+    await system.close();
+  });
+
+  it('completes every task after its queues are wiped mid-run', async () => {
+    await start();
+    const created = await Promise.all(
+      Array.from({ length: 7 }, (_, index) =>
+        createRun({ message: `wipe ${String(index)}`, delayMs: 400 }),
+      ),
+    );
+    // Some tasks are running and the rest wait; then everything in Redis goes.
+    await waitFor(async () => {
+      const list = await service.listTasks(tenantId, { status: 'RUNNING', limit: 50 });
+      return list.data.length > 0;
+    });
+    const keys = await redis.keys(`${prefix}:*`);
+    expect(keys.length).toBeGreaterThan(0);
+    await redis.del(...keys);
+
+    const system = createDatabase({ connectionString: testDatabase.systemUrl });
+    const maintenance = { discovery: system, database: workerDatabase, logger };
+    await waitFor(
+      async () => {
+        await reconcileTasks(maintenance, service, { staleMs: 1_000 });
+        const list = await service.listTasks(tenantId, { status: 'SUCCEEDED', limit: 50 });
+        return created.every(({ taskId }) => list.data.some((item) => item.id === taskId));
+      },
+      { timeoutMs: 30_000, intervalMs: 500 },
+    );
+    await system.close();
+  });
+
+  it('stops a run when its budget cannot cover the next model call', async () => {
+    // One micro-USD per output token. A call reserves 2,000 (the agent's output
+    // limit) and the simulated model then reports using 20.
+    const price = { input: 0n, output: 1_000_000n, cacheWrite: 0n, cacheRead: 0n };
+    await start({ prices: { simulated: { rates: price, source: 'ESTIMATED' } } });
+    // Three calls fit; after them, less than one reservation remains.
+    const run = await service.createWorkflowRun(
+      tenantId,
+      { kind: 'diagnostic_run', input: { message: 'poor', steps: 5 }, budgetMicros: '2050' },
+      `key-${uuidv7()}`,
+      actor,
+    );
+    const taskId = run.tasks[0]?.id ?? '';
+    const stopped = await waitForStatus(taskId, 'CANCELLED');
+
+    expect(stopped.lastError).toMatchObject({ name: 'BudgetExhaustedError', retryable: false });
+    const spent = BigInt((await service.getWorkflowRun(tenantId, run.id)).spentMicros);
+    expect(spent).toBe(60n);
+    // Each tool call that was started also finished: nothing was left half done.
+    const calls = await echoCalls(taskId);
+    expect(calls).toHaveLength(3);
+    expect(calls.every((call) => call.status === 'SUCCEEDED')).toBe(true);
+    expect(
+      await rows('select 1 from budget_reservations where tenant_id = $1', [tenantId]),
+    ).toHaveLength(0);
+  });
+
   it('discards a malformed job instead of retrying it forever', async () => {
     await start();
     const raw = new Queue(agentQueueName('system_diagnostic'), { connection: redis, prefix });
@@ -248,7 +373,7 @@ describe('failures', () => {
 
   it('never stores the details of unexpected errors', async () => {
     const leaky: ModelResolver = () => ({
-      model: 'x',
+      model: 'simulated',
       llm: {
         name: 'leaky',
         complete: () => Promise.reject(new Error('connect postgres://u:hunter2@db')),
@@ -268,7 +393,7 @@ describe('failures', () => {
   it('times out an execution and retries it', async () => {
     // A model that never answers.
     const silent: ModelResolver = () => ({
-      model: 'x',
+      model: 'simulated',
       llm: {
         name: 'silent',
         complete: (_request, signal) =>
@@ -288,6 +413,7 @@ describe('failures', () => {
       database: workerDatabase,
       redisUrl: env.TEST_REDIS_URL,
       agents: impatient.map((agent) => ({ ...agent, version: '1.0.1' })),
+      subscriptions: [],
       models: silent,
       logger,
       leaseMs: 2_000,
@@ -321,7 +447,7 @@ describe('approval', () => {
       { id: expect.any(String) as string, status: 'PENDING', action_class: 'FINANCIAL' },
     ]);
 
-    // The approval API arrives in GP-1.19; this performs its effect.
+    // Performs the effect of an approval directly, without the approval service.
     await admin.query(
       "update approvals set status = 'APPROVED', resolved_at = now() where task_id = $1",
       [taskId],

@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@growthpilot/agent-sdk": "workspace:*",
+    "@growthpilot/contracts": "workspace:*",
     "@growthpilot/shared": "workspace:*",
     "zod": "4.6.7"
   },

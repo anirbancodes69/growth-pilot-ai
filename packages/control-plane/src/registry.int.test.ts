@@ -38,7 +38,7 @@ describe('agent registry sync', () => {
   it('is idempotent, even when processes start together', async () => {
     await Promise.all([1, 2, 3].map(() => syncAgentDefinitions(database, [agent])));
     await syncAgentDefinitions(database, [agent]);
-    expect(await versions()).toEqual(['1.0.0']);
+    expect(await versions()).toEqual([agent.version]);
   });
 
   it.each([
@@ -49,14 +49,14 @@ describe('agent registry sync', () => {
     await expect(syncAgentDefinitions(database, [{ ...agent, ...change }])).rejects.toBeInstanceOf(
       AgentVersionConflictError,
     );
-    expect(await versions()).toEqual(['1.0.0']);
+    expect(await versions()).toEqual([agent.version]);
   });
 
   it('records a new version and keeps the old one', async () => {
     await syncAgentDefinitions(database, [
-      { ...agent, version: '1.1.0', description: 'Newer', objectives: ['More'] },
+      { ...agent, version: '9.0.0', description: 'Newer', objectives: ['More'] },
     ]);
-    expect(await versions()).toEqual(['1.0.0', '1.1.0']);
+    expect(await versions()).toEqual([agent.version, '9.0.0']);
     // The previous build can still start alongside the new one.
     await expect(syncAgentDefinitions(database, [agent])).resolves.toBeUndefined();
   });

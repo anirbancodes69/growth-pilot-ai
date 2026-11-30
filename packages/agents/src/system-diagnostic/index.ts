@@ -1,4 +1,12 @@
-import { defineAgent, defineTool, loadPrompt, toolName, type Turn } from '@growthpilot/agent-sdk';
+import {
+  defineAgent,
+  defineTool,
+  loadPrompt,
+  requestTaskTool,
+  toolName,
+  type Turn,
+} from '@growthpilot/agent-sdk';
+import { diagnosticCompletedV1 } from '@growthpilot/contracts';
 import { ExternalServiceError } from '@growthpilot/shared';
 import { z } from 'zod';
 
@@ -15,6 +23,10 @@ const input = z.strictObject({
   fail: z.enum(['none', 'once', 'always', 'refuse']).default('none'),
   /** Also request an action that always needs human approval. */
   requestApproval: z.boolean().default(false),
+  /** Length of a chain of further tasks created by publishing events. */
+  followUps: z.number().int().min(0).max(3).default(0),
+  /** Length of a chain of further tasks requested directly with a tool. */
+  delegations: z.number().int().min(0).max(3).default(0),
 });
 
 const output = z.object({ echoed: z.array(z.string()), completed: z.boolean() });
@@ -70,22 +82,33 @@ const calls = (turns: readonly Turn[], name: string) =>
 export const systemDiagnosticAgent = defineAgent<DiagnosticInput, DiagnosticOutput>({
   key: 'system_diagnostic',
   type: 'system',
-  version: '1.0.0',
+  version: '1.1.0',
   name: 'System diagnostic',
   description: 'Checks that tasks run, pause, recover and report correctly. Does no business work.',
   objectives: ['Verify the agent platform end to end'],
-  instructions: loadPrompt(new URL('../../prompts/system_diagnostic/v1.md', import.meta.url)),
+  instructions: loadPrompt(new URL('../../prompts/system_diagnostic/v2.md', import.meta.url)),
   capabilities: ['diagnostics'],
   input,
   output,
-  tools: [echoTool, simulatePaymentTool],
+  tools: [echoTool, simulatePaymentTool, requestTaskTool],
   memory: { read: ['task'], write: [] },
-  emits: [],
-  mayRequest: [],
+  emits: [diagnosticCompletedV1.eventType],
+  mayRequest: ['system_diagnostic'],
   model: { tier: 'fast', effort: 'low', maxTokensPerTurn: 2_000 },
   limits: { maxTurns: 12, maxToolCalls: 10, timeoutMs: 5 * 60_000, maxCostMicros: 500_000 },
   retry: { maxAttempts: 3, baseDelayMs: 1_000 },
   concurrency: { perTenant: 4, global: 8 },
+  publishes: (input, _output, { taskId }) =>
+    input.followUps > 0
+      ? [
+          {
+            eventType: diagnosticCompletedV1.eventType,
+            schemaVersion: diagnosticCompletedV1.schemaVersion,
+            entityRefs: [{ type: 'task', id: taskId }],
+            payload: { taskId, message: input.message, followUps: input.followUps },
+          },
+        ]
+      : [],
   simulate(request, context) {
     const options = input.parse(context.input);
     if (options.fail === 'refuse') return { stopReason: 'refusal' };
@@ -114,10 +137,25 @@ export const systemDiagnosticAgent = defineAgent<DiagnosticInput, DiagnosticOutp
         toolCalls: [{ name: toolName(simulatePaymentTool.key), input: { amountMicros: 1_000 } }],
       };
     }
+    if (
+      options.delegations > 0 &&
+      calls(request.turns, toolName(requestTaskTool.key)).length === 0
+    ) {
+      const next = { message: options.message, delegations: options.delegations - 1 };
+      return {
+        toolCalls: [
+          {
+            name: toolName(requestTaskTool.key),
+            input: { agentKey: 'system_diagnostic', inputJson: JSON.stringify(next) },
+          },
+        ],
+      };
+    }
     const echoed = request.turns.flatMap((turn) =>
       turn.type === 'tool_results'
         ? turn.results.flatMap((result) => {
             if (result.isError) return [];
+            // Results of other tools do not match the echo schema and are skipped.
             const parsed = echoTool.output.safeParse(JSON.parse(result.content));
             return parsed.success ? [parsed.data.text] : [];
           })

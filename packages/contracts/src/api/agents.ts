@@ -23,6 +23,9 @@ export const agentResponseSchema = z.object({
     dailyBudgetMicros: microsSchema.nullable(),
     disabledTools: z.array(toolKey),
     pinnedVersion: semver.nullable(),
+    /** Set while the agent takes no new work; its tasks wait. */
+    pausedAt: timestampSchema.nullable().optional(),
+    pausedReason: z.string().nullable().optional(),
   }),
 });
 
@@ -47,6 +50,8 @@ export const updateAgentConfigRequestSchema = z
     /** Replaces the list of tools this tenant has switched off. */
     disabledTools: z.array(toolKey).max(100).optional(),
     pinnedVersion: semver.nullable().optional(),
+    /** `false` resumes an agent that was paused, automatically or by a person. */
+    paused: z.boolean().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, { error: 'Provide at least one field' });
 

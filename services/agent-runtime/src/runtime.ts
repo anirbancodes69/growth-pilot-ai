@@ -1,9 +1,16 @@
-import type { AgentDefinition } from '@growthpilot/agent-sdk';
+import type { AgentDefinition, Subscription } from '@growthpilot/agent-sdk';
 import {
   agentQueueName,
   createTaskQueue,
+  EVENT_QUEUE,
+  Meter,
+  PRICE_BOOK,
+  routeEvent,
   syncAgentDefinitions,
+  TaskService,
   ToolGateway,
+  type EventJob,
+  type PriceBook,
   type TaskJob,
 } from '@growthpilot/control-plane';
 import type { Database } from '@growthpilot/db';
@@ -18,12 +25,18 @@ import type { ModelResolver } from './models.js';
 const INFRASTRUCTURE_RETRY_MS = 5_000;
 /** Queue contents are input like any other: validated before use. */
 const jobSchema = z.object({ tenantId: z.uuid(), taskId: z.uuid() });
+const eventJobSchema = z.object({ tenantId: z.uuid(), eventId: z.uuid() });
+const EVENT_CONCURRENCY = 8;
 
 export interface RuntimeOptions {
   readonly database: Database;
   readonly redisUrl: string;
   readonly agents: readonly AgentDefinition[];
+  /** Which events create which tasks. */
+  readonly subscriptions: readonly Subscription[];
   readonly models: ModelResolver;
+  /** What model calls cost; the published price list when unset. */
+  readonly prices?: PriceBook;
   readonly logger: Logger;
   readonly leaseMs: number;
   readonly externalCommunicationEnabled: boolean;
@@ -67,20 +80,29 @@ export async function startRuntime(options: RuntimeOptions): Promise<AgentRuntim
   }
   const prefix = options.queuePrefix ? { prefix: options.queuePrefix } : {};
   const queue = createTaskQueue({ connection: producer, logger, ...prefix });
+  const tasks = new TaskService({
+    database,
+    queue,
+    agents: options.agents,
+    clock: systemClock,
+    logger,
+  });
   const executor = new TaskExecutor({
     database,
     gateway: new ToolGateway({
       database,
       externalCommunicationEnabled: options.externalCommunicationEnabled,
       clock: systemClock,
+      tasks,
     }),
     models: options.models,
+    meter: new Meter({ database, prices: options.prices ?? PRICE_BOOK, logger }),
     workerId,
     leaseMs,
     logger,
   });
 
-  const workers = serving.map((agent) => {
+  const workers: Pick<Worker, 'name' | 'close' | 'waitUntilReady'>[] = serving.map((agent) => {
     const process = async (job: Job<TaskJob>, token?: string): Promise<void> => {
       const later = async (delayMs: number): Promise<never> => {
         await job.moveToDelayed(Date.now() + delayMs, token);
@@ -131,6 +153,26 @@ export async function startRuntime(options: RuntimeOptions): Promise<AgentRuntim
     });
     return worker;
   });
+
+  const router = new Worker<EventJob>(
+    EVENT_QUEUE,
+    async (job) => {
+      const data = eventJobSchema.safeParse(job.data);
+      if (!data.success) {
+        logger.error({ queue: job.queueName, jobId: job.id }, 'discarding a malformed job');
+        return;
+      }
+      await routeEvent(
+        { database, tasks, subscriptions: options.subscriptions, logger },
+        data.data,
+      );
+    },
+    { connection, ...prefix, concurrency: EVENT_CONCURRENCY },
+  );
+  router.on('error', (error) => {
+    logger.warn({ err: error, queue: EVENT_QUEUE }, 'queue worker error');
+  });
+  workers.push(router);
 
   await Promise.all(workers.map((worker) => worker.waitUntilReady()));
   const queues = workers.map((worker) => worker.name);

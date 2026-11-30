@@ -59,6 +59,9 @@ export const prospectingAgent = defineAgent({
 });
 ```
 
+An agent with a `mayRequest` list also lists the `tasks.request` tool. `publishes(input, output)`
+returns the events a successful task announces; each type must be in `emits`.
+
 | Required attribute (from requirements) | Where it lives |
 |---|---|
 | Unique identity, type, version | `key`, `type`, `version` → `agents`, `agent_versions` |
@@ -140,8 +143,9 @@ run or is still within its freshness window.
 
 **Runtime configuration:** `LLM_PROVIDER=simulated` (default outside production, where it must be
 chosen explicitly) runs only agents that define a simulation. `anthropic` requires
-`ANTHROPIC_API_KEY` and uses the tier model IDs. **Spending limits are not enforced until GP-1.20**;
-turn, tool-call and time limits are.
+`ANTHROPIC_API_KEY` and uses the tier model IDs. Every call is metered against the
+budgets ([COST_MODEL.md](COST_MODEL.md) §5), and each configured model needs a price; turn,
+tool-call and time limits also apply.
 
 ## 4. Tools
 

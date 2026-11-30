@@ -48,10 +48,16 @@ describe('growthpilot_worker', () => {
     'select * from memberships',
     'select * from idempotency_keys',
     "insert into users (id, email, password_hash) values (gen_random_uuid(), 'x@y.z', 'h')",
-    "update approvals set status = 'APPROVED', resolved_at = now()",
+    'update approvals set resolved_by = null',
+    "update approvals set decision_reason = 'because'",
+    "update schedules set cron = '* * * * *'",
+    "update schedules set target_input = '{}'",
     'delete from approvals',
     'update tenants set default_autonomy_level = 3',
     'update tenant_agent_configs set enabled = true',
+    'update tenant_agent_configs set resumed_at = now()',
+    'update tenant_agent_configs set daily_budget_micros = null',
+    'delete from tenant_agent_configs',
     "update tasks set input = '{}'",
     'update tasks set tenant_id = tenant_id',
     'update workflow_runs set budget_micros = 999999999',
@@ -105,6 +111,106 @@ describe('growthpilot_worker', () => {
 
   it('cannot record an audit entry as a person', async () => {
     expect(await asTenant(audit('user'))).toBe(DENIED);
+  });
+
+  const newTask = (overrides: { parent?: string; createdBy?: string; status?: string }) => {
+    const parent = overrides.parent ?? `'${tenant.taskId}'`;
+    return `with new as (select gen_random_uuid() as id)
+      insert into tasks (id, tenant_id, agent_key, input, parent_task_id, root_task_id, depth,
+        max_attempts, created_by_kind, status)
+      select id, '${tenant.tenantId}', '${tenant.agentKey}', '{}', ${parent},
+        case when ${parent} is null then id else '${tenant.taskId}'::uuid end,
+        case when ${parent} is null then 0 else 1 end, 3,
+        '${overrides.createdBy ?? 'agent'}', '${overrides.status ?? 'PENDING'}' from new`;
+  };
+
+  it('may add a follow-up to an existing task', async () => {
+    expect(await asTenant(newTask({}))).toBe(1);
+  });
+
+  it('may start a scheduled task', async () => {
+    expect(await asTenant(newTask({ parent: 'null', createdBy: 'system' }))).toBe(1);
+  });
+
+  it.each([
+    ['an agent’s task with no parent', { parent: 'null' }],
+    ['a task in a person’s name', { createdBy: 'user' }],
+    ['a task that has already succeeded', { status: 'SUCCEEDED' }],
+  ])('cannot add %s', async (_label, overrides) => {
+    expect(await asTenant(newTask(overrides))).toBe(DENIED);
+  });
+
+  const newRun = (columns: string, values: string) =>
+    `insert into workflow_runs (id, tenant_id, kind, input, budget_micros${columns})
+     values (gen_random_uuid(), '${tenant.tenantId}', 'x', '{}', 1${values})`;
+
+  it('may start a new workflow run', async () => {
+    expect(await asTenant(newRun('', ''))).toBe(1);
+  });
+
+  it.each([
+    ['already spent from', ', spent_micros', ', 5'],
+    ['already succeeded', ', status', ", 'SUCCEEDED'"],
+  ])('cannot create a run that is %s', async (_label, columns, values) => {
+    expect(await asTenant(newRun(columns, values))).toBe(DENIED);
+  });
+
+  it('may move a schedule on', async () => {
+    expect(await asTenant('update schedules set next_run_at = now(), enabled = false')).toBe(1);
+  });
+
+  const settle = (status: string) =>
+    `update approvals set status = '${status}', resolved_at = now()`;
+
+  it.each(['APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED'])(
+    'cannot mark an approval %s before its time has passed',
+    async (status) => {
+      // The row is invisible to the update, so nothing changes.
+      expect(await asTenant(settle(status))).toBe(0);
+    },
+  );
+
+  describe('with an approval past its time', () => {
+    beforeAll(async () => {
+      await admin.query(
+        `update approvals set requested_at = now() - interval '8 days',
+           expires_at = now() - interval '1 day' where tenant_id = $1`,
+        [tenant.tenantId],
+      );
+    });
+
+    it('may expire it', async () => {
+      expect(await asTenant(settle('EXPIRED'))).toBe(1);
+    });
+
+    it.each(['APPROVED', 'REJECTED', 'CANCELLED'])('cannot mark it %s', async (status) => {
+      expect(await asTenant(settle(status))).toBe(DENIED);
+    });
+  });
+
+  it('may pause an agent, but never resume one', async () => {
+    expect(await asTenant('update tenant_agent_configs set paused_at = now()')).toBe(1);
+    expect(await asTenant('update tenant_agent_configs set paused_at = null')).toBe(DENIED);
+  });
+
+  const newConfig = (columns: string, values: string) =>
+    `insert into tenant_agent_configs (tenant_id, agent_key${columns})
+     values ('${tenant.tenantId}', 'another_agent'${values})`;
+
+  it('may record a pause for an agent without settings', async () => {
+    await admin.query(
+      `insert into agents (key, type, name, description)
+       values ('another_agent', 'system', 'A', 'A') on conflict do nothing`,
+    );
+    expect(await asTenant(newConfig(', paused_at', ', now()'))).toBe(1);
+  });
+
+  it.each([
+    ['no pause', '', ''],
+    ['a budget', ', paused_at, daily_budget_micros', ', now(), 5'],
+    ['an autonomy level', ', paused_at, autonomy_level', ', now(), 3'],
+  ])('cannot add settings with %s', async (_label, columns, values) => {
+    expect(await asTenant(newConfig(columns, values))).toBe(DENIED);
   });
 
   it('still sees only the current tenant', async () => {

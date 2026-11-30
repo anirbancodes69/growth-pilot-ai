@@ -1,15 +1,19 @@
 import { runAgentLoop, type AgentDefinition, type Turn } from '@growthpilot/agent-sdk';
 import type { ToolGateway } from '@growthpilot/control-plane';
 import {
+  activeTraceIds,
   claimTask,
   endExecution,
   heartbeat,
   LeaseLostError,
   loadHistory,
   recordStep,
+  setExecutionTrace,
+  withSpan,
   type ClaimedTask,
   type Ended,
   type Ending,
+  type Meter,
 } from '@growthpilot/control-plane';
 import type { Database } from '@growthpilot/db';
 import { InternalError, TimeoutError, type Logger } from '@growthpilot/shared';
@@ -24,6 +28,8 @@ export interface ExecutorDependencies {
   readonly database: Database;
   readonly gateway: ToolGateway;
   readonly models: ModelResolver;
+  /** Limits and records what model calls cost. */
+  readonly meter: Meter;
   readonly workerId: string;
   readonly leaseMs: number;
   readonly logger: Logger;
@@ -61,7 +67,35 @@ export class TaskExecutor {
       this.dependencies.logger.info({ ...job, reason: claim.reason }, 'task skipped');
       return { kind: 'done', status: 'SKIPPED' };
     }
-    return this.runClaimed(claim.task, agent);
+    const { task } = claim;
+    return withSpan(
+      'agent.execution',
+      {
+        parent: task.traceContext,
+        attributes: {
+          'growthpilot.tenant_id': task.tenantId,
+          'growthpilot.task_id': task.taskId,
+          'growthpilot.execution_id': task.executionId,
+          'growthpilot.agent': agent.key,
+          'growthpilot.agent_version': agent.version,
+          'growthpilot.attempt': task.attempt,
+        },
+      },
+      async (span) => {
+        const ids = activeTraceIds();
+        if (ids) {
+          await setExecutionTrace(database, task, ids.traceId).catch((error: unknown) => {
+            this.dependencies.logger.warn({ err: error }, 'could not record the trace ID');
+          });
+        }
+        const outcome = await this.runClaimed(task, agent);
+        span.setAttribute(
+          'growthpilot.outcome',
+          outcome.kind === 'done' ? outcome.status : outcome.kind,
+        );
+        return outcome;
+      },
+    );
   }
 
   private async runClaimed(task: ClaimedTask, agent: AgentDefinition): Promise<ExecutionOutcome> {
@@ -146,7 +180,18 @@ export class TaskExecutor {
       throw new InternalError('The stored task input no longer matches the agent’s schema');
     }
     const history: Turn[] = await loadHistory(database, task);
-    const { llm, model } = models(agent, { input: input.data, attempt: task.attempt });
+    const choice = models(agent, { input: input.data, attempt: task.attempt });
+    const { model } = choice;
+    const llm = this.dependencies.meter.wrap(choice.llm, {
+      tenantId: task.tenantId,
+      taskId: task.taskId,
+      rootTaskId: task.rootTaskId,
+      executionId: task.executionId,
+      workflowRunId: task.workflowRunId,
+      agentKey: agent.key,
+      executionLimitMicros: BigInt(agent.limits.maxCostMicros),
+      executionTimeoutMs: agent.limits.timeoutMs,
+    });
 
     let stepNo = 0;
     let lastRecorded = performance.now();
@@ -167,6 +212,7 @@ export class TaskExecutor {
             tenantId: task.tenantId,
             executionId: task.executionId,
             workflowRunId: task.workflowRunId,
+            rootTaskId: task.rootTaskId,
             agent,
             lease: task.lease,
             signal,

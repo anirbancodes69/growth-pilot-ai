@@ -2,6 +2,7 @@ import {
   ACTION_CLASSES,
   ACTOR_KINDS,
   APPROVAL_STATUSES,
+  ENTITY_TYPES,
   EVENT_CONSUMPTION_STATUSES,
   EXECUTION_STATUSES,
   EXECUTION_STEP_KINDS,
@@ -94,10 +95,17 @@ export const tasks = pgTable(
     nextAttemptAt: timestampColumn('next_attempt_at'),
     leaseOwner: text('lease_owner'),
     leaseExpiresAt: timestampColumn('lease_expires_at'),
+    /** When the task was last handed to its queue; the reconciler looks for old ones. */
+    dispatchedAt: timestampColumn('dispatched_at'),
     cancelRequestedAt: timestampColumn('cancel_requested_at'),
     lastError: jsonb('last_error'),
     createdByKind: text('created_by_kind', { enum: ACTOR_KINDS }).notNull(),
     createdById: text('created_by_id'),
+    /** What the task is about; the same agent never handles it twice in one chain. */
+    primaryEntityType: text('primary_entity_type', { enum: ENTITY_TYPES }),
+    primaryEntityId: uuid('primary_entity_id'),
+    /** W3C trace context of whatever created the task. */
+    traceContext: text('trace_context'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -133,6 +141,11 @@ export const tasks = pgTable(
     index('ix_tasks_tenant_parent').on(t.tenantId, t.parentTaskId),
     index('ix_tasks_tenant_root').on(t.tenantId, t.rootTaskId),
     check('ck_tasks_status', oneOf(t.status, TASK_STATUSES)),
+    check('ck_tasks_entity_type', oneOf(t.primaryEntityType, ENTITY_TYPES)),
+    check(
+      'ck_tasks_entity_complete',
+      sql`(${t.primaryEntityType} IS NULL) = (${t.primaryEntityId} IS NULL)`,
+    ),
     check('ck_tasks_created_by_kind', oneOf(t.createdByKind, ACTOR_KINDS)),
     check('ck_tasks_attempts', sql`${t.attemptCount} >= 0 AND ${t.maxAttempts} >= 1`),
     // A root task has depth 0 and is its own root; a child has a greater depth.
@@ -362,6 +375,7 @@ export const events = pgTable(
     occurredAt: timestampColumn('occurred_at').notNull(),
     /** The only column the application may change. */
     publishedAt: timestampColumn('published_at'),
+    traceContext: text('trace_context'),
   },
   (t) => [
     unique('uq_events_tenant_id').on(t.tenantId, t.id),
@@ -437,6 +451,42 @@ export const usageRecords = pgTable(
       'ck_usage_records_amounts',
       sql`${t.quantity} >= 0 AND ${t.pricePerMillionMicros} >= 0 AND ${t.costMicros} >= 0`,
     ),
+  ],
+);
+
+/**
+ * Money set aside for model calls in progress, so that concurrent calls cannot
+ * together exceed a budget. Removed when the call's cost is recorded.
+ */
+export const budgetReservations = pgTable(
+  'budget_reservations',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    executionId: uuid('execution_id').notNull(),
+    workflowRunId: uuid('workflow_run_id'),
+    agentKey: text('agent_key')
+      .notNull()
+      .references(() => agents.key),
+    amountMicros: micros('amount_micros').notNull(),
+    createdAt: createdAt(),
+    /** A reservation left by a crashed process stops counting after this. */
+    expiresAt: timestampColumn('expires_at').notNull(),
+  },
+  (t) => [
+    unique('uq_budget_reservations_tenant_id').on(t.tenantId, t.id),
+    foreignKey({
+      name: 'fk_budget_reservations_execution',
+      columns: [t.tenantId, t.executionId],
+      foreignColumns: [agentExecutions.tenantId, agentExecutions.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'fk_budget_reservations_workflow_run',
+      columns: [t.tenantId, t.workflowRunId],
+      foreignColumns: [workflowRuns.tenantId, workflowRuns.id],
+    }).onDelete('cascade'),
+    index('ix_budget_reservations_tenant').on(t.tenantId, t.expiresAt),
+    check('ck_budget_reservations_amount', sql`${t.amountMicros} >= 0`),
   ],
 );
 

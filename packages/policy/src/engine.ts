@@ -1,7 +1,7 @@
 import { ACTION_CLASSES, type ActionClass, type PolicyDecisionKind } from '@growthpilot/contracts';
 
 /** Recorded on every decision. Bump when any rule changes (docs/AUTONOMY_POLICY.md §5). */
-export const POLICY_VERSION = '1.0.0';
+export const POLICY_VERSION = '1.1.0';
 
 export type AutonomyLevel = 1 | 2 | 3;
 export type Jurisdiction = 'ALLOWED' | 'APPROVAL_REQUIRED' | 'PROHIBITED' | 'UNKNOWN';
@@ -27,6 +27,12 @@ export interface PolicyFacts {
     readonly doNotContact: boolean;
     readonly jurisdiction: Jurisdiction;
   };
+  /** About asking another agent for work; null for every other action. */
+  readonly delegation: {
+    /** The target is one this agent may ask, and the chain is still wanted. */
+    readonly allowed: boolean;
+    readonly targetEnabled: boolean;
+  } | null;
   readonly loopGuardTripped: boolean;
   readonly rateLimited: boolean;
   /** Money left for this work; null when no budget applies. */
@@ -93,6 +99,16 @@ const RULES: readonly Rule[] = [
   deny('integrity.tool_allowed', 'TOOL_NOT_ALLOWED', ({ facts }) => !facts.toolAllowed),
   deny('integrity.tool_enabled', 'TOOL_DISABLED', ({ facts }) => !facts.toolEnabled),
   deny('integrity.resource', 'CROSS_TENANT_RESOURCE', ({ facts }) => !facts.resourceInTenant),
+  deny(
+    'integrity.delegation',
+    'TASK_REQUEST_NOT_ALLOWED',
+    ({ facts }) => facts.delegation !== null && !facts.delegation.allowed,
+  ),
+  deny(
+    'integrity.delegation_target',
+    'TARGET_AGENT_DISABLED',
+    ({ facts }) => facts.delegation !== null && !facts.delegation.targetEnabled,
+  ),
   // 2. Global switches
   deny(
     'switch.external_communication',

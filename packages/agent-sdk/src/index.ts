@@ -9,6 +9,13 @@ export {
   type SimulationContext,
 } from './agent.js';
 export * from './errors.js';
+export {
+  defineSubscription,
+  type EntityRef,
+  type EventDraft,
+  type Subscription,
+  type TaskFromEvent,
+} from './events.js';
 export { createAnthropicProvider, type AnthropicProviderOptions } from './llm/anthropic.js';
 export { createFakeProvider, fakeTurn, type FakeReply, type FakeScript } from './llm/fake.js';
 export { createSimulatedProvider } from './llm/simulated.js';
@@ -20,6 +27,12 @@ export {
   type LoopResult,
   type ToolOutcome,
 } from './loop.js';
+export {
+  REQUEST_TASK_TOOL_KEY,
+  requestTaskInputSchema,
+  requestTaskTool,
+  type RequestTaskInput,
+} from './platform-tools.js';
 export { loadPrompt, promptFromText, sha256, type Prompt } from './prompt.js';
 export { structuredOutputSchema, toolInputSchema, type JsonSchema } from './schema.js';
 export { defineTool, isReadOnly, toolName, type Tool, type ToolContext } from './tools.js';

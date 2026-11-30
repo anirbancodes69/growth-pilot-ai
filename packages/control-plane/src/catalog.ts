@@ -57,6 +57,8 @@ async function describe(
       dailyBudgetMicros: config?.dailyBudgetMicros?.toString() ?? null,
       disabledTools: config?.toolOverrides.disabled ?? [],
       pinnedVersion: config?.pinnedVersion ?? null,
+      pausedAt: config?.pausedAt?.toISOString() ?? null,
+      pausedReason: config?.pausedReason ?? null,
     },
   };
 }
@@ -145,6 +147,11 @@ export function updateAgentConfig(
 
     const { enabled, autonomyLevel, dailyBudgetMicros, disabledTools, pinnedVersion } = change;
     const values = {
+      ...(change.paused === undefined
+        ? {}
+        : change.paused
+          ? { pausedAt: new Date(), pausedReason: 'Paused by a person' }
+          : { pausedAt: null, pausedReason: null, resumedAt: new Date() }),
       ...(enabled === undefined ? {} : { enabled }),
       ...(autonomyLevel === undefined ? {} : { autonomyLevel }),
       ...(dailyBudgetMicros === undefined

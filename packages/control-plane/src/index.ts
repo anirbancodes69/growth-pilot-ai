@@ -10,13 +10,60 @@ export {
 } from './queue.js';
 export { refreshRunStatus } from './run-status.js';
 export {
-  MAX_TASK_DEPTH,
   TaskService,
   WORKFLOW_KINDS,
   type Actor,
+  type FollowUpTask,
   type NewTask,
+  type ScheduleTarget,
   type TaskServiceDependencies,
 } from './task-service.js';
+export { assessFollowUp, MAX_CHAIN_TASKS, MAX_TASK_DEPTH, type FollowUp } from './task-guards.js';
+export {
+  ApprovalService,
+  approvalPayloadHash,
+  settleApproval,
+  type ApprovalOutcome,
+  type ApprovalServiceDependencies,
+  type Settlement,
+  type SettleResult,
+  type Viewer,
+} from './approvals.js';
+export { appendEvent, APPROVAL_PRODUCER, type AppendEvent, type EventProducer } from './events.js';
+export {
+  createEventQueue,
+  EVENT_QUEUE,
+  MAX_EVENT_ATTEMPTS,
+  type EventJob,
+  type EventQueue,
+} from './event-queue.js';
+export { relayEvents, type RelayDependencies } from './relay.js';
+export { ROUTER_CONSUMER, routeEvent, type RouterDependencies } from './router.js';
+export {
+  expireApprovals,
+  purgeExpired,
+  reapExpiredLeases,
+  reconcileEvents,
+  reconcileTasks,
+  unpublishedBefore,
+  type Maintenance,
+} from './maintenance.js';
+export { nextRun, runDueSchedules } from './schedules.js';
+export { Meter, estimateInputTokens, type MeterDependencies, type MeterScope } from './metering.js';
+export {
+  costOf,
+  hasPrice,
+  PRICE_BOOK,
+  worstCaseCost,
+  type Cost,
+  type CostLine,
+  type ModelPrice,
+  type PriceBook,
+  type Rates,
+} from './pricing.js';
+export { summarizeUsage } from './usage.js';
+export { agentHealth, ALERT_THRESHOLDS, pauseFailingAgents, queueHealth } from './monitoring.js';
+export { activeTraceIds, currentTraceparent, withSpan, type SpanOptions } from './tracing.js';
 export { canTransition, FINISHED_STATUSES, isFinished, TASK_TRANSITIONS } from './task-state.js';
 export { assertLease, LeaseLostError, type Lease } from './lease.js';
 export {
@@ -35,6 +82,7 @@ export {
   heartbeat,
   loadHistory,
   recordStep,
+  setExecutionTrace,
   type ClaimedTask,
   type ClaimRequest,
   type ClaimResult,

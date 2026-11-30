@@ -2,7 +2,15 @@ import Anthropic from '@anthropic-ai/sdk';
 import { ExternalServiceError, RateLimitedError, TimeoutError } from '@growthpilot/shared';
 
 import { ModelRequestError } from '../errors.js';
-import type { AssistantTurn, CompletionRequest, LlmProvider, StopReason, Turn } from './types.js';
+import type {
+  AssistantTurn,
+  Attempt,
+  CompletionRequest,
+  LlmProvider,
+  StopReason,
+  Turn,
+  Usage,
+} from './types.js';
 
 type BetaParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
 type BetaMessage = Anthropic.Beta.Messages.BetaMessage;
@@ -91,10 +99,59 @@ const STOP_REASONS: Partial<Record<string, StopReason>> = {
   refusal: 'refusal',
 };
 
+/** Refusal categories billed even when nothing was produced (verified 2026-11-30). */
+const BILLED_EMPTY_REFUSALS: ReadonlySet<string> = new Set([
+  'bio',
+  'frontier_llm',
+  'reasoning_extraction',
+]);
+
+const toUsage = (usage: {
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_input_tokens?: number | null;
+  cache_creation_input_tokens?: number | null;
+}): Usage => ({
+  inputTokens: usage.input_tokens,
+  outputTokens: usage.output_tokens,
+  cacheReadTokens: usage.cache_read_input_tokens ?? 0,
+  cacheWriteTokens: usage.cache_creation_input_tokens ?? 0,
+});
+
+/**
+ * The model calls to be paid for. `usage.iterations` records each attempt of a
+ * fallback; an attempt that declined before producing anything is billed only
+ * for some refusal categories. When the category cannot be told, it is counted.
+ */
+function billedAttempts(message: BetaMessage): Attempt[] | undefined {
+  const attempts = (message.usage.iterations ?? []).flatMap((iteration) =>
+    iteration.type === 'message' || iteration.type === 'fallback_message' ? [iteration] : [],
+  );
+  const refused = message.stop_reason === 'refusal';
+  if (attempts.length === 0) {
+    if (!refused || message.usage.output_tokens > 0) return undefined;
+    const category = message.stop_details?.category ?? null;
+    return category !== null && BILLED_EMPTY_REFUSALS.has(category) ? undefined : [];
+  }
+  const handovers = message.content.flatMap((block) => (block.type === 'fallback' ? [block] : []));
+  return attempts.flatMap((attempt, index) => {
+    const model = attempt.model ?? message.model;
+    const billed = { model, usage: toUsage(attempt) };
+    const last = index === attempts.length - 1;
+    if (attempt.output_tokens > 0 || (last && !refused)) return [billed];
+    const category = last
+      ? (message.stop_details?.category ?? null)
+      : handovers[index]?.trigger.category;
+    if (category === undefined) return [billed];
+    return category !== null && BILLED_EMPTY_REFUSALS.has(category) ? [billed] : [];
+  });
+}
+
 export function toTurn(message: BetaMessage): AssistantTurn {
   // After a fallback, text before the switch belongs to the model that declined.
   const switched = message.content.findLastIndex((block) => block.type === 'fallback');
   const answer = message.content.slice(switched + 1);
+  const billing = billedAttempts(message);
   return {
     type: 'assistant',
     content: JSON.stringify(message.content),
@@ -104,12 +161,8 @@ export function toTurn(message: BetaMessage): AssistantTurn {
     ),
     stopReason: STOP_REASONS[message.stop_reason ?? ''] ?? 'other',
     model: message.model,
-    usage: {
-      inputTokens: message.usage.input_tokens,
-      outputTokens: message.usage.output_tokens,
-      cacheReadTokens: message.usage.cache_read_input_tokens ?? 0,
-      cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
-    },
+    usage: toUsage(message.usage),
+    ...(billing === undefined ? {} : { billing }),
     ...(message.stop_reason === 'refusal'
       ? { refusalCategory: message.stop_details?.category ?? null }
       : {}),

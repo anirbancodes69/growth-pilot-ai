@@ -1,6 +1,6 @@
 # GrowthPilot AI — Agent Memory Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Authoritative for:** memory categories, storage, retrieval, retention, access
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** DOCUMENTED, except the retention noted in §4 · **Authoritative for:** memory categories, storage, retrieval, retention, access
 
 Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [SECURITY.md](SECURITY.md) · [ADR-0004](decisions/0004-postgresql-system-of-record.md)
 
@@ -46,8 +46,10 @@ query → metadata filters (tenant via RLS, agent, kind, recency) → candidate 
 
 ## 4. Retention & deletion
 
-- Retention jobs run in the scheduler nightly; each category's policy is configuration with the
-  defaults above, overridable per tenant only toward *shorter* retention (Phase 6).
+- Retention jobs run in the scheduler (hourly). **As built (GP-1.18):** execution steps of succeeded
+  or cancelled tasks (`EXECUTION_STEP_RETENTION_DAYS`, default 90, minimum 30; purged, not
+  summarised), expired idempotency keys and dead sessions. Other periods await OD-013; per-tenant
+  overrides toward *shorter* retention arrive in Phase 6.
 - Data-subject erasure: deleting a contact cascades to messages/interaction rows, nulls PII in
   evidence excerpts referencing them, and deletes their memory/embedding rows; audit logs keep the
   action with the subject pseudonymised.

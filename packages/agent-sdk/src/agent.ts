@@ -1,8 +1,10 @@
 import { agentKeySchema, type AGENT_TYPES } from '@growthpilot/contracts';
 import { z } from 'zod';
 
+import type { EventDraft } from './events.js';
 import type { FakeReply } from './llm/fake.js';
 import type { CompletionRequest, Effort } from './llm/types.js';
+import { REQUEST_TASK_TOOL_KEY } from './platform-tools.js';
 import { sha256, type Prompt } from './prompt.js';
 import { structuredOutputSchema, toolInputSchema, type JsonSchema } from './schema.js';
 import { toolName, type Tool } from './tools.js';
@@ -48,6 +50,15 @@ export interface AgentDefinition<TInput = unknown, TOutput = unknown> {
   readonly retry: { readonly maxAttempts: number; readonly baseDelayMs: number };
   readonly concurrency: { readonly perTenant: number; readonly global: number };
   /**
+   * The events a successful task announces. Recorded in the same transaction as
+   * the success; every type must be listed in `emits`.
+   */
+  publishes?(
+    input: TInput,
+    output: TOutput,
+    context: { readonly taskId: string },
+  ): readonly EventDraft[];
+  /**
    * Scripted behaviour used when no model is configured. Only system agents may
    * have one, so business results can never be fabricated.
    */
@@ -87,6 +98,14 @@ export function defineAgent<TInput, TOutput>(
   const keys = definition.tools.map((tool) => tool.key);
   if (new Set(keys).size !== keys.length) {
     throw new TypeError(`Invalid agent ${definition.key}: duplicate tools`);
+  }
+  if (keys.includes(REQUEST_TASK_TOOL_KEY) !== definition.mayRequest.length > 0) {
+    throw new TypeError(
+      `Invalid agent ${definition.key}: ${REQUEST_TASK_TOOL_KEY} and mayRequest go together`,
+    );
+  }
+  if (definition.publishes && definition.emits.length === 0) {
+    throw new TypeError(`Invalid agent ${definition.key}: publishes events but declares none`);
   }
   if (definition.simulate && definition.type !== 'system') {
     throw new TypeError(`Invalid agent ${definition.key}: only system agents may be simulated`);

@@ -34,4 +34,11 @@ to the API and read-only roles. The API keeps `growthpilot_app`.
   audit entry as a person.
 − This does not constrain arbitrary code execution inside the worker, where the policy engine runs.
 − Each new table needs an explicit worker grant if workers use it (tests list what they may not do).
-− Cross-tenant reads for the scheduler remain to be decided (GP-1.17).
+− Cross-tenant reads for the scheduler use a separate role ([ADR-0020](0020-system-role-for-cross-tenant-discovery.md)).
+
+**Later changes.** GP-1.17 lets workers add unstarted follow-up tasks of existing tasks (restrictive
+insert policy), because event routing and task requests run in the runtime. GP-1.18 lets them expire
+an overdue approval (a restrictive update policy still forbids approving or rejecting), move a
+schedule on, and create root tasks and workflow runs for schedules (`created_by_kind = 'system'`).
+A compromised worker could therefore start new work with a budget of its choosing; tenant budgets
+are the backstop.

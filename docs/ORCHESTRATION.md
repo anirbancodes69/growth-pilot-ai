@@ -1,6 +1,6 @@
 # GrowthPilot AI — Orchestration & Coordination
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** task dispatch and agent runtime IMPLEMENTED (GP-1.14–1.16); events, subscriptions and scheduler DOCUMENTED · **Authoritative for:** task dispatch, event routing, collaboration rules, idempotency, loop prevention, budgets, Temporal evaluation
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** task dispatch, agent runtime, scheduler, event routing and task requests IMPLEMENTED (GP-1.14–1.18) · **Authoritative for:** task dispatch, event routing, collaboration rules, idempotency, loop prevention, budgets, Temporal evaluation
 
 Related: [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md) · [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [ADR-0005](decisions/0005-bullmq-for-mvp-temporal-deferred.md) · [ADR-0006](decisions/0006-transactional-outbox.md)
 
@@ -46,8 +46,8 @@ small (history lives in PostgreSQL).
 **Dispatch as built (GP-1.14, 1.16):** the Task Service commits the task, moves it `PENDING → QUEUED`
 and then adds the job. `tenantId` travels with the job so the worker can set the tenant context; a
 forged value finds no task under row-level security. If adding the job fails, the task stays `QUEUED`
-until the reconciler (GP-1.18) re-enqueues it — **until then such a task is not picked up**. The
-outbox relay (GP-1.17) publishes events; it does not carry task dispatch.
+until the scheduler's reconciler queues it again. The outbox relay publishes events; it does not
+carry task dispatch.
 
 **Runtime as built (`services/agent-runtime`, GP-1.16):** one BullMQ worker per agent queue
 (`AGENT_QUEUES` selects them). Claiming locks the task row under a per-tenant, per-agent advisory
@@ -55,7 +55,8 @@ lock, so the tenant concurrency limit is exact; a task that cannot start yet goe
 job. The lease (`TASK_LEASE_SECONDS`, default 60) uses the database clock and is renewed every third
 of its length; every write is fenced by it. A killed worker is recovered when BullMQ redelivers the
 stalled job and the lease has expired. On `SIGTERM` running tasks are handed back without using up an
-attempt. **Not yet covered (GP-1.18):** a job lost from Redis (or never added) is not recreated.
+attempt. A job lost from Redis, or never added, is
+recreated by the scheduler (§11).
 
 ## 3. Why BullMQ is sufficient for the MVP (Temporal evaluation)
 
@@ -76,7 +77,8 @@ replay; or operational incidents trace to our own orchestration code. Temporal a
 
 ## 4. Event routing & subscriptions
 
-Subscriptions are declared in code (`packages/agents/subscriptions.ts`) and versioned with the agents:
+Subscriptions are declared in code (`packages/agents/src/subscriptions.ts`) and versioned with the
+agents. Implemented: `DIAGNOSTIC_COMPLETED` → `system_diagnostic`. Planned:
 
 | Event | Subscriber agent | Condition | Phase |
 |---|---|---|---|
@@ -88,14 +90,27 @@ Subscriptions are declared in code (`packages/agents/subscriptions.ts`) and vers
 | `MEETING_REQUESTED` / interest signal | `proposal` | operator confirms opportunity | 4 |
 | `DEAL_WON` / `DEAL_LOST` / `CAMPAIGN_ANALYSED` triggers | `growth_analyst` | scheduled + on deal close | 4 |
 
-The event router, per event: record `(event_id, consumer)` in `event_consumptions` (unique) — if it
-already exists, skip; evaluate conditions; call `TaskService.createTask` with
-`dedupe_key = <subscription>:<entity_id>:<event schema major>`.
+**Delivery as built (GP-1.17).** An agent declares what a success announces (`publishes`); the
+events are recorded in the transaction that records the success. The scheduler's relay finds tenants
+with unpublished events (system role), then publishes each tenant's batch to the `events` queue and
+marks it, so delivery is at least once. The router in `agent-runtime` handles each subscription in its
+own transaction:
+
+1. lock `(event, consumer)`; skip if already processed or given up;
+2. apply the subscription's mapping, and the guards in §5–6;
+3. create the task with `dedupe_key = <consumer>:<entity_id>:v<event schema major>` and record the
+   consumption, together; dispatch after commit.
+
+A temporary failure is retried with exponential backoff, up to 10 deliveries; a failure that cannot
+succeed is recorded as `FAILED` at once. One subscription failing does not hold back the others. When
+every subscription is settled the router marks the event (`consumer = 'router'`). Only events caused
+by a task create tasks, as follow-ups of it. A follow-up that arrives after its workflow run finished
+reopens the run; a cancelled run stays closed.
 
 ## 5. Controlled collaboration
 
-Agents may request work from another agent via the `tasks.request` tool. The control plane allows it
-only if **all** hold:
+Agents may request work from an agent via the `tasks.request` tool. The Tool Gateway gathers the
+facts and the policy engine decides; the call is allowed only if **all** hold:
 
 1. Target is in the requesting agent's `mayRequest` list.
 2. Target agent is enabled for the tenant.
@@ -110,10 +125,11 @@ only if **all** hold:
 |---|---|
 | Causation chain | Each task stores `parent_task_id`, `root_task_id`, `depth`; events carry `correlation_id` + `causation_id` |
 | Depth limit | Creation rejected when `depth > MAX_DEPTH` |
-| Per-run caps | Max tasks, max cost, max wall-clock per workflow run |
+| Per-run caps | Max tasks and max cost per workflow run; a wall-clock limit per run is not built |
+| Chain cap | A chain outside any workflow run holds at most 100 tasks |
 | Dedupe keys | Same subscription on same entity cannot create a second task |
-| Cycle check | Creation rejected if the same `(agent_key, primary_entity_id)` already appears in the task's ancestor chain (needs an entity column on `tasks`; GP-1.17) |
-| Rate limits | Per tenant per agent task-creation rate (Redis token bucket), plus global concurrency per agent |
+| Cycle check | Creation rejected if the same agent and primary entity already appear in the task's ancestor chain (`tasks.primary_entity_type/id`) |
+| Rate limits | Global and per-tenant concurrency per agent (built). A task-creation rate limit is not built (GP-1.24) |
 
 Violations are recorded as policy decisions (`DENY`, reason `LOOP_GUARD`) and surface on the dashboard.
 
@@ -140,23 +156,36 @@ Violations are recorded as policy decisions (`DENY`, reason `LOOP_GUARD`) and su
 
 Dead-lettered tasks stay in PostgreSQL with the last error, all attempts and steps. They appear in
 the dashboard's dead-letter view; operators can inspect, fix config, and **retry** or **discard**
-(discard = `CANCELLED` with reason). A spike in dead letters for one agent auto-pauses that agent
-for the tenant. See [runbooks/stuck-or-dead-lettered-tasks.md](runbooks/stuck-or-dead-lettered-tasks.md).
+(discard = `CANCELLED` with reason). Repeated dead letters raise an alert; an agent whose executions
+mostly fail is paused for the tenant ([OBSERVABILITY.md](OBSERVABILITY.md) §5). The dashboard view
+arrives with GP-1.22. See [runbooks/stuck-or-dead-lettered-tasks.md](runbooks/stuck-or-dead-lettered-tasks.md).
 
 ## 10. Budgets (execution side)
 
-Before each model or paid tool call the runtime **reserves** an estimated cost against
-(execution → workflow run → tenant daily/monthly) budgets; after the call it **commits** the actual
-cost from `usage` and releases the remainder. If any reservation fails the execution stops cleanly:
-task `CANCELLED` with reason `BUDGET_EXHAUSTED`, operator notified. See [COST_MODEL.md](COST_MODEL.md) §5.
+Before each model call the runtime **reserves** the worst-case cost against the execution, workflow
+run, agent-day and tenant-month budgets; after the call it **commits** the actual cost from `usage`.
+If a reservation does not fit, no call is made and the task is `CANCELLED`
+(`BudgetExhaustedError`). Follow-up tasks are not created in a run that has spent its budget. See
+[COST_MODEL.md](COST_MODEL.md) §5.
 
 ## 11. Scheduler responsibilities
 
-Single active instance (PostgreSQL advisory-lock leader election; a second replica stays hot-standby):
+Single active instance: every replica runs the same jobs, but only the one holding a PostgreSQL
+advisory lock on a dedicated connection does the work; the others stand by and take over when that
+connection ends. Each pass finds due work with the system role, then acts per tenant with the worker
+role ([ADR-0020](decisions/0020-system-role-for-cross-tenant-discovery.md)). Every action re-checks
+under a lock, so two leaders briefly overlapping do no harm.
 
-1. Outbox relay (poll `events` where `published_at IS NULL`, `FOR UPDATE SKIP LOCKED`, batch).
-2. Lease reaper (RUNNING tasks with expired lease).
-3. Reconciler (QUEUED tasks older than N minutes without a live job → re-enqueue).
-4. Retry dispatcher (`RETRY_SCHEDULED` with `next_attempt_at <= now()`).
-5. Cron schedules (`schedules` table) → workflow runs/tasks (Phase 5 UI; engine Phase 1).
-6. Approval expiry and data-retention jobs.
+| Job | Every | What it does |
+|---|---|---|
+| Outbox relay | 0.5 s (`OUTBOX_POLL_MS`) | Publishes unpublished events, per tenant, `FOR UPDATE SKIP LOCKED` |
+| Lease reaper | 5 s | `RUNNING` tasks whose lease expired more than `RECONCILE_AFTER_SECONDS` ago: execution `ABANDONED`; task queued again, dead-lettered or cancelled |
+| Task reconciler | 10 s | `PENDING`/`QUEUED` tasks not handed over for `RECONCILE_AFTER_SECONDS` (default 60), and overdue retries, are queued again. Adding an existing job changes nothing |
+| Event reconciler | 10 s | Published events without a `router` mark are published again (events up to 7 days old) |
+| Approval expiry | 30 s | Overdue approvals become `EXPIRED`; their tasks are cancelled |
+| Schedules | 5 s | Due schedules create a task or workflow run and move on in one transaction; missed firings collapse into one. An invalid schedule is disabled; a refused one (disabled agent) skips that firing. No API creates schedules yet (Phase 5) |
+| Alerts | 1 min | Pauses agents whose executions mostly fail; warns about unpublished events |
+| Retention | 1 h | Expired idempotency keys, sessions dead for 7 days, and execution steps of succeeded or cancelled tasks older than `EXECUTION_STEP_RETENTION_DAYS` (default 90, minimum 30) |
+
+Redis holds nothing that cannot be rebuilt: after it is wiped, waiting tasks and unrouted events are
+sent again within about `RECONCILE_AFTER_SECONDS`.

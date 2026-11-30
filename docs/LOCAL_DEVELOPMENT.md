@@ -75,6 +75,7 @@ is used.
 |---|---|---|
 | `make help` | List targets | no |
 | `make up` | Build/start everything, wait for health | no |
+| `make observability` | As `make up`, plus a trace collector and Jaeger at http://127.0.0.1:16686 | no |
 | `make down` | Stop and remove containers; **keeps data volumes** | no |
 | `make build` | Rebuild/pull images | no |
 | `make restart [SERVICE=x]` | Restart all or one service | no |

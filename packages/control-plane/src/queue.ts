@@ -1,6 +1,8 @@
 import type { Logger } from '@growthpilot/shared';
 import { Queue, type ConnectionOptions } from 'bullmq';
 
+import { withTimeout } from './with-timeout.js';
+
 /** Queue names and job IDs may not contain ":". */
 export const agentQueueName = (agentKey: string): string => `agent.${agentKey}`;
 
@@ -51,29 +53,20 @@ export function createTaskQueue(options: BullTaskQueueOptions): TaskQueue {
 
   return {
     async enqueue({ agentKey, attempt, delayMs, tenantId, taskId }) {
-      let timer: NodeJS.Timeout | undefined;
-      const timeout = new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => {
-          reject(new Error('timed out adding a job to the queue'));
-        }, options.timeoutMs ?? 3_000);
-      });
-      try {
-        await Promise.race([
-          queueFor(agentKey).add(
-            'task',
-            { tenantId, taskId },
-            {
-              jobId: `${taskId}.${String(attempt)}`,
-              removeOnComplete: true,
-              removeOnFail: true,
-              ...(delayMs ? { delay: delayMs } : {}),
-            },
-          ),
-          timeout,
-        ]);
-      } finally {
-        clearTimeout(timer);
-      }
+      await withTimeout(
+        queueFor(agentKey).add(
+          'task',
+          { tenantId, taskId },
+          {
+            jobId: `${taskId}.${String(attempt)}`,
+            removeOnComplete: true,
+            removeOnFail: true,
+            ...(delayMs ? { delay: delayMs } : {}),
+          },
+        ),
+        options.timeoutMs ?? 3_000,
+        'timed out adding a job to the queue',
+      );
     },
     async close() {
       await Promise.all([...queues.values()].map((queue) => queue.close()));

@@ -126,6 +126,12 @@ export async function seedTenant(admin: pg.Client): Promise<SeededTenant> {
     [uuidv7(), tenantId, executionId, workflowRunId, agentKey],
   );
   await insert(
+    `insert into budget_reservations (id, tenant_id, execution_id, workflow_run_id, agent_key,
+       amount_micros, expires_at)
+     values ($1, $2, $3, $4, $5, 0, now() - interval '1 day')`,
+    [uuidv7(), tenantId, executionId, workflowRunId, agentKey],
+  );
+  await insert(
     `insert into schedules (id, tenant_id, cron, timezone, target_kind, target_input)
      values ($1, $2, '0 9 * * *', 'UTC', 'task', '{}')`,
     [uuidv7(), tenantId],

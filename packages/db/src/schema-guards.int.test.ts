@@ -5,7 +5,12 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createTestDatabase, type TestDatabase } from './testing.js';
-import { GLOBAL_TABLES, NULLABLE_TENANT_TABLES, tenantTables } from './testing-catalog.js';
+import {
+  GLOBAL_TABLES,
+  NULLABLE_TENANT_TABLES,
+  SYSTEM_ACCESS,
+  tenantTables,
+} from './testing-catalog.js';
 
 const env = testStackEnv();
 
@@ -56,8 +61,11 @@ describe('schema guards', () => {
       cmd: string;
       qual: string | null;
       with_check: string | null;
+      permissive: 'PERMISSIVE' | 'RESTRICTIVE';
+      roles: string;
     }>(
-      "select tablename, policyname, cmd, qual, with_check from pg_policies where schemaname = 'public'",
+      `select tablename, policyname, cmd, qual, with_check, permissive, roles::text as roles
+         from pg_policies where schemaname = 'public'`,
     );
     for (const { name } of await tenantTables(admin)) {
       const own = policies.filter((policy) => policy.tablename === name);
@@ -70,9 +78,15 @@ describe('schema guards', () => {
       for (const check of writeChecks) {
         expect(check, `${name}: insert check`).toContain('app.current_tenant_id()');
       }
-      // Any extra policy only widens reads, and only for the signed-in user.
+      // Restrictive policies can only narrow access. Any other extra policy only
+      // widens reads: for the signed-in user, or for the system role (ADR-0020).
       for (const policy of own) {
         if (policy.policyname === 'tenant_isolation' || policy.cmd === 'INSERT') continue;
+        if (policy.permissive === 'RESTRICTIVE') continue;
+        if (policy.roles === '{growthpilot_system}') {
+          expect(SYSTEM_ACCESS[name], `${name}.${policy.policyname}`).toContain(policy.cmd);
+          continue;
+        }
         expect(policy.cmd, `${name}.${policy.policyname}`).toBe('SELECT');
         expect(policy.qual).toContain('app.current_user_id()');
       }

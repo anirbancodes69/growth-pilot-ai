@@ -1,6 +1,6 @@
 # GrowthPilot AI — Engineering Task Backlog
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Authoritative for:** engineering task IDs, scope, dependencies, acceptance, status
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Authoritative for:** engineering task IDs, scope, dependencies, acceptance, status
 
 Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) · [CURRENT.md](CURRENT.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md)
 
@@ -144,42 +144,42 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** AGENT_LIFECYCLE, ORCHESTRATION.
 
 ### GP-1.17 — Outbox relay and event router
-- **Status:** READY · **Depends on:** GP-1.10, GP-1.14
+- **Status:** COMPLETED (2026-11-30) · **Depends on:** GP-1.10, GP-1.14
 - **Scope:** ADR for the cross-tenant read the relay needs under forced RLS (DATABASE_DESIGN §2.4); agent-requested tasks (`tasks.request`) with policy check and cycle guard (entity column on `tasks`); `events` append API (producer check), relay (SKIP LOCKED batches), `events` queue, router with subscriptions, `event_consumptions` dedupe, failure handling.
 - **Acceptance:** FR-EVT-1; duplicate delivery produces one downstream task.
 - **Tests:** integration: transactional atomicity (rollback → no event), duplicate publish, out-of-order tolerance.
 - **Docs:** EVENT_CONTRACTS, ORCHESTRATION §4.
 
 ### GP-1.18 — Scheduler service
-- **Status:** NOT_STARTED · **Depends on:** GP-1.16, GP-1.17
+- **Status:** COMPLETED (2026-11-30) · **Depends on:** GP-1.16, GP-1.17
 - **Scope:** narrow the worker grant on `schedules` (SR-15); retention privileges (DATABASE_DESIGN §4.3 "As built"); leader election (advisory lock), lease reaper, reconciler (Redis loss), retry dispatcher, cron engine over `schedules`, approval expiry, retention job skeleton.
 - **Acceptance:** Redis `FLUSHALL` during a run → all QUEUED tasks re-enqueued and completed; only one active scheduler with two replicas.
 - **Tests:** integration recovery tests.
 - **Docs:** ORCHESTRATION §11.
 
 ### GP-1.19 — Approvals
-- **Status:** READY · **Depends on:** GP-1.15, GP-1.16
+- **Status:** COMPLETED (2026-11-30) · **Depends on:** GP-1.15, GP-1.16
 - **Scope:** compare the input when a recorded call ID is reused (SR-16); approve/reject endpoints (role by action class), resume/cancel task, expiry, audit. (Approval creation, payload-hash binding and gateway handling of resolved approvals delivered in GP-1.15.)
 - **Acceptance:** FR-APR-1/2 using diagnostic agent's approval-requiring test tool.
 - **Tests:** integration: approve → resumes from checkpoint; reject → CANCELLED; tampered payload → new approval required.
 - **Docs:** AGENT_LIFECYCLE §8, API_DESIGN.
 
 ### GP-1.20 — Usage tracking and budgets
-- **Status:** READY · **Depends on:** GP-1.16
+- **Status:** COMPLETED (2026-11-30) · **Depends on:** GP-1.16
 - **Scope:** pricing table with provenance, `usage_records`, reserve/commit at execution/run/tenant levels, 80%/100% handling, `GET /usage`.
 - **Acceptance:** FR-USE-1, FR-BUD-1.
 - **Tests:** unit (arithmetic), integration (run stops at budget, no partial side effects).
 - **Docs:** COST_MODEL §5–6.
 
 ### GP-1.21 — Observability baseline
-- **Status:** NOT_STARTED · **Depends on:** GP-1.16, GP-1.17
+- **Status:** COMPLETED (2026-11-30) · **Depends on:** GP-1.16, GP-1.17
 - **Scope:** OTel SDK in all services, trace propagation through jobs/events, `trace_id` on executions, `observability` Compose profile (collector + Jaeger), `/monitoring/agents`, `/monitoring/queues`, alert rules (failure rate auto-pause, dead letters, outbox lag).
 - **Acceptance:** one connected trace per diagnostic run visible in Jaeger; monitoring endpoints return metrics in OBSERVABILITY §4.
 - **Tests:** integration for monitoring endpoints and auto-pause rule.
 - **Docs:** OBSERVABILITY.
 
 ### GP-1.22 — Operator web UI (Phase 1 scope)
-- **Status:** NOT_STARTED · **Depends on:** GP-1.03, GP-1.09, GP-1.13, GP-1.14, GP-1.19, GP-1.21
+- **Status:** READY · **Depends on:** GP-1.03, GP-1.09, GP-1.13, GP-1.14, GP-1.19, GP-1.21
 - **Scope:** login/register, tenant creation, agents list/config, workflow runs + task graph, execution detail (steps, tool calls, policy decisions, tokens, cost), approvals inbox, dead-letter view, agent health dashboard.
 - **Acceptance:** MVP criteria 10 & 14 for diagnostic runs.
 - **Tests:** Playwright journeys.

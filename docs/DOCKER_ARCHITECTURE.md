@@ -37,14 +37,14 @@ No Node.js, pnpm, PostgreSQL or Redis on the host — all run in containers.
 | `api` | `growthpilot/api` | ✓ | ✓ | ✓ | edge, backend | NestJS; `/health/live`, `/health/ready` |
 | `web` | `growthpilot/web` | ✓ | e2e | ✓ | edge | Next.js; talks to `api` |
 | `agent-runtime` | `growthpilot/agent-runtime` | ✓ | ✓ | ✓ (N replicas) | backend, egress, inspector | Graceful shutdown drains jobs |
-| `scheduler` | `growthpilot/scheduler` | ✓ | ✓ | ✓ (1 active) | backend | Leader-locked |
+| `scheduler` | `growthpilot/scheduler` | ✓ | ✓ | ✓ (1 active) | backend | Leader-locked; connects as the worker and system database roles |
 | `web-inspector` | `growthpilot/web-inspector` (Playwright base) | ✓ (P2) | ✓ (P2) | ✓ | inspector, egress | No backend route |
 | `toolbox` | `growthpilot/toolbox:dev` (`infrastructure/docker/toolbox`) | profile `tools` | CI (GP-1.05) | — | default | pnpm/turbo/tsc/eslint/vitest on demand; repo bind-mounted at `/workspace`, pnpm store in `pnpm-store` volume |
 | `test-runner` | toolbox image | — | profile `runner` | — | test (internal) | Runs `vitest run`; repo bind-mounted; dependencies installed beforehand by `make test` |
 | `api-e2e`, `runtime-e2e`, `web-e2e`, `e2e-runner` | production images; Playwright image | — | profile `e2e` | — | test (internal) | `make test-e2e`; browser image version matches `@playwright/test` |
 | `gitleaks`, `actionlint` | pinned upstream images | profile `tools` | CI | — | none | `make secrets-scan`, `make ci-lint`; repo mounted read-only |
 | `proxy` | Caddy (pinned) | — | — | ✓ | edge | TLS termination (Let's Encrypt) |
-| `otel-collector`, `jaeger` | pinned upstream images | profile `observability` | — | Phase 5+ decision | backend | Optional ([OBSERVABILITY.md](OBSERVABILITY.md)) |
+| `otel-collector`, `jaeger` | `otel/opentelemetry-collector:0.140.0`, `jaegertracing/jaeger:2.12.0` | profile `observability` (`make observability`) | — | Backend chosen at deploy (OD-014) | backend | Optional; traces in memory; Jaeger UI on `127.0.0.1:16686`, unauthenticated |
 
 ## 3. Image design (application services)
 

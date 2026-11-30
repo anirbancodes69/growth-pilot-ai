@@ -14,7 +14,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { createdAt, id, oneOf, updatedAt } from './columns.js';
+import { createdAt, id, oneOf, timestampColumn, updatedAt } from './columns.js';
 import { tenants } from './identity.js';
 
 // docs/DATABASE_DESIGN.md §4.2. `agents` and `agent_versions` describe the
@@ -78,6 +78,11 @@ export const tenantAgentConfigs = pgTable(
     dailyBudgetMicros: bigint('daily_budget_micros', { mode: 'bigint' }),
     /** Tool keys removed for this tenant; overrides can never add tools. */
     toolOverrides: jsonb('tool_overrides').$type<{ disabled?: string[] }>().notNull().default({}),
+    /** Set while the agent takes no new work; its tasks wait. */
+    pausedAt: timestampColumn('paused_at'),
+    pausedReason: text('paused_reason'),
+    /** Failures before this moment no longer count towards pausing it again. */
+    resumedAt: timestampColumn('resumed_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
