@@ -1,6 +1,6 @@
 # GrowthPilot AI — Database Design
 
-**Doc version:** 0.3.0 · **Last reviewed:** 2026-12-01 · **Status:** roles, migrations, isolation and tables §4.1–4.3 IMPLEMENTED (GP-1.06, 1.07, 1.11); pipeline tables of §4.4 IMPLEMENTED (GP-2.17); other business and integration tables DOCUMENTED · **Authoritative for:** tables, keys, constraints, indexes, tenant isolation, migrations, transactions
+**Doc version:** 0.4.0 · **Last reviewed:** 2026-12-01 · **Status:** roles, migrations, isolation and tables §4.1–4.3 IMPLEMENTED (GP-1.06, 1.07, 1.11); pipeline tables of §4.4 IMPLEMENTED (GP-2.17); other business and integration tables DOCUMENTED · **Authoritative for:** tables, keys, constraints, indexes, tenant isolation, migrations, transactions
 
 Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [AGENT_MEMORY.md](AGENT_MEMORY.md) · [ADR-0004](decisions/0004-postgresql-system-of-record.md) · [ADR-0007](decisions/0007-tenant-isolation-rls.md) · [ADR-0011](decisions/0011-drizzle-orm-sql-migrations.md)
 
@@ -189,8 +189,10 @@ Owned by `@growthpilot/pipeline`. All have forced RLS and `UNIQUE(tenant_id, id)
 
 | Application role may not | Tables |
 |---|---|
-| Update or delete | all of the above (later tasks grant the columns they change) |
+| Delete | all of the above |
+| Update | all of the above except `evidence_claims` (below); later tasks grant the columns they change |
 | Insert | `evidence_claims` |
+| Update beyond `verification`, `verified_by`, `verified_at` | `evidence_claims` (migration `0022`) |
 
 For evidence extraction (migration `0021`) the worker role may read `conversations`, `messages`,
 `evidence_claims` and `suppression_list`, and of `contacts` only `id`, `tenant_id` and `email`. It may

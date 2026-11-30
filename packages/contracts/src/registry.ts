@@ -51,6 +51,8 @@ import {
   addMessageResponseSchema,
   campaignListResponseSchema,
   campaignResponseSchema,
+  claimListResponseSchema,
+  claimResponseSchema,
   conversationDetailResponseSchema,
   conversationListResponseSchema,
   createCampaignRequestSchema,
@@ -148,4 +150,6 @@ export const PUBLISHED_CONTRACTS: readonly PublishedContract[] = [
   api('create-suppression.request', createSuppressionRequestSchema, 'input'),
   api('create-suppression.response', createSuppressionResponseSchema, 'output'),
   api('suppression-list.response', suppressionListResponseSchema, 'output'),
+  api('claim.response', claimResponseSchema, 'output'),
+  api('claim-list.response', claimListResponseSchema, 'output'),
 ];

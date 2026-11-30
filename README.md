@@ -10,8 +10,8 @@ proposals and analyse what works. Agents run independently and are governed by a
 > **Status: core platform complete (Phase 1); growth pipeline in progress (Phase 2).** The platform
 > runs agent tasks end to end with sign-in, tenants, policy-checked tools, approvals, budgets,
 > events, recovery and an operator console. Campaigns, prospects and conversations can be imported
-> through the API, opt-outs are recorded, and an agent extracts verified quotes from replies (tested
-> with a fake model; without a configured model that work waits). Nothing can send a message, and
+> through the API, opt-outs are recorded, an agent extracts exact quotes from replies (tested with a
+> fake model; without a configured model that work waits), and a person reviews them in the console. Nothing can send a message, and
 > nothing is deployed. See [docs/CURRENT.md](docs/CURRENT.md).
 
 ## Quick start

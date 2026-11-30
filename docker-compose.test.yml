@@ -154,6 +154,8 @@ services:
       # Closed by default in production; the tests need accounts and the diagnostic agent.
       REGISTRATION_ENABLED: "true"
       DIAGNOSTIC_AGENTS_ENABLED: "true"
+      # Synthetic records only.
+      PIPELINE_IMPORT_ENABLED: "true"
     depends_on:
       migrate-e2e:
         condition: service_completed_successfully
@@ -272,6 +274,8 @@ services:
       CI: "${CI-}"
       E2E_BASE_URL: http://localhost:3000
       E2E_API_URL: http://api-e2e:3001
+      # No model runs here, so the tests add the claims an extraction would have.
+      E2E_DATABASE_URL: postgres://growthpilot_test:growthpilot_test_only@postgres-test:5432/growthpilot_test
     volumes:
       - ./:/workspace:ro
     depends_on:

@@ -18,6 +18,7 @@ export {
   type ThreadRequest,
 } from './evidence.js';
 export { detectOptOut, ownLines } from './opt-out.js';
+export { listClaims, reviewClaim, type ReviewDecision } from './review.js';
 export { getProspect, importProspect, listProspects } from './prospects.js';
 export { normalizeDomain, normalizeEmail, type PipelineActor } from './records.js';
 export {

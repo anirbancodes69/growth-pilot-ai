@@ -1,6 +1,6 @@
 # Production Agent: Engagement (`engagement`)
 
-**Doc version:** 0.3.0 · **Last reviewed:** 2026-12-01 · **Status:** evidence extraction IMPLEMENTED with a fake model only (GP-2.20, version 1.0.1); classification, suggested replies and escalation DOCUMENTED · **Phase:** 2 (evidence), later (replies)
+**Doc version:** 0.4.0 · **Last reviewed:** 2026-12-01 · **Status:** evidence extraction IMPLEMENTED with a fake model only (GP-2.20, version 1.0.1); classification, suggested replies and escalation DOCUMENTED · **Phase:** 2 (evidence), later (replies)
 
 Security: [../SECURITY.md](../SECURITY.md) §7, §9 (email content isolation).
 
@@ -19,6 +19,7 @@ whole agent; what they say beyond this section is not built.
 | Events | `EVIDENCE_EXTRACTED` (claim IDs and the number refused); `CONTACT_SUPPRESSED` if newly suppressed |
 | Model | Tier `standard`, effort medium; 6 turns, 4 tool calls, 3 minutes, at most 0.30 USD per execution |
 | Without a model | The runtime does not serve its queue: tasks stay `QUEUED` until a runtime with a model starts |
+| Review | A person confirms or rejects each claim in the console or API (GP-2.21); the agent cannot |
 | Not yet done | Evaluation datasets and injection corpus (GP-2.22); any run against a real model |
 
 ## 1. Objective

@@ -2,6 +2,8 @@
   "extends": "@growthpilot/config/tsconfig.base.json",
   "compilerOptions": {
     "types": ["node"],
+    // Browser journeys pass functions that run in the page.
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
     // Scripts that plain Node runs import each other by file name.
     "allowImportingTsExtensions": true
   },

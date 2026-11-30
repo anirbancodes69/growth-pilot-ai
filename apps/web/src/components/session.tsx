@@ -49,6 +49,7 @@ export function useSession(): Session {
 
 const NAVIGATION = [
   ['/runs', 'Runs'],
+  ['/conversations', 'Conversations'],
   ['/approvals', 'Approvals'],
   ['/dead-letters', 'Dead letters'],
   ['/agents', 'Agents'],

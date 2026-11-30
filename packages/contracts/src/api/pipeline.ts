@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { timestampSchema, uuidSchema } from '../common.js';
 import {
   CONVERSATION_CHANNELS,
+  EVIDENCE_CLAIM_TYPES,
+  EVIDENCE_DIRECTNESS,
+  EVIDENCE_VERIFICATIONS,
   LEAD_STAGES,
   MAX_MESSAGE_LENGTH,
   MESSAGE_DIRECTIONS,
@@ -127,6 +130,9 @@ export const conversationResponseSchema = z.object({
   channel: z.enum(CONVERSATION_CHANNELS),
   externalId: z.string(),
   createdAt: timestampSchema,
+  /** Names for display; sent by the routes that read conversations. */
+  contactName: z.string().optional(),
+  companyName: z.string().optional(),
 });
 
 export const importConversationResponseSchema = conversationResponseSchema.extend({
@@ -179,6 +185,31 @@ export const addMessageResponseSchema = messageResponseSchema.extend({
 
 export const messageListResponseSchema = page(messageResponseSchema);
 
+// Evidence claims
+
+/** A typed quote from a message. `verification` is only ever set by a person. */
+export const claimResponseSchema = z.object({
+  id: uuidSchema,
+  conversationId: uuidSchema,
+  messageId: uuidSchema,
+  type: z.enum(EVIDENCE_CLAIM_TYPES),
+  quote: z.string(),
+  /** Where the quote stands in the message body, counted in characters (code points). */
+  quoteStart: z.number().int().min(0),
+  quoteEnd: z.number().int().min(1),
+  /** Whether the words say it, or the model concluded it. */
+  directness: z.enum(EVIDENCE_DIRECTNESS),
+  /** The model's own confidence. It says nothing about verification. */
+  confidencePercent: z.number().int().min(0).max(100),
+  /** Written by the model: show it as text. */
+  explanation: z.string(),
+  verification: z.enum(EVIDENCE_VERIFICATIONS),
+  verifiedAt: timestampSchema.nullable(),
+  createdAt: timestampSchema,
+});
+
+export const claimListResponseSchema = page(claimResponseSchema);
+
 // Suppressions
 
 export const createSuppressionRequestSchema = z.discriminatedUnion('kind', [
@@ -217,6 +248,7 @@ export type ConversationDetailResponse = z.infer<typeof conversationDetailRespon
 export type ListConversationsQuery = z.output<typeof listConversationsQuerySchema>;
 export type AddMessageRequest = z.output<typeof addMessageRequestSchema>;
 export type MessageResponse = z.infer<typeof messageResponseSchema>;
+export type ClaimResponse = z.infer<typeof claimResponseSchema>;
 export type AddMessageResponse = z.infer<typeof addMessageResponseSchema>;
 export type CreateSuppressionRequest = z.output<typeof createSuppressionRequestSchema>;
 export type SuppressionResponse = z.infer<typeof suppressionResponseSchema>;

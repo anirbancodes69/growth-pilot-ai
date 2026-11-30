@@ -25,6 +25,7 @@ import { ImportGate } from './pipeline/import-gate.js';
 import {
   CampaignsController,
   ConversationsController,
+  EvidenceClaimsController,
   ProspectsController,
   SuppressionsController,
 } from './pipeline/pipeline.controller.js';
@@ -87,6 +88,7 @@ export class AppModule {
         ProspectsController,
         ConversationsController,
         SuppressionsController,
+        EvidenceClaimsController,
       ],
       providers: [
         HealthService,
