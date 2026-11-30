@@ -27,12 +27,12 @@ anything from `.claude/` into application code.
 
 ## Current state
 
-Phase 1 implemented (GP-1.01–1.24), awaiting review; Phase 2 not started. Check `docs/CURRENT.md` and `docs/TASKS.md` before
+Phase 1 completed (GP-1.01–1.24); Phase 2 (growth pipeline) in progress. Check `docs/CURRENT.md` and `docs/TASKS.md` before
 starting work. Do not claim features exist that are only documented.
 
 For any growth pipeline or customer discovery work (campaigns, outreach, conversations, evidence,
 hypotheses, buying intent), follow `docs/GROWTH_PIPELINE_PLAN.md`: its rules, the current DI phase
-and the decisions that must be answered first.
+and its open decisions.
 
 ## Architecture essentials
 
@@ -48,7 +48,7 @@ and the decisions that must be answered first.
 
 ```
 apps/web  apps/api  services/agent-runtime  services/scheduler  services/web-inspector
-packages/{config,shared,platform,testing,db,contracts,policy,control-plane,agent-sdk,agents,integrations}   (all but integrations exist)
+packages/{config,shared,platform,testing,db,contracts,policy,control-plane,pipeline,agent-sdk,agents,integrations}   (all but integrations exist)
 infrastructure/docker  tests/{integration,contract,e2e,evaluation}  docs/  .claude/  scripts/
 ```
 

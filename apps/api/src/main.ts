@@ -12,7 +12,12 @@ import { createLogger } from '@growthpilot/shared';
 import { Redis } from 'ioredis';
 
 import { createApp } from './create-app.js';
-import { apiEnvSchema, authSettings, diagnosticAgentsEnabled } from './env.js';
+import {
+  apiEnvSchema,
+  authSettings,
+  diagnosticAgentsEnabled,
+  pipelineImportEnabled,
+} from './env.js';
 
 function loadOrExit() {
   try {
@@ -68,6 +73,7 @@ const app = await createApp(
     agents: AGENTS,
     taskQueue,
     systemAgentsEnabled: diagnosticAgentsEnabled(env),
+    pipelineImportEnabled: pipelineImportEnabled(env),
   },
   { trustProxyHops: env.TRUST_PROXY_HOPS },
 );

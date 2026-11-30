@@ -1,6 +1,6 @@
 # GrowthPilot AI — Autonomy & Policy Engine
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** policy engine, Tool Gateway and approval resolution IMPLEMENTED (GP-1.15, 1.19); campaigns and recipient rules DOCUMENTED · **Authoritative for:** autonomy levels, approval requirements, policy engine semantics
+**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** policy engine, Tool Gateway and approval resolution IMPLEMENTED (GP-1.15, 1.19); campaigns and recipient rules DOCUMENTED; the suppression list is recorded but not yet read by the gateway · **Authoritative for:** autonomy levels, approval requirements, policy engine semantics
 
 Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) §4 · [SECURITY.md](SECURITY.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [ADR-0008](decisions/0008-central-policy-engine.md)
 
@@ -32,7 +32,7 @@ Human approval is **always** required for:
 
 And always **denied**:
 
-- Contacting suppressed addresses/domains or contacts with `do_not_contact`.
+- Contacting a suppressed contact, address or domain (`suppression_list`; the policy fact `do_not_contact` is a contact entry).
 - External communication while the global switch `EXTERNAL_COMMUNICATION_ENABLED=false` (default in dev/test).
 - Any tool not in the agent's version allow-list; any cross-tenant resource.
 - Exceeding budgets, rate limits or loop guards.
@@ -106,7 +106,8 @@ engine exhaustively unit-testable (table-driven tests per rule; property tests f
   So a prohibited jurisdiction is a denial, and a tenant tool restriction is checked before autonomy.
 - `ActionRequest` is reduced to what decides: the action class plus facts gathered by the caller.
 - The highest level this release supports is **1**; levels 2 and 3 cannot take effect.
-- No recipient source exists yet, so the gateway treats every recipient as suppressed: **no agent can
+- A suppression list exists (GP-2.19) but the gateway does not read it yet (DI-4), and no jurisdiction
+  source exists, so the gateway still treats every recipient as suppressed: **no agent can
   contact anyone** until Phase 3, even with the global switch on.
 - Not yet sourced, so never raised: rate limits, pricing exceptions and sensitive-interaction flags.
 - Decisions cover tool calls, including `tasks.request`: the target must be in the agent's

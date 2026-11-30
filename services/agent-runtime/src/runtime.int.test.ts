@@ -3,22 +3,23 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { join } from 'node:path';
 
 import { createSimulatedProvider } from '@growthpilot/agent-sdk';
-import { AGENTS, SUBSCRIPTIONS } from '@growthpilot/agents';
+import { AGENTS, SUBSCRIPTIONS, systemDiagnosticAgent } from '@growthpilot/agents';
 import {
   agentQueueName,
   ApprovalService,
   createEventQueue,
   createTaskQueue,
+  defineCompletion,
   reconcileTasks,
   relayEvents,
   syncAgentDefinitions,
   TaskService,
   type TaskQueue,
 } from '@growthpilot/control-plane';
-import { createDatabase, type Database } from '@growthpilot/db';
+import { createDatabase, recordAudit, type Database } from '@growthpilot/db';
 import { createTestDatabase, type TestDatabase } from '@growthpilot/db/testing';
 import { seedTenant } from '@growthpilot/db/fixtures';
-import { createLogger, uuidv7 } from '@growthpilot/shared';
+import { createLogger, ExternalServiceError, uuidv7, ValidationError } from '@growthpilot/shared';
 import { testStackEnv, waitFor } from '@growthpilot/testing';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
@@ -452,6 +453,108 @@ describe('failures', () => {
       { timeoutMs: 20_000 },
     );
     expect(result.executions[0]?.error).toMatchObject({ name: 'TimeoutError', retryable: true });
+  });
+});
+
+describe('committing what a success changes (ADR-0022)', () => {
+  /** Stands in for a domain table: something the worker role may write. */
+  const noting = (before: () => void = () => undefined) =>
+    defineCompletion(systemDiagnosticAgent, async (tx, done) => {
+      before();
+      await recordAudit(tx, {
+        tenantId: done.tenantId,
+        actorKind: 'agent',
+        actorId: systemDiagnosticAgent.key,
+        action: 'test.domain_write',
+        targetRef: { type: 'task', id: done.taskId },
+        metadata: { message: done.input.message, echoed: done.output.echoed },
+      });
+      return [
+        {
+          eventType: 'DIAGNOSTIC_COMPLETED',
+          schemaVersion: 1,
+          entityRefs: [{ type: 'task', id: done.taskId }],
+          payload: { taskId: done.taskId, message: done.input.message, followUps: 0 },
+        },
+      ];
+    });
+
+  const written = () =>
+    rows<{ metadata: unknown }>(
+      "select metadata from audit_logs where tenant_id = $1 and action = 'test.domain_write'",
+      [tenantId],
+    );
+  const announced = () =>
+    rows("select 1 from events where tenant_id = $1 and event_type = 'DIAGNOSTIC_COMPLETED'", [
+      tenantId,
+    ]);
+
+  it('writes the domain rows and the events together with the success', async () => {
+    await start({ completions: [noting()] });
+    const { taskId } = await createRun({ message: 'commit' });
+    await waitForStatus(taskId, 'SUCCEEDED');
+
+    expect(await written()).toEqual([{ metadata: { message: 'commit', echoed: ['commit (1)'] } }]);
+    expect(await announced()).toHaveLength(1);
+  });
+
+  it('keeps nothing and fails the task when the writes are refused', async () => {
+    const refusing = defineCompletion(systemDiagnosticAgent, async (tx, done) => {
+      await noting().commit(tx, done);
+      throw new ValidationError('The result cannot be stored');
+    });
+    await start({ completions: [refusing] });
+    const { taskId } = await createRun({ message: 'refused' });
+    const failed = await waitForStatus(taskId, 'FAILED');
+
+    expect(failed.lastError).toMatchObject({ message: 'The result cannot be stored' });
+    expect(failed.output).toBeNull();
+    expect(failed.executions.map((execution) => execution.status)).toEqual(['FAILED']);
+    expect(await written()).toEqual([]);
+    expect(await announced()).toEqual([]);
+  });
+
+  it('refuses an event the agent does not declare', async () => {
+    const overreaching = defineCompletion(systemDiagnosticAgent, async (tx, done) => {
+      await noting().commit(tx, done);
+      return [
+        {
+          eventType: 'APPROVAL_RESOLVED',
+          schemaVersion: 1,
+          entityRefs: [],
+          payload: { approvalId: uuidv7(), decision: 'APPROVED', taskId: done.taskId },
+        },
+      ];
+    });
+    await start({ completions: [overreaching] });
+    const { taskId } = await createRun({ message: 'overreach' });
+    await waitForStatus(taskId, 'FAILED');
+    expect(await written()).toEqual([]);
+    expect(await announced()).toEqual([]);
+  });
+
+  it('commits again after a temporary refusal, without repeating the model’s work', async () => {
+    let refusals = 1;
+    const flaky = noting(() => {
+      if (refusals > 0) {
+        refusals -= 1;
+        throw new ExternalServiceError('Temporarily unable to store');
+      }
+    });
+    await start({ completions: [flaky] });
+    const { taskId } = await createRun({ message: 'again' });
+    const done = await waitForStatus(taskId, 'SUCCEEDED');
+
+    expect(done.executions.map((execution) => execution.status)).toEqual(['FAILED', 'SUCCEEDED']);
+    // The second attempt resumed from the recorded answer.
+    expect(done.executions[1]?.inputTokens).toBe(0);
+    expect(await written()).toHaveLength(1);
+    expect(await announced()).toHaveLength(1);
+  });
+
+  it('refuses to start with a completion for an agent it does not know', async () => {
+    const stray = { ...noting(), agentKey: 'outreach' };
+    await expect(start({ completions: [stray] })).rejects.toThrow('Unknown or repeated');
   });
 });
 

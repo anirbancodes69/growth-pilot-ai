@@ -1,6 +1,6 @@
 # GrowthPilot AI — API Design
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** conventions partly IMPLEMENTED; see CURRENT.md · **Authoritative for:** REST conventions, auth transport, error format, resource catalogue
+**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** conventions partly IMPLEMENTED; see CURRENT.md · **Authoritative for:** REST conventions, auth transport, error format, resource catalogue
 
 Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md)
 
@@ -10,14 +10,14 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DA
 |---|---|
 | Style | REST over HTTPS, JSON. Base path `/api/v1`. Breaking changes → `/api/v2` |
 | Naming | Plural kebab-case resources (`/workflow-runs`), camelCase JSON fields, ISO-8601 UTC timestamps |
-| Validation | Every request body/query/param validated by a Zod schema from `packages/contracts`; unknown fields and the NUL character are rejected |
+| Validation | Every request body/query/param validated by a Zod schema from `packages/contracts`; unknown fields, the NUL character and unpaired surrogates are rejected |
 | Tenant context | Derived from the session's active membership. Clients send `X-Tenant-Id`; the API verifies it matches an active membership for the user and rejects mismatches (403). Tenant ID is never trusted from a body |
 | Authentication | Server-side session; `__Host-gp_session` cookie: `HttpOnly; Secure; SameSite=Lax; Path=/`. Local plain-HTTP development uses `gp_session` without `Secure` |
 | CSRF | `X-CSRF-Token` (value of the `__Host-gp_csrf` cookie, or `gp_csrf` in development; verified against the session) on authenticated state-changing requests; JSON bodies only; `SameSite` and `Origin` checks ([SECURITY.md](SECURITY.md) §3) |
-| Idempotency | `Idempotency-Key` header required for workflow-run and task creation; replays return the stored response for 24 h; reuse for a different request returns `IDEMPOTENCY_MISMATCH` |
+| Idempotency | `Idempotency-Key` header required for workflow-run, task and campaign creation and prospect import (conversations, messages and suppressions are recognised by their own identifiers); replays return the stored response for 24 h; reuse for a different request returns `IDEMPOTENCY_MISMATCH` |
 | Pagination | Cursor-based: `?limit=50&cursor=<opaque>` → `{ data: [...], nextCursor }`; max limit 200 |
 | Filtering/sorting | Explicit allow-listed query params per endpoint (`?status=RUNNING&agentKey=prospecting&sort=-createdAt`) |
-| Rate limits | `429` with `Retry-After`. Per IP and per account for sign-in and registration; per tenant for starting work (task, workflow run and manual retry together: 30 a minute and 1000 a day by default). Other routes are not limited yet |
+| Rate limits | `429` with `Retry-After`. Per IP and per account for sign-in and registration; per tenant for starting work (task, workflow run and manual retry together: 30 a minute and 1000 a day by default) and for importing prospects, conversations and messages (together 120 a minute and 5000 a day). Other routes are not limited yet |
 | Errors | RFC 9457 `application/problem+json` (below) |
 | Docs | OpenAPI 3.1 generated from Zod contracts; served at `/api/docs` in dev only |
 | Versioned contracts | Response DTOs are contracts; contract tests snapshot them |
@@ -79,6 +79,22 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 | `GET /usage?from&to&groupBy=agent\|model\|day\|workflow_run` | Tokens and cost, default last 30 days, at most 366 | O,A | 1 |
 | `GET/POST/PATCH /schedules` | Recurring runs | O,A | 5 (engine 1) |
 
+### Growth pipeline (GP-2.18, GP-2.19) — IMPLEMENTED
+
+| Method & path | Purpose | Roles |
+|---|---|---|
+| `POST /campaigns` · `GET /campaigns` · `GET /campaigns/{id}` | Campaign name and objective | O,A,P / V |
+| `POST /prospects` | Import `{ campaignId?, company, contact }`. A contact is recognised by email and a company by domain; existing records are not changed (`created: false`). `409` if the address belongs to another company | O,A,P |
+| `GET /prospects?campaignId=` · `GET /prospects/{id}` | Company, contacts with `suppressed`, campaigns | V |
+| `POST /conversations` | Import a thread `{ prospectId, contactId, campaignId?, channel, externalId }`; repeating it returns it (`created: false`); other participants: `409`. Enrols the prospect in the campaign | O,A,P |
+| `GET /conversations?campaignId=&prospectId=` · `GET /conversations/{id}` | Threads; detail includes the contact | V |
+| `POST /conversations/{id}/messages` | Import `{ externalId, direction, subject?, body, occurredAt }` (plain text, ≤ 20 000 characters). The same message again returns it; a different one under that identifier: `409`. Inbound: opt-out check and `REPLY_RECEIVED` | O,A,P |
+| `GET /conversations/{id}/messages` | Oldest first, by `occurredAt` | V |
+| `POST /suppressions` · `GET /suppressions` | Add `{ kind: EMAIL\|DOMAIN\|CONTACT, value }`; list newest first. Entries cannot be changed or removed | O,A,P / V |
+
+The three import routes answer `403` where `PIPELINE_IMPORT_ENABLED` is off (the default in
+production). Adding a suppression is never switched off.
+
 ### Business data
 
 | Method & path | Purpose | Roles | Phase |
@@ -87,11 +103,9 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 | `POST /leads/{id}/review` | Accept / reject / override score with reason | O,A,P | 2 |
 | `GET /companies/{id}` · `GET /companies/{id}/audits` · `GET /audits/{id}` | Company, audits, findings with evidence | V | 2 |
 | `GET /evidence/{id}` | Evidence item (sanitised excerpt, source URL, capture time) | V | 2 |
-| `GET/POST/PATCH /campaigns` · `POST /campaigns/{id}/authorise` | Campaigns; authorisation is O-only and audited | O,A,P / O | 3 |
-| `GET /conversations` · `GET /messages/{id}` | Engagement | V | 3 |
+| `PATCH /campaigns/{id}` · `POST /campaigns/{id}/authorise` | Campaign changes; authorisation is O-only and audited | O,A,P / O | 2 (DI-2, DI-4) |
 | `GET/POST/PATCH /proposals` · `GET/PATCH /deals` | Commercial | O,A,P | 4 |
 | `GET/POST/DELETE /integrations` | Connect/disconnect providers (OAuth flows) | O,A | 3 |
-| `GET/POST/DELETE /suppressions` | Suppression list | O,A,P | 3 |
 
 ### Operational
 

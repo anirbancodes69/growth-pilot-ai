@@ -233,6 +233,9 @@ importers:
       '@growthpilot/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@growthpilot/pipeline':
+        specifier: workspace:*
+        version: link:../../packages/pipeline
       '@growthpilot/platform':
         specifier: workspace:*
         version: link:../../packages/platform
@@ -580,6 +583,40 @@ importers:
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/pipeline:
+    dependencies:
+      '@growthpilot/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@growthpilot/control-plane':
+        specifier: workspace:*
+        version: link:../control-plane
+      '@growthpilot/db':
+        specifier: workspace:*
+        version: link:../db
+      '@growthpilot/shared':
+        specifier: workspace:*
+        version: link:../shared
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+    devDependencies:
+      '@growthpilot/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
       typescript:
         specifier: 6.0.3
         version: 6.0.3

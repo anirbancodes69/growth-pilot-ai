@@ -13,6 +13,7 @@ import { and, asc, desc, eq, gt, ne, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 
 import { afterApprovals, NOT_APPROVED, refuseWaitingCalls } from './approvals.js';
+import type { Completion } from './completion.js';
 import { appendEvent } from './events.js';
 import { assertLease, type Lease } from './lease.js';
 import { refreshRunStatus } from './run-status.js';
@@ -413,16 +414,31 @@ export interface Ended {
   readonly retry?: { readonly attempt: number; readonly delayMs: number };
 }
 
-/** Announces a success, in the same transaction that records it. */
-async function publishEvents(
+/**
+ * Writes what a success changes in the domain and announces it, in the same
+ * transaction that records the success.
+ */
+async function commitSuccess(
   tx: TenantTransaction,
   task: ClaimedTask,
   agent: AgentDefinition,
   output: unknown,
+  completion: Completion | undefined,
 ): Promise<void> {
-  if (!agent.publishes) return;
-  const drafts = agent.publishes(agent.input.parse(task.input), output, { taskId: task.taskId });
-  for (const draft of drafts) {
+  const written = completion
+    ? await completion.commit(tx, {
+        tenantId: task.tenantId,
+        taskId: task.taskId,
+        executionId: task.executionId,
+        workflowRunId: task.workflowRunId,
+        input: task.input,
+        output,
+      })
+    : [];
+  const published = agent.publishes
+    ? agent.publishes(agent.input.parse(task.input), output, { taskId: task.taskId })
+    : [];
+  for (const draft of [...published, ...written]) {
     await appendEvent(tx, {
       tenantId: task.tenantId,
       producer: {
@@ -441,14 +457,24 @@ async function publishEvents(
   }
 }
 
+export interface EndOptions {
+  /** The domain writes of the agent, applied when it succeeded. */
+  readonly completion?: Completion | undefined;
+  /** Jitter source for retry delays. */
+  readonly random?: () => number;
+}
+
 /** Records how an execution ended: execution, task and run change together. */
 export function endExecution(
   database: Database,
   task: ClaimedTask,
   agent: AgentDefinition,
   ending: Ending,
-  random?: () => number,
+  { completion, random }: EndOptions = {},
 ): Promise<Ended> {
+  if (completion && completion.agentKey !== agent.key) {
+    throw new InternalError(`The completion is not for ${agent.key}`);
+  }
   const commit = () =>
     withTenant(database.db, task.tenantId, async (tx): Promise<Ended> => {
       await assertLease(tx, task.lease);
@@ -482,7 +508,7 @@ export function endExecution(
       switch (ending.kind) {
         case 'succeeded':
           // The work is done, so a late cancellation request changes nothing.
-          await publishEvents(tx, task, agent, ending.output);
+          await commitSuccess(tx, task, agent, ending.output, completion);
           return finish('SUCCEEDED', { status: 'SUCCEEDED' }, { output: ending.output });
         case 'cancelled':
           return finish('CANCELLED', { status: 'CANCELLED' });

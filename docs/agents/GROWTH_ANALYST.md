@@ -1,6 +1,6 @@
 # Production Agent: Growth Analyst (`growth_analyst`)
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Phase:** 4
+**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** DOCUMENTED · **Phase:** 2 (DI-5 summaries), 4
 
 ## 1. Objective
 Continuously improve acquisition performance by analysing outcomes and recommending changes — through controlled feedback loops.

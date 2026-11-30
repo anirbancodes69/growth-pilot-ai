@@ -122,6 +122,8 @@ services:
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
       DIAGNOSTIC_AGENTS_ENABLED: ${DIAGNOSTIC_AGENTS_ENABLED:-true}
+      # Synthetic data only until retention and deletion are decided (OD-013).
+      PIPELINE_IMPORT_ENABLED: ${PIPELINE_IMPORT_ENABLED:-true}
       # Optional; per tenant (defaults: 30 a minute, 1000 a day).
       RUN_STARTS_PER_MINUTE: ${RUN_STARTS_PER_MINUTE:-}
       RUN_STARTS_PER_DAY: ${RUN_STARTS_PER_DAY:-}

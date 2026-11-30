@@ -1,6 +1,6 @@
 # GrowthPilot AI — Event Contracts
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** envelope, compatibility check, publishing, relay and routing IMPLEMENTED (GP-1.10, 1.17); `DIAGNOSTIC_COMPLETED`, the approval events and `BUDGET_THRESHOLD_REACHED` are published; other events DOCUMENTED · **Authoritative for:** event envelope, event catalogue, delivery semantics, schema evolution
+**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** envelope, compatibility check, publishing, relay and routing IMPLEMENTED (GP-1.10, 1.17); `DIAGNOSTIC_COMPLETED`, the approval events, `BUDGET_THRESHOLD_REACHED`, `REPLY_RECEIVED` and `CONTACT_SUPPRESSED` are published; other events DOCUMENTED · **Authoritative for:** event envelope, event catalogue, delivery semantics, schema evolution
 
 Related: [ORCHESTRATION.md](ORCHESTRATION.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §4.5 · [ADR-0006](decisions/0006-transactional-outbox.md) · [ADR-0012](decisions/0012-zod-schema-language.md)
 
@@ -52,7 +52,8 @@ evidence and reference `evidenceIds`).
 | `APPROVAL_RESOLVED` | 1 | system (approval service) | None yet: the task is resumed or cancelled in the same transaction | `approvalId`, `decision`, `taskId` | 1 |
 | `MESSAGE_APPROVED` | 1 | system (approval service) | outreach (send step) | `messageId`, `approvalId` | 3 |
 | `MESSAGE_SENT` | 1 | outreach (tool gateway) | engagement (tracking), growth_analyst | `messageId`, `providerMessageId`, `sentAt` | 3 |
-| `REPLY_RECEIVED` | 1 | integration (mailbox sync) | engagement | `conversationId`, `messageId`, `contactId?` | 3 |
+| `REPLY_RECEIVED` | 1 | conversation ingestion (a person’s import; mailbox sync later) | engagement, one chain per message (GP-2.20) | `conversationId`, `messageId`, `contactId?` | 2 |
+| `CONTACT_SUPPRESSED` | 1 | suppression (system for an opt-out; user for a manual contact entry) | None yet; sending checks the list itself (DI-4) | `contactId`, `reason (OPT_OUT/MANUAL)`, `sourceMessageId` (null if manual). Address and domain entries announce nothing | 2 |
 | `MEETING_REQUESTED` | 1 | engagement | Operator (approval for calendar), proposal | `conversationId`, `proposedTimes[]`, `leadId` | 3 |
 | `PROPOSAL_CREATED` | 1 | proposal | Approval flow / UI | `proposalId`, `dealId`, `totalMicros`, `currency` | 4 |
 | `DEAL_WON` | 1 | user / system | growth_analyst | `dealId`, `valueMicros`, `currency` | 4 |
@@ -89,9 +90,10 @@ the outbox append API checks `eventType ∈ producer.emits` (agents declare `emi
 |---|---|
 | Add optional payload field | Yes |
 | Add new event type | Yes (new contract + tests) |
+| Add a value to a vocabulary marked `x-growable` (the entity types of `entityRefs`) | Yes. The value may appear only in event types or versions introduced with it or later ([ADR-0022](decisions/0022-platform-seams-for-business-agents.md)) |
 | Remove/rename field, change type or meaning, make optional → required | **No** — bump `schemaVersion` |
 
 Breaking change procedure: add `vN+1` schema; producer emits `vN+1`; consumers accept both `vN` and
 `vN+1` for one release (upcaster function `vN → vN+1` in contracts); remove `vN` support only after
 no `vN` events remain unconsumed. Contract tests ([TESTING_STRATEGY.md](TESTING_STRATEGY.md) §5)
-fail CI if a schema changes incompatibly without a version bump (`make contracts-check`; enum changes and tightened or loosened limits also count as breaking).
+fail CI if a schema changes incompatibly without a version bump (`make contracts-check`; other enum changes, removals from a growable one, and tightened or loosened limits also count as breaking).

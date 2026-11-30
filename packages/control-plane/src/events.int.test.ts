@@ -2,6 +2,7 @@
 // once, and each subscription creates its task exactly once.
 import { toolName, type Subscription } from '@growthpilot/agent-sdk';
 import { SUBSCRIPTIONS, systemDiagnosticAgent } from '@growthpilot/agents';
+import type { DomainEvent } from '@growthpilot/contracts';
 import { createDatabase, withTenant, type Database } from '@growthpilot/db';
 import { createTestDatabase, type TestDatabase } from '@growthpilot/db/testing';
 import { seedTenant } from '@growthpilot/db/fixtures';
@@ -363,6 +364,7 @@ describe('the event router', () => {
     eventType: 'DIAGNOSTIC_COMPLETED',
     schemaVersion: 1,
     agentKey: 'system_diagnostic',
+    chain: 'continue',
     map: () => {
       throw error;
     },
@@ -396,6 +398,125 @@ describe('the event router', () => {
       status: 'FAILED',
       attempts: MAX_EVENT_ATTEMPTS,
     });
+  });
+});
+
+describe('starting a chain from an event no task caused (ADR-0022)', () => {
+  const starting: Subscription = {
+    consumer: 'starts_chain',
+    eventType: 'APPROVAL_RESOLVED',
+    schemaVersion: 1,
+    agentKey: agent.key,
+    chain: 'start',
+    map: (payload) => {
+      const { approvalId } = payload as { approvalId: string };
+      // Stands in for a message: the entity a chain is keyed by.
+      return { input: { message: 'inbound' }, entity: { type: 'message', id: approvalId } };
+    },
+  };
+  const continuing: Subscription = { ...starting, consumer: 'continues', chain: 'continue' };
+
+  /** Records an event as a person, an integration or the platform would. */
+  const announce = async (
+    options: {
+      source?: DomainEvent['source'];
+      causationId?: string | null;
+      approvalId?: string;
+    } = {},
+  ) => {
+    const approvalId = options.approvalId ?? uuidv7();
+    return withTenant(appDatabase.db, tenantId, (tx) =>
+      appendEvent(tx, {
+        tenantId,
+        producer: {
+          source: options.source ?? { kind: 'integration' },
+          emits: ['APPROVAL_RESOLVED'],
+        },
+        draft: {
+          eventType: 'APPROVAL_RESOLVED',
+          schemaVersion: 1,
+          entityRefs: [],
+          payload: { approvalId, decision: 'APPROVED', taskId: uuidv7() },
+        },
+        correlationId: approvalId,
+        causationId: options.causationId ?? null,
+      }),
+    );
+  };
+
+  const started = () =>
+    rows<{ id: string; depth: number; created_by_kind: string; primary_entity_id: string }>(
+      `select id, depth, created_by_kind, primary_entity_id from tasks
+        where tenant_id = $1 and input ->> 'message' = 'inbound' order by id`,
+      [tenantId],
+    );
+
+  it.each([
+    ['an integration', { kind: 'integration' }],
+    ['a person', { kind: 'user', userId: uuidv7() }],
+    ['the platform', { kind: 'system' }],
+  ] as const)('creates one root task for an event from %s', async (_label, source) => {
+    const eventId = await announce({ source });
+    await Promise.all([route(eventId, [starting]), route(eventId, [starting])]);
+
+    expect(await started()).toEqual([
+      expect.objectContaining({ depth: 0, created_by_kind: 'system' }),
+    ]);
+    expect(enqueued).toHaveLength(1);
+  });
+
+  it('starts a new chain for each entity, and only once for the same one', async () => {
+    const first = uuidv7();
+    for (const approvalId of [first, uuidv7(), first]) {
+      await route(await announce({ approvalId }), [starting]);
+    }
+    expect(await started()).toHaveLength(2);
+  });
+
+  it('never starts a chain for an event an agent produced', async () => {
+    const source = {
+      kind: 'agent',
+      agentKey: agent.key,
+      agentVersion: agent.version,
+      executionId: uuidv7(),
+    } as const;
+    await route(await announce({ source }), [starting]);
+    expect(await started()).toEqual([]);
+  });
+
+  it('never starts a chain for an event a task caused', async () => {
+    const { taskId } = await createRun({ message: 'cause' });
+    await route(await announce({ source: { kind: 'system' }, causationId: taskId }), [starting]);
+    expect(await started()).toEqual([]);
+  });
+
+  it('continues a chain only for an event a task caused', async () => {
+    await route(await announce(), [continuing]);
+    expect(await started()).toEqual([]);
+
+    const { taskId } = await createRun({ message: 'cause' });
+    await route(await announce({ source: { kind: 'system' }, causationId: taskId }), [continuing]);
+    expect(await started()).toEqual([expect.objectContaining({ depth: 1 })]);
+  });
+
+  it('records a refusal when the target agent is disabled', async () => {
+    await admin.query(
+      `insert into tenant_agent_configs (tenant_id, agent_key, enabled)
+       values ($1, $2, false)`,
+      [tenantId, agent.key],
+    );
+    const eventId = await announce();
+    await route(eventId, [starting]);
+
+    expect(await started()).toEqual([]);
+    expect(
+      await rows('select reason_code from policy_decisions where subject_id = $1', [
+        starting.consumer,
+      ]),
+    ).toContainEqual({ reason_code: 'TARGET_AGENT_DISABLED' });
+    expect(await consumptions(eventId)).toContainEqual(
+      expect.objectContaining({ consumer: 'starts_chain', status: 'PROCESSED' }),
+    );
   });
 });
 

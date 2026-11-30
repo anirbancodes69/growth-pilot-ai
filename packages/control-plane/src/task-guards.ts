@@ -32,6 +32,40 @@ export type FollowUpAssessment =
   /** The chain was cancelled; nothing further should start. */
   | { readonly kind: 'cancelled' };
 
+export interface RootTask {
+  readonly agentKey: string;
+  readonly dedupeKey: string;
+}
+
+export type RootAssessment = Extract<
+  FollowUpAssessment,
+  { kind: 'exists' | 'allowed' | 'target_disabled' }
+>;
+
+/**
+ * The conditions for a task that begins its own chain. There is no ancestor to
+ * guard against: only events no task caused may begin one.
+ */
+export async function assessRoot(
+  tx: TenantTransaction,
+  { agentKey, dedupeKey }: RootTask,
+): Promise<RootAssessment> {
+  const [existing] = await tx
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(eq(tasks.dedupeKey, dedupeKey));
+  if (existing) return { kind: 'exists', taskId: existing.id };
+  return (await isEnabled(tx, agentKey)) ? { kind: 'allowed' } : { kind: 'target_disabled' };
+}
+
+async function isEnabled(tx: TenantTransaction, agentKey: string): Promise<boolean> {
+  const [config] = await tx
+    .select({ enabled: tenantAgentConfigs.enabled })
+    .from(tenantAgentConfigs)
+    .where(eq(tenantAgentConfigs.agentKey, agentKey));
+  return config?.enabled !== false;
+}
+
 export async function assessFollowUp(
   tx: TenantTransaction,
   { parentTaskId, agentKey, entity, dedupeKey }: FollowUp,
@@ -80,11 +114,7 @@ export async function assessFollowUp(
     if (count >= MAX_CHAIN_TASKS) return { kind: 'loop', reason: 'task_limit' };
   }
 
-  const [config] = await tx
-    .select({ enabled: tenantAgentConfigs.enabled })
-    .from(tenantAgentConfigs)
-    .where(eq(tenantAgentConfigs.agentKey, agentKey));
-  if (config?.enabled === false) return { kind: 'target_disabled' };
+  if (!(await isEnabled(tx, agentKey))) return { kind: 'target_disabled' };
 
   return { kind: 'allowed' };
 }
