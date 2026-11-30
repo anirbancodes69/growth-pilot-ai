@@ -10,7 +10,7 @@ import { and, eq, sql } from 'drizzle-orm';
 
 import { MAX_EVENT_ATTEMPTS, type EventJob } from './event-queue.js';
 import { errorRecord } from './execution.js';
-import { assessFollowUp } from './task-guards.js';
+import { assessFollowUp, assessRoot, type FollowUpAssessment } from './task-guards.js';
 import type { TaskService } from './task-service.js';
 import { withSpan } from './tracing.js';
 
@@ -89,6 +89,39 @@ async function recordConsumption(
   return row?.attempts ?? first;
 }
 
+/** A deliberate refusal, recorded where policy refusals are looked for. */
+async function recordRefusal(
+  tx: TenantTransaction,
+  { tenantId, eventId }: EventJob,
+  { consumer, agentKey }: Subscription,
+  assessment: FollowUpAssessment,
+): Promise<boolean> {
+  const refusal = REFUSALS[assessment.kind];
+  if (!refusal) return false;
+  await tx.insert(policyDecisions).values({
+    id: uuidv7(),
+    tenantId,
+    subjectKind: 'system',
+    subjectId: consumer,
+    actionClass: 'INTERNAL_WRITE',
+    resourceRef: { eventId, agentKey },
+    decision: 'DENY',
+    reasonCode: refusal.reasonCode,
+    policyIds: [refusal.policyId],
+    policyVersion: POLICY_VERSION,
+    effectiveAutonomyLevel: 1,
+  });
+  return true;
+}
+
+/**
+ * Whether the event is one the subscription answers. An event a task caused can
+ * only continue that task's chain; one no task caused, and no agent produced, can
+ * only start a chain. So nothing an agent does escapes the loop guards.
+ */
+const answers = ({ chain }: Subscription, { source, causationId }: DomainEvent) =>
+  chain === 'start' ? causationId === null && source.kind !== 'agent' : causationId !== null;
+
 /** Handles one subscription; returns the task to dispatch, if any. */
 async function consume(
   dependencies: RouterDependencies,
@@ -117,41 +150,28 @@ async function consume(
       return taskId;
     };
     const wanted = subscription.map(event.payload);
-    // Only events caused by a task can create follow-ups of it.
-    if (!wanted || event.source.kind !== 'agent' || !event.causationId) return done();
+    if (!wanted || !answers(subscription, event)) return done();
 
-    const followUp = {
-      parentTaskId: event.causationId,
+    const task = {
       agentKey,
       entity: wanted.entity,
       input: wanted.input,
       dedupeKey: `${consumer}:${wanted.entity.id}:v${String(subscription.schemaVersion)}`,
     };
-    const assessment = await assessFollowUp(tx, followUp);
-    const refusal = assessment.kind in REFUSALS ? REFUSALS[assessment.kind] : undefined;
-    if (refusal) {
-      // A deliberate refusal, recorded where policy refusals are looked for.
-      await tx.insert(policyDecisions).values({
-        id: uuidv7(),
-        tenantId: job.tenantId,
-        subjectKind: 'system',
-        subjectId: consumer,
-        actionClass: 'INTERNAL_WRITE',
-        resourceRef: { eventId: job.eventId, agentKey },
-        decision: 'DENY',
-        reasonCode: refusal.reasonCode,
-        policyIds: [refusal.policyId],
-        policyVersion: POLICY_VERSION,
-        effectiveAutonomyLevel: 1,
-      });
-      return done();
+    const actor = { kind: 'system', id: consumer } as const;
+    if (subscription.chain === 'start') {
+      const assessment = await assessRoot(tx, task);
+      if (await recordRefusal(tx, job, subscription, assessment)) return done();
+      const { taskId } = await tasks.insertChainStart(tx, job.tenantId, task, actor);
+      return done(taskId);
     }
+    // `answers` has established that a task caused the event.
+    const followUp = { ...task, parentTaskId: event.causationId ?? '' };
+    const assessment = await assessFollowUp(tx, followUp);
+    if (await recordRefusal(tx, job, subscription, assessment)) return done();
     if (assessment.kind === 'cancelled') return done();
 
-    const { taskId } = await tasks.insertFollowUp(tx, job.tenantId, followUp, {
-      kind: 'system',
-      id: consumer,
-    });
+    const { taskId } = await tasks.insertFollowUp(tx, job.tenantId, followUp, actor);
     return done(taskId);
   });
 }

@@ -3,6 +3,7 @@ import type { ToolGateway } from '@growthpilot/control-plane';
 import {
   activeTraceIds,
   claimTask,
+  type Completion,
   endExecution,
   heartbeat,
   LeaseLostError,
@@ -16,7 +17,7 @@ import {
   type Meter,
 } from '@growthpilot/control-plane';
 import type { Database } from '@growthpilot/db';
-import { InternalError, TimeoutError, type Logger } from '@growthpilot/shared';
+import { AppError, InternalError, TimeoutError, type Logger } from '@growthpilot/shared';
 
 import type { ModelResolver } from './models.js';
 
@@ -30,6 +31,8 @@ export interface ExecutorDependencies {
   readonly models: ModelResolver;
   /** Limits and records what model calls cost. */
   readonly meter: Meter;
+  /** The domain writes of agents that have any, by agent key. */
+  readonly completions: ReadonlyMap<string, Completion>;
   readonly workerId: string;
   readonly leaseMs: number;
   readonly logger: Logger;
@@ -149,7 +152,7 @@ export class TaskExecutor {
           };
         }
       }
-      const ended = await endExecution(database, task, agent, ending);
+      const ended = await this.end(task, agent, ending, logger);
       logger.info({ status: ended.status }, 'execution ended');
       if (ended.retry) return { kind: 'retry', ...ended.retry };
       if (ended.status === 'QUEUED') return { kind: 'later', delayMs: 0 };
@@ -164,6 +167,29 @@ export class TaskExecutor {
       clearInterval(heartbeats);
       clearTimeout(timeLimit);
       this.active.delete(controller);
+    }
+  }
+
+  /**
+   * Records the ending. A success whose domain writes are refused is recorded as
+   * a failure of the attempt; nothing of the refused commit remains.
+   */
+  private async end(
+    task: ClaimedTask,
+    agent: AgentDefinition,
+    ending: Ending,
+    logger: Logger,
+  ): Promise<Ended> {
+    const { database, completions } = this.dependencies;
+    const options = { completion: completions.get(agent.key) };
+    try {
+      return await endExecution(database, task, agent, ending, options);
+    } catch (error) {
+      // Anything unrecognised is left to the lease: the attempt is taken over.
+      if (ending.kind !== 'succeeded' || error instanceof LeaseLostError) throw error;
+      if (!(error instanceof AppError)) throw error;
+      logger.warn({ err: error }, 'the result could not be committed');
+      return endExecution(database, task, agent, { kind: 'failed', error }, options);
     }
   }
 

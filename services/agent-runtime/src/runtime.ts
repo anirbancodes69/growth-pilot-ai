@@ -9,6 +9,7 @@ import {
   syncAgentDefinitions,
   TaskService,
   ToolGateway,
+  type Completion,
   type EventJob,
   type PriceBook,
   type TaskJob,
@@ -34,6 +35,8 @@ export interface RuntimeOptions {
   readonly agents: readonly AgentDefinition[];
   /** Which events create which tasks. */
   readonly subscriptions: readonly Subscription[];
+  /** What successful tasks write to the domain; at most one for each agent. */
+  readonly completions?: readonly Completion[];
   readonly models: ModelResolver;
   /** What model calls cost; the published price list when unset. */
   readonly prices?: PriceBook;
@@ -63,10 +66,26 @@ function select(agents: readonly AgentDefinition[], keys: readonly string[] | un
   });
 }
 
+function byAgent(
+  completions: readonly Completion[],
+  agents: readonly AgentDefinition[],
+): ReadonlyMap<string, Completion> {
+  const result = new Map<string, Completion>();
+  for (const completion of completions) {
+    const { agentKey } = completion;
+    if (!agents.some((agent) => agent.key === agentKey) || result.has(agentKey)) {
+      throw new InternalError(`Unknown or repeated completion for agent ${agentKey}`);
+    }
+    result.set(agentKey, completion);
+  }
+  return result;
+}
+
 /** Consumes one queue per agent and runs tasks (docs/ORCHESTRATION.md). */
 export async function startRuntime(options: RuntimeOptions): Promise<AgentRuntime> {
   const { database, logger, leaseMs } = options;
   const serving = select(options.agents, options.queues);
+  const completions = byAgent(options.completions ?? [], options.agents);
   await syncAgentDefinitions(database, options.agents);
 
   const workerId = `runtime-${uuidv7()}`;
@@ -97,6 +116,7 @@ export async function startRuntime(options: RuntimeOptions): Promise<AgentRuntim
     }),
     models: options.models,
     meter: new Meter({ database, prices: options.prices ?? PRICE_BOOK, logger }),
+    completions,
     workerId,
     leaseMs,
     logger,

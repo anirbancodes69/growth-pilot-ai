@@ -27,6 +27,14 @@ export interface TaskFromEvent {
   readonly entity: EntityRef;
 }
 
+/**
+ * Which events a subscription answers, and where its task goes (ADR-0022):
+ * - `continue`: events a task caused; the new task follows it, under the loop guards.
+ * - `start`: events no task caused (a person, an integration or the platform); the
+ *   new task begins its own chain. An agent can never begin one.
+ */
+export type SubscriptionChain = 'continue' | 'start';
+
 /** "When this event happens, that agent has work" (docs/ORCHESTRATION.md §4). */
 export interface Subscription {
   /** Stable name; used to record consumption. */
@@ -34,6 +42,7 @@ export interface Subscription {
   readonly eventType: string;
   readonly schemaVersion: number;
   readonly agentKey: string;
+  readonly chain: SubscriptionChain;
   /** Returns null when the event calls for no work. */
   readonly map: (payload: unknown) => TaskFromEvent | null;
 }
@@ -43,12 +52,15 @@ export function defineSubscription<TPayload extends z.ZodType>(
   subscription: {
     readonly consumer: string;
     readonly agentKey: string;
+    /** Defaults to `continue`. */
+    readonly chain?: SubscriptionChain;
     readonly map: (payload: z.output<TPayload>) => TaskFromEvent | null;
   },
 ): Subscription {
   return Object.freeze({
     consumer: subscription.consumer,
     agentKey: subscription.agentKey,
+    chain: subscription.chain ?? 'continue',
     eventType: event.eventType,
     schemaVersion: event.schemaVersion,
     // Validated again here: the mapping relies on the shape.

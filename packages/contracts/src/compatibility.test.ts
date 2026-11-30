@@ -26,6 +26,17 @@ describe('findBreakingChanges', () => {
     expect(changes(base.extend({ id: z.uuid().describe('identifier') }))).toEqual([]);
   });
 
+  const growable = (values: [string, ...string[]]) =>
+    base.extend({ kind: z.enum(values).meta({ 'x-growable': true }) });
+
+  it('allows a value added to a vocabulary marked as growable', () => {
+    expect(changes(growable(['a', 'b', 'c']))).toEqual([]);
+  });
+
+  it('still reports a value removed from a growable vocabulary', () => {
+    expect(changes(growable(['a', 'c']))).toEqual(['$.kind.enum: "b" removed']);
+  });
+
   it.each([
     ['a removed property', base.omit({ note: true }), /note: property removed/],
     ['a new required property', base.extend({ added: z.string() }), /added: became required/],

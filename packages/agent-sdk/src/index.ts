@@ -14,6 +14,7 @@ export {
   type EntityRef,
   type EventDraft,
   type Subscription,
+  type SubscriptionChain,
   type TaskFromEvent,
 } from './events.js';
 export { createAnthropicProvider, type AnthropicProviderOptions } from './llm/anthropic.js';
