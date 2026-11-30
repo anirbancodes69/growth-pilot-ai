@@ -11,6 +11,7 @@ export function unusedInfrastructure(): {
   auth: AuthSettings;
   agents: [];
   taskQueue: TaskQueue;
+  systemAgentsEnabled: boolean;
 } {
   return {
     // Empty objects: any real use fails immediately with a TypeError.
@@ -18,6 +19,7 @@ export function unusedInfrastructure(): {
     redis: {} as Redis,
     agents: [],
     taskQueue: {} as TaskQueue,
+    systemAgentsEnabled: false,
     auth: {
       allowedOrigins: [],
       sessionIdleMs: 1,

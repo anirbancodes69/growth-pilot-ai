@@ -10,14 +10,14 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DA
 |---|---|
 | Style | REST over HTTPS, JSON. Base path `/api/v1`. Breaking changes → `/api/v2` |
 | Naming | Plural kebab-case resources (`/workflow-runs`), camelCase JSON fields, ISO-8601 UTC timestamps |
-| Validation | Every request body/query/param validated by a Zod schema from `packages/contracts`; unknown fields rejected |
+| Validation | Every request body/query/param validated by a Zod schema from `packages/contracts`; unknown fields and the NUL character are rejected |
 | Tenant context | Derived from the session's active membership. Clients send `X-Tenant-Id`; the API verifies it matches an active membership for the user and rejects mismatches (403). Tenant ID is never trusted from a body |
-| Authentication | Server-side session; `gp_session` cookie: `HttpOnly; Secure; SameSite=Lax; Path=/` (Secure relaxed only on `localhost` in dev) |
-| CSRF | `X-CSRF-Token` (value of the `gp_csrf` cookie, verified against the session) on authenticated state-changing requests; JSON bodies only; `SameSite` and `Origin` checks ([SECURITY.md](SECURITY.md) §3) |
+| Authentication | Server-side session; `__Host-gp_session` cookie: `HttpOnly; Secure; SameSite=Lax; Path=/`. Local plain-HTTP development uses `gp_session` without `Secure` |
+| CSRF | `X-CSRF-Token` (value of the `__Host-gp_csrf` cookie, or `gp_csrf` in development; verified against the session) on authenticated state-changing requests; JSON bodies only; `SameSite` and `Origin` checks ([SECURITY.md](SECURITY.md) §3) |
 | Idempotency | `Idempotency-Key` header required for workflow-run and task creation; replays return the stored response for 24 h; reuse for a different request returns `IDEMPOTENCY_MISMATCH` |
 | Pagination | Cursor-based: `?limit=50&cursor=<opaque>` → `{ data: [...], nextCursor }`; max limit 200 |
 | Filtering/sorting | Explicit allow-listed query params per endpoint (`?status=RUNNING&agentKey=prospecting&sort=-createdAt`) |
-| Rate limits | Per IP for auth endpoints; per user+tenant for others; `429` with `Retry-After` |
+| Rate limits | `429` with `Retry-After`. Per IP and per account for sign-in and registration; per tenant for starting work (task, workflow run and manual retry together: 30 a minute and 1000 a day by default). Other routes are not limited yet |
 | Errors | RFC 9457 `application/problem+json` (below) |
 | Docs | OpenAPI 3.1 generated from Zod contracts; served at `/api/docs` in dev only |
 | Versioned contracts | Response DTOs are contracts; contract tests snapshot them |
@@ -67,10 +67,11 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 | `POST /workflow-runs` | Start a workflow run (e.g. `prospecting_run`) | O,A,P | 2 (`diagnostic_run` in 1) |
 | `GET /workflow-runs` · `GET /workflow-runs/{id}` | List/detail incl. task graph, spend | V | 1 |
 | `POST /workflow-runs/{id}/cancel` | Cancel run and descendants | O,A,P | 1 |
-| `POST /tasks` | Create a single agent task | O,A,P | 1 |
-| `GET /tasks` · `GET /tasks/{id}` | List/detail (status, attempts, output) | V | 1 |
+| `POST /tasks` | Create a single agent task (`403` for the diagnostic agent where it is switched off, the default in production; so are `POST /workflow-runs` of `diagnostic_run` and retries) | O,A,P | 1 |
+| `GET /tasks` · `GET /tasks/{id}` | List/detail: status, attempts, output, last error, `parentTaskId` and `depth` (the task graph); detail adds executions | V | 1 |
 | `POST /tasks/{id}/cancel` · `POST /tasks/{id}/retry` | Cancel; manual retry of FAILED/DEAD_LETTERED | O,A,P | 1 |
-| `GET /executions/{id}` · `GET /executions/{id}/steps` | Execution detail, steps, tool calls, policy decisions, usage (GP-1.22; `GET /tasks/{id}` already lists executions) | V | 1 |
+| `GET /executions/{id}` | One attempt: status, agent version, models, tokens, cost, trace ID, tool calls (input, result, approval) and policy decisions | V | 1 |
+| `GET /executions/{id}/steps` | Its conversation: request, model turns and tool results, without the provider’s raw payload. Not paginated (bounded by the agent’s turn limit); empty after retention | V | 1 |
 | `GET /approvals?status=PENDING` · `GET /approvals/{id}` | Approval inbox: action, agent, policy reason, whether the caller may decide | V | 1 |
 | `POST /approvals/{id}/approve` · `POST /approvals/{id}/reject` | Resolve with `{ reason }`; `409` if already decided or expired | O,A,P (`FINANCIAL`, `CONTRACTUAL`, `IRREVERSIBLE`, pricing exceptions: O only) | 1 |
 | `GET /events?correlationId=` | Event log for a run | V | 1 |
@@ -97,8 +98,17 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 `GET /health/live` (process up), `GET /health/ready` (DB + Redis reachable, migrations current) —
 unauthenticated, no sensitive detail; exposed only on the internal network in production except via the reverse proxy health route.
 
+A resumed attempt answers calls that an earlier one requested. `GET /executions/{id}` returns them
+too, marked `requestedHere: false`. Step text and tool results are untrusted data: clients show them
+as text and never interpret them.
+
+**Browser access.** The console calls the API through its own origin: the web server forwards
+`/api/v1/*` with an allow-list of headers and a 100 KB body limit, and forwards no client address.
+The API makes every authentication and authorisation decision. No cross-origin (CORS) access is
+granted.
+
 ## 3. Real-time updates
 
-MVP: UI polls (`GET /workflow-runs/{id}` every few seconds while active). Phase 3+: Server-Sent
+MVP: the console polls (every 1.5–10 seconds, depending on the page and whether work is active). Phase 3+: Server-Sent
 Events `GET /stream?topics=…` backed by Redis pub/sub, tenant-filtered server-side. WebSockets are
 not needed for the foreseen use cases.

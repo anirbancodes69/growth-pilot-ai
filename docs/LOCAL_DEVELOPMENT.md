@@ -1,6 +1,6 @@
 # GrowthPilot AI — Local Development
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Authoritative for:** developer workflow on a local machine
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Authoritative for:** developer workflow on a local machine
 
 Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) · [TESTING_STRATEGY.md](TESTING_STRATEGY.md) · [GIT_WORKFLOW.md](GIT_WORKFLOW.md) · [runbooks/local-environment-troubleshooting.md](runbooks/local-environment-troubleshooting.md)
 
@@ -39,6 +39,15 @@ The same command runs the one-off `deps` service (installs dependencies; shows `
 `web` (http://127.0.0.1:3000), `api` (http://127.0.0.1:3001), `agent-runtime` and `scheduler` with hot reload. In watch mode a service
 with invalid configuration logs the failing variables and waits for a file change; its health check fails.
 
+### Use the console (GP-1.22)
+
+Open http://127.0.0.1:3000, choose *Sign in* (or create an account), and create a workspace if asked.
+`make seed` creates `owner@growthpilot.test` with a workspace. Under **Runs**, start a diagnostic run;
+tick *Ask for an approval* to see it wait, decide it under **Approvals**, then open a task and one of
+its attempts to see steps, tool calls, policy decisions, tokens and cost. **Dead letters**, **Agents**
+and **Monitoring** cover the rest. Use the same host name throughout: `127.0.0.1` and `localhost`
+keep separate sign-ins.
+
 ### Try sign-in (GP-1.08)
 
 ```sh
@@ -66,7 +75,8 @@ curl -s -b cookies.txt -X POST http://127.0.0.1:3001/api/v1/workflow-runs \
 curl -s -b cookies.txt http://127.0.0.1:3001/api/v1/tasks
 ```
 
-Input options: `fail` (`once`, `always`, `refuse`), `delayMs`, `requestApproval`. No model or API key
+Input options: `fail` (`once`, `always`, `refuse`), `delayMs`, `toolFailures` (0–3),
+`requestApproval`, `followUps`, `delegations`. No model or API key
 is used.
 
 ## 3. Command reference
@@ -83,14 +93,19 @@ is used.
 | `make ps` | Status + health | no |
 | `make shell [SERVICE=x]` | `sh` inside a container (default `postgres`) | no |
 | `make psql` / `make redis-cli` | DB / Redis consoles | no (but you can modify data) |
-| `make config` | Validate both Compose files | no |
+| `make config` | Validate the three Compose files | no |
 | `make test-infra-up` / `make test-infra-down` | Start/stop isolated test infra (ephemeral) | test data only |
 | `make install` | Install workspace dependencies from the lockfile (toolbox container) | no |
 | `make lint` | ESLint (type-aware) + Prettier check, inside Docker | no |
 | `make format` | Apply Prettier formatting | rewrites files |
 | `make typecheck` | `tsc` for every workspace via Turborepo, inside Docker | no |
 | `make test-e2e` | Playwright browser tests against production images (first run downloads a ~2 GB image) | no (ephemeral data) |
+| `make test-chaos` | Kill and wipe containers of the production images; work must survive ([TESTING_STRATEGY.md](TESTING_STRATEGY.md) §8) | no (ephemeral data) |
 | `make images` | Build the production images (nothing is deployed) | no |
+| `make scan-images` | Scan the production images for vulnerabilities and secrets (after `make images`) | no |
+| `make compose-lint` | Check the Compose files against the container hardening rules | no |
+| `make prod-up` / `make prod-down` | Start/stop a local trial of the production stack at https://localhost:8443; keeps its data ([DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) §6) | adds data |
+| `make prod-smoke` | Throwaway production stack: check it and remove it | no (own data only) |
 | `make test-unit` | Unit tests (Vitest) for every workspace; no database needed | no |
 | `make tools-shell` | Shell in the toolbox (node, pnpm, turbo available) | no |
 | `make migrate` | Create roles/extensions and apply pending migrations (also runs automatically on `make up`) | modifies schema |

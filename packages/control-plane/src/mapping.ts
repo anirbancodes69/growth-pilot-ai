@@ -15,6 +15,9 @@ export const toTaskResponse = (task: TaskRow): TaskResponse => ({
   output: task.output as Record<string, unknown> | null,
   createdAt: task.createdAt.toISOString(),
   updatedAt: task.updatedAt.toISOString(),
+  parentTaskId: task.parentTaskId,
+  depth: task.depth,
+  lastError: task.lastError as TaskResponse['lastError'],
 });
 
 export const toWorkflowRunResponse = (run: WorkflowRunRow): WorkflowRunResponse => ({

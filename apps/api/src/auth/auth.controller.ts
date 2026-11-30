@@ -16,8 +16,8 @@ import { AUTH_SETTINGS } from '../tokens.js';
 import { AuthService, type ClientInfo, type Principal } from './auth.service.js';
 import {
   clearSessionCookies,
+  cookieNames,
   readCookie,
-  SESSION_COOKIE,
   setSessionCookies,
   type CookieResponse,
 } from './cookies.js';
@@ -48,7 +48,7 @@ export class AuthController {
     @Req() request: ApiRequest,
     @Res({ passthrough: true }) response: CookieResponse,
   ): Promise<LoginResponse> {
-    const previous = readCookie(request.header('cookie'), SESSION_COOKIE);
+    const previous = readCookie(request.header('cookie'), cookieNames(this.settings).session);
     const { session, userId, activeTenantId } = await this.auth.login(body, client, previous);
     const csrfToken = setSessionCookies(response, this.settings, session);
     const description = await this.auth.describe({ id: userId, email: body.email }, activeTenantId);

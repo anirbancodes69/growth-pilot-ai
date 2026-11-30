@@ -62,6 +62,7 @@ export {
   type Rates,
 } from './pricing.js';
 export { summarizeUsage } from './usage.js';
+export { getExecution, listExecutionSteps } from './execution-views.js';
 export { agentHealth, ALERT_THRESHOLDS, pauseFailingAgents, queueHealth } from './monitoring.js';
 export { activeTraceIds, currentTraceparent, withSpan, type SpanOptions } from './tracing.js';
 export { canTransition, FINISHED_STATUSES, isFinished, TASK_TRANSITIONS } from './task-state.js';

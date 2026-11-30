@@ -121,6 +121,10 @@ services:
       # Local development is plain HTTP on the loopback address only.
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
+      DIAGNOSTIC_AGENTS_ENABLED: ${DIAGNOSTIC_AGENTS_ENABLED:-true}
+      # Optional; per tenant (defaults: 30 a minute, 1000 a day).
+      RUN_STARTS_PER_MINUTE: ${RUN_STARTS_PER_MINUTE:-}
+      RUN_STARTS_PER_DAY: ${RUN_STARTS_PER_DAY:-}
       # Used only by `make seed`.
       SEED_EMAIL: ${SEED_EMAIL:-owner@growthpilot.test}
       SEED_PASSWORD: ${SEED_PASSWORD:-growthpilot-local-dev}
@@ -136,7 +140,7 @@ services:
     # Next.js UI. Only on the edge network: it has no route to PostgreSQL or Redis.
     <<: *node-service
     working_dir: /workspace/apps/web
-    command: ["node_modules/.bin/next", "dev", "--hostname", "0.0.0.0", "--port", "3000"]
+    command: ["node_modules/.bin/next", "dev", "--webpack", "--hostname", "0.0.0.0", "--port", "3000"]
     environment:
       API_BASE_URL: http://api:3001
       NEXT_TELEMETRY_DISABLED: "1"
@@ -308,6 +312,39 @@ services:
       - "no-new-privileges:true"
     volumes:
       - ./:/repo:ro
+
+  # Image scanning (make scan-images). The scanner reads saved image archives: it
+  # gets no Docker socket and no repository files. Downloading the vulnerability
+  # database and scanning are separate services, so the scan runs offline.
+  trivy-db:
+    profiles: ["tools"]
+    image: &trivy aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      TRIVY_CACHE_DIR: /cache/db
+    volumes:
+      - ./.trivy-cache:/cache
+
+  trivy:
+    profiles: ["tools"]
+    image: *trivy
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:size=2g
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      TRIVY_CACHE_DIR: /cache/db
+    volumes:
+      - ./.trivy-cache:/cache
 
   # Optional tracing stack: `make observability` (docs/OBSERVABILITY.md §3).
   # Traces are kept in memory and lost on restart.

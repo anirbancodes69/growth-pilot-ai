@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "data": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "MODEL_TURN",
+              "TOOL_RESULT",
+              "SYSTEM"
+            ],
+            "type": "string"
+          },
+          "latencyMs": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stepNo": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stopReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tokens": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "toolCalls": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "callId": {
+                  "type": "string"
+                },
+                "input": {},
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "callId",
+                "name",
+                "input"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "toolResults": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "callId": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "isError": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "callId",
+                "content",
+                "isError"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "stepNo",
+          "kind",
+          "createdAt",
+          "latencyMs",
+          "tokens",
+          "text",
+          "model",
+          "stopReason",
+          "toolCalls",
+          "toolResults"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "data"
+  ],
+  "type": "object"
+}

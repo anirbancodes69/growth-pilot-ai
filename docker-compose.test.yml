@@ -149,9 +149,11 @@ services:
     environment:
       DATABASE_URL: postgres://growthpilot_app:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
       REDIS_URL: redis://redis-test:6379
-      APP_ORIGINS: http://web-e2e:3000
-      # Closed by default in production; the sign-in test needs it.
+      # The console, as the test browser addresses it.
+      APP_ORIGINS: http://localhost:3000
+      # Closed by default in production; the tests need accounts and the diagnostic agent.
       REGISTRATION_ENABLED: "true"
+      DIAGNOSTIC_AGENTS_ENABLED: "true"
     depends_on:
       migrate-e2e:
         condition: service_completed_successfully
@@ -183,6 +185,8 @@ services:
       REDIS_URL: redis://redis-test:6379
       # No model and no API key: the diagnostic agent is simulated.
       LLM_PROVIDER: simulated
+      # Shortened by the chaos tests.
+      TASK_LEASE_SECONDS: ${E2E_TASK_LEASE_SECONDS:-60}
     depends_on:
       migrate-e2e:
         condition: service_completed_successfully
@@ -213,6 +217,7 @@ services:
       DATABASE_URL: postgres://growthpilot_worker:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
       DATABASE_SYSTEM_URL: postgres://growthpilot_system:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
       REDIS_URL: redis://redis-test:6379
+      RECONCILE_AFTER_SECONDS: ${E2E_RECONCILE_AFTER_SECONDS:-60}
     depends_on:
       migrate-e2e:
         condition: service_completed_successfully
@@ -233,7 +238,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp
-      - /app/apps/web/.next/cache:uid=1000,gid=1000
+      - /app/apps/web/.next/cache:uid=65532,gid=65532
     cap_drop:
       - ALL
     security_opt:
@@ -256,12 +261,16 @@ services:
       - ALL
     security_opt:
       - "no-new-privileges:true"
+    # Shares the web container's network, so the browser reaches the console as
+    # http://localhost:3000: a secure context, in which the production Secure
+    # cookies work. Other services are reached by name as usual.
+    network_mode: "service:web-e2e"
     working_dir: /workspace/tests
     command: ["node_modules/.bin/playwright", "test"]
     environment:
       HOME: /tmp
       CI: "${CI-}"
-      E2E_BASE_URL: http://web-e2e:3000
+      E2E_BASE_URL: http://localhost:3000
       E2E_API_URL: http://api-e2e:3001
     volumes:
       - ./:/workspace:ro
@@ -272,6 +281,26 @@ services:
         condition: service_healthy
       scheduler-e2e:
         condition: service_healthy
+
+  # Talks to the API between the container failures of scripts/chaos-test.sh,
+  # which runs on the host: no container gets access to the Docker socket.
+  chaos-driver:
+    profiles: ["chaos"]
+    build:
+      context: ./infrastructure/docker/toolbox
+    image: growthpilot/toolbox:dev
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    working_dir: /workspace/tests
+    command: ["node", "chaos/driver.ts"]
+    volumes:
+      - ./:/workspace:ro
+    environment:
+      API_URL: http://api-e2e:3001
     networks:
       - test
 

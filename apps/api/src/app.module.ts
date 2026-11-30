@@ -9,6 +9,7 @@ import type { Redis } from 'ioredis';
 
 import { AgentsController } from './agents/agents.controller.js';
 import { ApprovalsController } from './approvals/approvals.controller.js';
+import { ExecutionsController } from './executions/executions.controller.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthService } from './auth/auth.service.js';
 import { RateLimiter } from './auth/rate-limiter.js';
@@ -42,6 +43,8 @@ export interface AppDependencies {
   readonly clock?: Clock;
   readonly agents: readonly AgentDefinition[];
   readonly taskQueue: TaskQueue;
+  /** Whether people may start system (diagnostic) agents. */
+  readonly systemAgentsEnabled: boolean;
 }
 
 @Module({})
@@ -55,6 +58,7 @@ export class AppModule {
       agents: dependencies.agents,
       clock,
       logger: dependencies.logger,
+      systemAgentsEnabled: dependencies.systemAgentsEnabled,
     });
     return {
       module: AppModule,
@@ -66,6 +70,7 @@ export class AppModule {
         TasksController,
         WorkflowRunsController,
         ApprovalsController,
+        ExecutionsController,
         UsageController,
         MonitoringController,
       ],

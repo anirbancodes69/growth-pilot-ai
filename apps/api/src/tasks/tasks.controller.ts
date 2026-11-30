@@ -16,6 +16,7 @@ import {
 import type { Actor, TaskService } from '@growthpilot/control-plane';
 
 import type { ClientInfo, Principal } from '../auth/auth.service.js';
+import { RateLimiter } from '../auth/rate-limiter.js';
 import { Client, CurrentPrincipal, CurrentTenant, RequirePermission } from '../http/access.js';
 import { IdempotencyKey } from '../http/idempotency-key.js';
 import type { TenantContext } from '../http/request.js';
@@ -31,17 +32,21 @@ const actor = (principal: Principal, client: ClientInfo): Actor => ({
 
 @Controller('tasks')
 export class TasksController {
-  constructor(@Inject(TASK_SERVICE) private readonly tasks: TaskService) {}
+  constructor(
+    @Inject(TASK_SERVICE) private readonly tasks: TaskService,
+    @Inject(RateLimiter) private readonly limits: RateLimiter,
+  ) {}
 
   @RequirePermission('run:manage')
   @Post()
-  create(
+  async create(
     @Body(new ZodPipe(createTaskRequestSchema)) body: CreateTaskRequest,
     @IdempotencyKey() key: string,
     @CurrentTenant() tenant: TenantContext,
     @CurrentPrincipal() principal: Principal,
     @Client() client: ClientInfo,
   ): Promise<TaskResponse> {
+    await this.limits.consumeRunStart(tenant.tenantId);
     return this.tasks.createTask(tenant.tenantId, body, key, actor(principal, client));
   }
 
@@ -78,29 +83,34 @@ export class TasksController {
   @RequirePermission('run:manage')
   @Post(':id/retry')
   @HttpCode(200)
-  retry(
+  async retry(
     @Param('id', id) taskId: string,
     @CurrentTenant() tenant: TenantContext,
     @CurrentPrincipal() principal: Principal,
     @Client() client: ClientInfo,
   ): Promise<TaskDetailResponse> {
+    await this.limits.consumeRunStart(tenant.tenantId);
     return this.tasks.retryTask(tenant.tenantId, taskId, actor(principal, client));
   }
 }
 
 @Controller('workflow-runs')
 export class WorkflowRunsController {
-  constructor(@Inject(TASK_SERVICE) private readonly tasks: TaskService) {}
+  constructor(
+    @Inject(TASK_SERVICE) private readonly tasks: TaskService,
+    @Inject(RateLimiter) private readonly limits: RateLimiter,
+  ) {}
 
   @RequirePermission('run:manage')
   @Post()
-  create(
+  async create(
     @Body(new ZodPipe(createWorkflowRunRequestSchema)) body: CreateWorkflowRunRequest,
     @IdempotencyKey() key: string,
     @CurrentTenant() tenant: TenantContext,
     @CurrentPrincipal() principal: Principal,
     @Client() client: ClientInfo,
   ): Promise<WorkflowRunDetailResponse> {
+    await this.limits.consumeRunStart(tenant.tenantId);
     return this.tasks.createWorkflowRun(tenant.tenantId, body, key, actor(principal, client));
   }
 

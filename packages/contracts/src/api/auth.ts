@@ -32,7 +32,7 @@ export const sessionResponseSchema = z.object({
 });
 
 export const loginResponseSchema = sessionResponseSchema.extend({
-  /** Send as `X-CSRF-Token` on state-changing requests. Also set as the `gp_csrf` cookie. */
+  /** Send as `X-CSRF-Token` on state-changing requests. Also set as the `gp_csrf` cookie (`__Host-gp_csrf` over HTTPS). */
   csrfToken: z.string(),
 });
 

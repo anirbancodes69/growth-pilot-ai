@@ -24,6 +24,8 @@ jobs:
           persist-credentials: false
       - name: Validate Compose files
         run: make config
+      - name: Check container hardening rules
+        run: make compose-lint
       - name: Lint workflows
         run: make ci-lint
       - name: Scan Git history for secrets
@@ -42,5 +44,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       - name: Build production images
         run: make images
+      - name: Scan production images
+        run: make scan-images
       - name: End-to-end tests
         run: make test-e2e
+      - name: Smoke test the production stack
+        run: make prod-smoke

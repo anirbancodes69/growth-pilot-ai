@@ -31,6 +31,14 @@ export const apiEnvSchema = serviceEnvSchema
     /** Defaults to open in development and closed in production. */
     REGISTRATION_ENABLED: flag.optional(),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+    /** Limits per tenant on starting tasks, workflow runs and manual retries. */
+    RUN_STARTS_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).optional(),
+    RUN_STARTS_PER_DAY: z.coerce.number().int().min(1).max(1_000_000).optional(),
+    /**
+     * Whether people may start the diagnostic agent, which can occupy workers on
+     * purpose. Defaults to on in development and off in production.
+     */
+    DIAGNOSTIC_AGENTS_ENABLED: flag.optional(),
   })
   .superRefine((env, context) => {
     if (env.NODE_ENV !== 'production') return;
@@ -50,6 +58,9 @@ export const apiEnvSchema = serviceEnvSchema
     }
   });
 
+export const diagnosticAgentsEnabled = (env: z.output<typeof apiEnvSchema>): boolean =>
+  env.DIAGNOSTIC_AGENTS_ENABLED ?? env.NODE_ENV !== 'production';
+
 export function authSettings(env: z.output<typeof apiEnvSchema>): AuthSettings {
   const production = env.NODE_ENV === 'production';
   return {
@@ -58,7 +69,13 @@ export function authSettings(env: z.output<typeof apiEnvSchema>): AuthSettings {
     sessionAbsoluteMs: env.SESSION_ABSOLUTE_TIMEOUT_HOURS * 3_600_000,
     cookieSecure: env.SESSION_COOKIE_SECURE ?? production,
     registrationEnabled: env.REGISTRATION_ENABLED ?? !production,
-    limits: DEFAULT_LIMITS,
+    limits: {
+      ...DEFAULT_LIMITS,
+      runStartsPerTenant: {
+        perMinute: env.RUN_STARTS_PER_MINUTE ?? DEFAULT_LIMITS.runStartsPerTenant.perMinute,
+        perDay: env.RUN_STARTS_PER_DAY ?? DEFAULT_LIMITS.runStartsPerTenant.perDay,
+      },
+    },
     redisKeyPrefix: 'auth',
   };
 }

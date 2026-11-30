@@ -18,7 +18,8 @@ test('register, sign in, create a tenant and sign out', async ({ request }) => {
     .headersArray()
     .filter((header) => header.name.toLowerCase() === 'set-cookie')
     .map((header) => header.value);
-  expect(setCookies[0]).toMatch(/^gp_session=.*HttpOnly.*Secure.*SameSite=Lax/);
+  expect(setCookies[0]).toMatch(/^__Host-gp_session=.*HttpOnly.*Secure.*SameSite=Lax/);
+  expect(setCookies[0]).not.toContain('Domain=');
   let { csrfToken } = (await signedIn.json()) as { csrfToken: string };
 
   // The cookies are Secure and this test network is plain HTTP, so send them explicitly.
