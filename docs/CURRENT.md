@@ -5,7 +5,8 @@
 ## Where we are
 
 Phase 0 and GP-1.01 to GP-1.16 are merged into `develop` (PRs #1, #3, #5 and #6). GP-1.17 to
-GP-1.21 are implemented on `feature/GP-1.17-1.21-platform-operations`, awaiting review. **The control
+GP-1.21 are implemented on `feature/GP-1.17-1.21-platform-operations` (PR #9 into `develop`), awaiting
+review. **The control
 plane is functionally complete apart from its screens**; only the internal diagnostic agent exists.
 
 ## What exists
@@ -24,7 +25,7 @@ plane is functionally complete apart from its screens**; only the internal diagn
 | Tracing | Optional (`make observability`); hand-written spans only |
 | Database | Identity and execution tables with forced row-level security; **no business (CRM) tables** (Phase 2) |
 | Tests | From a fresh clone of `f87da7c`, 2026-11-30: `make test` (887) four times and `make test-e2e` (5) passed |
-| CI | Green on PR #6; not yet run for this branch |
+| CI | Green on PR #6; for this branch, see the checks on PR #9 |
 | Production images | Build and run locally; nothing deployed |
 
 ## Next task
@@ -40,4 +41,4 @@ findings are listed in [SECURITY.md](SECURITY.md) §15.
 ## Branch state
 
 - `develop` (`817240d`) contains Phase 0 and GP-1.01–1.16.
-- `feature/GP-1.17-1.21-platform-operations`: local, not pushed.
+- `feature/GP-1.17-1.21-platform-operations`: pushed; PR #9 open.
