@@ -69,6 +69,10 @@ or restrict access meanwhile.
 **HSTS.** Browsers keep the policy for `HSTS_MAX_AGE` (default one year, without subdomains). Start
 a new domain with a short value until HTTPS is known to work.
 
+**Before any deployment:** move `postgres` and `redis` to image versions without known fixable
+vulnerabilities (SR-31). Connections inside the backend network are unencrypted; a managed database
+needs TLS settings in its connection URLs, to be verified with the provider (SR-33).
+
 **Before real model use:** set a tenant monthly budget (`PATCH /tenants/current`) and a spending
 limit at the provider.
 

@@ -27,7 +27,7 @@ anything from `.claude/` into application code.
 
 ## Current state
 
-Phase 1 in progress (GP-1.01–1.21 done). Check `docs/CURRENT.md` and `docs/TASKS.md` before
+Phase 1 implemented (GP-1.01–1.24), awaiting review; Phase 2 not started. Check `docs/CURRENT.md` and `docs/TASKS.md` before
 starting work. Do not claim features exist that are only documented.
 
 ## Architecture essentials
@@ -50,7 +50,7 @@ infrastructure/docker  tests/{integration,contract,e2e,evaluation}  docs/  .clau
 
 ## Docker-first rules (mandatory)
 
-- Everything runs in containers. Never ask the user to install Node, pnpm, PostgreSQL or Redis on the host, and never run `pnpm`/`node`/`npx` on the host — use `make lint|typecheck|test|test-unit|test-e2e|migrate|images|install`, `make tools-shell`, or `docker compose --profile tools run --rm toolbox <cmd>`.
+- Everything runs in containers. Never ask the user to install Node, pnpm, PostgreSQL or Redis on the host, and never run `pnpm`/`node`/`npx` on the host — use `make lint|typecheck|test|test-unit|test-e2e|test-chaos|migrate|images|scan-images|prod-smoke|install`, `make tools-shell`, or `docker compose --profile tools run --rm toolbox <cmd>`.
 - `docker compose up --build -d` from a fresh clone must work without `.env` (defaults are local-only).
 - Host ports bind to `127.0.0.1`. Never publish PostgreSQL/Redis in production.
 - Never delete volumes as part of ordinary work. `make clean` / `down -v` are destructive and need explicit user consent.
