@@ -1,6 +1,6 @@
 # GrowthPilot AI — Testing Strategy
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** test runner + CI IMPLEMENTED and VERIFIED (GP-1.05); suites grow with each task · **Authoritative for:** test levels, tooling, environments, agent evaluation, CI gates
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** test runner + CI IMPLEMENTED and VERIFIED (GP-1.05); suites grow with each task · **Authoritative for:** test levels, tooling, environments, agent evaluation, CI gates
 
 Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) §4.2 · [SECURITY.md](SECURITY.md) §14 · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md) §5 · [ADR-0013](decisions/0013-testing-frameworks.md)
 
@@ -25,9 +25,10 @@ Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) §4.2 · [SECURITY.md]
 | Unit | Vitest | Pure logic: policy engine, scoring, state transitions, schema validation, prompt rendering | `**/*.test.ts` next to code | < 60 s whole repo |
 | Integration | Vitest + real PostgreSQL/Redis (test compose) | Repositories + RLS, task claim/lease/reaper, outbox relay, event router, budgets, API endpoints (Supertest against Nest app) | `tests/integration/` and package `*.int.test.ts` | < 5 min |
 | Contract | Vitest | Event schemas, API DTO schemas (JSON Schema snapshots), agent I/O schemas, provider adapter contracts vs fixtures | `tests/contract/` | < 1 min |
-| End-to-end | Playwright | Operator journeys via web UI against full test stack with fake LLM/providers | `tests/e2e/` | < 10 min |
+| End-to-end | Playwright | Operator journeys through the console and API against the production images, with the simulated model | `tests/e2e/` | < 10 min |
 | Agent evaluation | Custom harness on Vitest | Agent quality & safety on curated datasets | `tests/evaluation/` | Offline (fixtures) in CI; live suite manual |
-| Chaos / recovery | Vitest + Docker control | Kill `agent-runtime` mid-execution; restart Redis; assert no task lost | `tests/integration/recovery/` | Nightly + pre-release |
+| Recovery | Vitest | Killed worker process, wiped queues, expired leases, scheduler failover | package `*.int.test.ts` (part of `make test`) | within `make test` |
+| Chaos | Shell script + Node driver | Real containers of the production images are killed, wiped and restarted (§8) | `scripts/chaos-test.sh`, `tests/chaos/` (`make test-chaos`) | Nightly + pre-release |
 
 ## 3. Key mandatory test suites
 
@@ -79,10 +80,27 @@ stored per agent version; a version bump must not regress eval scores beyond tol
 Implemented in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (runs on pull requests and
 pushes to `main`/`develop`): `make config` → `ci-lint` (actionlint) → `secrets-scan` (gitleaks) →
 `lint` → `typecheck` → `test` → `contracts-check` → `images` → `test-e2e` (Playwright smoke tests in `tests/e2e/`,
-run against the production `web` and `api` images).
+run against the production images). [`nightly.yml`](../.github/workflows/nightly.yml) runs the chaos
+tests.
 
-Added by later tasks: production image build + vulnerability scan (GP-1.24), end-to-end tests
-(journeys in GP-1.22).
+Added by later tasks: image vulnerability scan (GP-1.24).
 
 Coverage targets: policy engine and task state machine ≥ 95% branches; overall packages ≥ 80% lines
 (excluding generated code), enforced once those modules exist. Coverage is a signal, not the goal.
+
+## 8. Chaos tests (IMPLEMENTED, GP-1.23)
+
+`make test-chaos` starts the production `api`, `agent-runtime` and `scheduler` images in the test
+stack with a 10-second task lease and a 5-second reconcile delay. The script runs on the host and
+controls containers with Compose; no container is given the Docker socket. A driver on the test
+network creates diagnostic runs through the API and checks the outcome.
+
+| Scenario | Failure | Must hold |
+|---|---|---|
+| Worker kill | `SIGKILL` to `agent-runtime` during the second of three calls | Attempts `ABANDONED` then `SUCCEEDED`; no call repeated; follow-up created |
+| Redis wipe | `FLUSHALL` while a task is queued and no worker runs | The task and its follow-up run exactly once |
+| Redis restart | Redis restarts, losing its data, during a task | The run and its follow-up succeed; no call repeated |
+| Application restart | `api`, `agent-runtime` and `scheduler` restart | The same session sees the same runs, executions and steps |
+
+Not covered: loss of PostgreSQL (the test database is held in memory and would not survive), network
+partitions and disk exhaustion.

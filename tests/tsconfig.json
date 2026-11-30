@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["integration", "contract", "e2e", "playwright.config.ts"]
+  "include": ["integration", "contract", "e2e", "chaos", "playwright.config.ts"]
 }

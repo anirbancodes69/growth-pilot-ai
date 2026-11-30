@@ -105,6 +105,10 @@ test-e2e: ## Browser tests against the production api and web images (offline st
 	$(COMPOSE_TEST) --profile e2e --profile runner down --remove-orphans; \
 	exit $$rc
 
+.PHONY: test-chaos
+test-chaos: ## Kill workers and wipe Redis under the production images; work must survive
+	./scripts/chaos-test.sh
+
 .PHONY: secrets-scan
 secrets-scan: ## Scan the Git history for secrets (gitleaks)
 	$(COMPOSE) --profile tools run --rm gitleaks

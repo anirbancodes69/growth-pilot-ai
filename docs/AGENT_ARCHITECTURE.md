@@ -23,7 +23,9 @@ Related: [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [ORCHESTRATION.md](ORCHESTR
 | `growth_analyst` | Growth Analyst | Analytics reports, strategy recommendations | 4 | [agents/GROWTH_ANALYST.md](agents/GROWTH_ANALYST.md) |
 
 A ninth, internal agent `system_diagnostic` (IMPLEMENTED, `packages/agents`) exercises the runtime
-end-to-end with no external calls; it is a test fixture, not a business agent. Only system agents may
+end-to-end with no external calls; it is a test fixture, not a business agent. Its tools echo text,
+fail a set number of times (`diagnostic.flaky`), request an action that needs approval and ask for a
+further task. Only system agents may
 define a **simulation** (scripted model behaviour used when no model is configured), so business
 results can never be fabricated.
 

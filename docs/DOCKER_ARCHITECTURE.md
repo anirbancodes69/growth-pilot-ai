@@ -96,6 +96,8 @@ dependencies at runtime. Distroless runtime is an option evaluated in GP-1.24.
 - `make test-e2e` runs Playwright against the production images. The runner shares the web
   container’s network namespace, so the browser opens the console as `http://localhost:3000`, a secure
   context in which the production `Secure` cookies work.
+- `make test-chaos` uses the same images and a `chaos-driver` service; the failures are injected from
+  the host ([TESTING_STRATEGY.md](TESTING_STRATEGY.md) §8).
 - Linux hosts and CI: the Makefile passes `HOST_UID`/`HOST_GID` so containers write the checkout as the caller.
 
 ### 4.3 Production — `docker-compose.prod.yml` (GP-1.24 / Phase 6)

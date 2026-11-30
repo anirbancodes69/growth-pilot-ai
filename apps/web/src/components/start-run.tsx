@@ -21,6 +21,7 @@ export function StartDiagnosticRun() {
   const [message, setMessage] = useState('Platform check');
   const [steps, setSteps] = useState(1);
   const [followUps, setFollowUps] = useState(0);
+  const [toolFailures, setToolFailures] = useState(0);
   const [fail, setFail] = useState('none');
   const [approval, setApproval] = useState(false);
   const [budget, setBudget] = useState('1');
@@ -36,7 +37,7 @@ export function StartDiagnosticRun() {
       }
       const body = {
         kind: 'diagnostic_run',
-        input: { message, steps, followUps, fail, requestApproval: approval },
+        input: { message, steps, followUps, toolFailures, fail, requestApproval: approval },
         budgetMicros,
       };
       const serialised = JSON.stringify(body);
@@ -92,6 +93,7 @@ export function StartDiagnosticRun() {
           />
           {number('Echo steps', steps, setSteps, 5, 1)}
           {number('Follow-up tasks', followUps, setFollowUps, 3)}
+          {number('Tool failures', toolFailures, setToolFailures, 3)}
           <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
             Simulated failure
             <select

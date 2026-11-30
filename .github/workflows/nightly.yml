@@ -1,0 +1,23 @@
+# Slower checks that would hold up every pull request. GitHub runs scheduled
+# workflows on the default branch only; start it by hand for another branch.
+name: nightly
+
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chaos:
+    name: Chaos tests (production images)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Kill workers and wipe Redis
+        run: make test-chaos

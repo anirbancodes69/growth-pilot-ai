@@ -184,6 +184,8 @@ services:
       REDIS_URL: redis://redis-test:6379
       # No model and no API key: the diagnostic agent is simulated.
       LLM_PROVIDER: simulated
+      # Shortened by the chaos tests.
+      TASK_LEASE_SECONDS: ${E2E_TASK_LEASE_SECONDS:-60}
     depends_on:
       migrate-e2e:
         condition: service_completed_successfully
@@ -214,6 +216,7 @@ services:
       DATABASE_URL: postgres://growthpilot_worker:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
       DATABASE_SYSTEM_URL: postgres://growthpilot_system:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
       REDIS_URL: redis://redis-test:6379
+      RECONCILE_AFTER_SECONDS: ${E2E_RECONCILE_AFTER_SECONDS:-60}
     depends_on:
       migrate-e2e:
         condition: service_completed_successfully
@@ -277,6 +280,28 @@ services:
         condition: service_healthy
       scheduler-e2e:
         condition: service_healthy
+
+  # Talks to the API between the container failures of scripts/chaos-test.sh,
+  # which runs on the host: no container gets access to the Docker socket.
+  chaos-driver:
+    profiles: ["chaos"]
+    build:
+      context: ./infrastructure/docker/toolbox
+    image: growthpilot/toolbox:dev
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    init: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    working_dir: /workspace/tests
+    command: ["node", "chaos/driver.ts"]
+    volumes:
+      - ./:/workspace:ro
+    environment:
+      API_URL: http://api-e2e:3001
+    networks:
+      - test
 
 networks:
   test:

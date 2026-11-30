@@ -75,7 +75,8 @@ curl -s -b cookies.txt -X POST http://127.0.0.1:3001/api/v1/workflow-runs \
 curl -s -b cookies.txt http://127.0.0.1:3001/api/v1/tasks
 ```
 
-Input options: `fail` (`once`, `always`, `refuse`), `delayMs`, `requestApproval`. No model or API key
+Input options: `fail` (`once`, `always`, `refuse`), `delayMs`, `toolFailures` (0–3),
+`requestApproval`, `followUps`, `delegations`. No model or API key
 is used.
 
 ## 3. Command reference
@@ -99,6 +100,7 @@ is used.
 | `make format` | Apply Prettier formatting | rewrites files |
 | `make typecheck` | `tsc` for every workspace via Turborepo, inside Docker | no |
 | `make test-e2e` | Playwright browser tests against production images (first run downloads a ~2 GB image) | no (ephemeral data) |
+| `make test-chaos` | Kill and wipe containers of the production images; work must survive ([TESTING_STRATEGY.md](TESTING_STRATEGY.md) §8) | no (ephemeral data) |
 | `make images` | Build the production images (nothing is deployed) | no |
 | `make test-unit` | Unit tests (Vitest) for every workspace; no database needed | no |
 | `make tools-shell` | Shell in the toolbox (node, pnpm, turbo available) | no |

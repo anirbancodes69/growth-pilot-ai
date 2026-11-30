@@ -186,7 +186,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** README screenshots optional; API_DESIGN if endpoints changed.
 
 ### GP-1.23 — Diagnostic agent and Phase 1 end-to-end
-- **Status:** NOT_STARTED · **Depends on:** GP-1.16–GP-1.22
+- **Status:** IN_PROGRESS · **Depends on:** GP-1.16–GP-1.22
 - **Scope:** extend the `system_diagnostic` agent (basic version with an approval-requiring tool delivered in GP-1.13; add a flaky tool); e2e + chaos tests (kill runtime, restart Redis).
 - **Acceptance:** Phase 1 exit criteria (DEVELOPMENT_ROADMAP).
 - **Tests:** e2e + recovery suite in `make test` (chaos nightly).

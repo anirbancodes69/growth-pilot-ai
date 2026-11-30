@@ -6,6 +6,7 @@ export { SUBSCRIPTIONS } from './subscriptions.js';
 
 export {
   echoTool,
+  flakyTool,
   simulatePaymentTool,
   systemDiagnosticAgent,
   type DiagnosticInput,

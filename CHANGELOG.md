@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ## [Unreleased]
 
 ### Added
+- GP-1.23: `system_diagnostic` 1.2.0 with a flaky tool (`toolFailures`), chaos tests that kill the worker, wipe and restart Redis and restart the application containers of the production images (`make test-chaos`), and a nightly workflow that runs them.
 - GP-1.22: operator console — sign-in and workspace creation, diagnostic runs with their task graph, tasks and executions (steps, tool calls, policy decisions, tokens, cost), approvals inbox, dead letters, agent settings and health; `GET /executions/{id}` and `/steps`; task responses carry parent, depth and last error; per-request Content-Security-Policy and a same-origin API proxy.
 - Security review fix (GP-1.17 to 1.21): a task chain outside any workflow run holds at most 100 tasks.
 - GP-1.21: one trace per workflow run across API, queues, events and follow-ups (`make observability` for a local collector and Jaeger), trace IDs in logs and executions, `GET /monitoring/agents` and `/monitoring/queues` with alerts, and automatic pause of an agent whose executions mostly fail, resumable only by a person.
