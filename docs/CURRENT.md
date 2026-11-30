@@ -8,8 +8,8 @@ Phase 1 is complete and merged into `develop`. On 2026-11-30 the owner accepted 
 decisions D1–D8: the MVP is now that pipeline, evidence first
 ([ADR-0021](decisions/0021-evidence-first-growth-pipeline.md)). DI-0 and the first part of DI-1
 (GP-2.15–2.19) are on `feature/GP-2.15-2.19-evidence-foundation` (PR #14 into `develop`, awaiting
-review). Evidence extraction (GP-2.20) is built on `feature/GP-2.20-engagement-extraction`, stacked
-on that branch. **Prospects and conversations can be imported, opt-outs are recorded, and an agent
+review). Evidence extraction (GP-2.20) is on `feature/GP-2.20-engagement-extraction` (PR #16, stacked on PR #14,
+awaiting review). **Prospects and conversations can be imported, opt-outs are recorded, and an agent
 extracts quotes from replies — so far only with a scripted model. Nothing can send a message.**
 
 ## What exists
@@ -30,11 +30,11 @@ extracts quotes from replies — so far only with a scripted model. Nothing can 
 | Database | Identity, execution and pipeline tables with forced row-level security. Evidence claims are written unverified; **no API or screen shows or reviews them** (GP-2.21). Pipeline records **cannot be deleted** (synthetic data only) |
 | Production | Compose draft with TLS proxy, verified locally (`make prod-smoke`); **nothing deployed**; third-party images need updating first (SR-31) |
 | Tests | GP-2.20 tree, local, 2026-12-01: `make test` (1264), `make lint`, `make typecheck`, `make contracts-check`, `make config`, `make compose-lint`, `make images`, `make test-e2e` (9), `make prod-smoke` and `make test-chaos` passed; `make up` upgraded the development database to migration `0021`. Not run for this tree: a fresh clone, `make scan-images`, `make secrets-scan` |
-| CI | Passed on PR #14 (GP-2.15–2.19). Not yet run for GP-2.20 |
+| CI | Passed on PR #14 (GP-2.15–2.19). For GP-2.20, see the checks on PR #16 |
 
 ## Next
 
-1. Review and merge PR #14; then commit and review GP-2.20.
+1. Review and merge PR #14, then PR #16 (retargeted to `develop`).
 2. **GP-2.21:** confirm or reject claims, and a screen showing them with their conversation.
 3. **GP-2.22:** extraction and injection datasets and the DI-1 scenarios.
 
@@ -55,4 +55,4 @@ Open security findings are listed in [SECURITY.md](SECURITY.md) §15.
 
 - `develop` (`a4c1d10`) contains Phase 0, Phase 1 and the growth pipeline plan.
 - `feature/GP-2.15-2.19-evidence-foundation`: pushed; PR #14 open.
-- `feature/GP-2.20-engagement-extraction`: changes not yet committed.
+- `feature/GP-2.20-engagement-extraction`: pushed; PR #16 open into the branch above.
