@@ -450,3 +450,21 @@ describe('diagnostic agents switched off (SR-14)', () => {
     await closed.as(user, user.tenantId).get('/api/v1/agents').expect(200);
   });
 });
+
+describe('deeply nested input', () => {
+  it.each([
+    ['/api/v1/tasks', '{"agentKey":"system_diagnostic","input":{"message":DEEP}}'],
+    ['/api/v1/workflow-runs', '{"kind":"diagnostic_run","input":{"a":DEEP},"budgetMicros":"1"}'],
+  ])('is a validation error, not a server error, for %s', async (path, template) => {
+    // Within the body limit, and deep enough to overflow a recursive walk.
+    const deep = '['.repeat(45_000) + ']'.repeat(45_000);
+    const response = await harness
+      .as(owner, owner.tenantId)
+      .post(path)
+      .set('Idempotency-Key', key())
+      .set('content-type', 'application/json')
+      .send(template.replace('DEEP', deep))
+      .expect(422);
+    expect(response.body).toMatchObject({ errors: [{ message: 'Is nested too deeply' }] });
+  });
+});

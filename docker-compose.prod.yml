@@ -71,6 +71,8 @@ services:
     user: "65532:65532"
     environment:
       API_BASE_URL: http://api:3001
+      # The proxy sends /api/v1 to the API; the console is not a second way in.
+      API_FORWARDING: "false"
     tmpfs:
       - /tmp
       - /app/apps/web/.next/cache:uid=65532,gid=65532

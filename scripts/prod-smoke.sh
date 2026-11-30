@@ -78,6 +78,10 @@ for service in web api scheduler; do
 done
 ok "the console cannot reach the data stores; console, API and scheduler have no internet"
 
+compose exec -T web node -e "fetch('http://127.0.0.1:3000/api/v1/auth/me').then(r=>process.exit(r.status===404?0:1),()=>process.exit(1))" ||
+  fail "the console forwards API requests"
+ok "the API is reached through the proxy only, not through the console"
+
 reply=$(compose exec -T redis redis-cli ping 2>&1 || true)
 case "$reply" in *NOAUTH*) ok "Redis requires its password" ;; *) fail "Redis answered: $reply" ;; esac
 

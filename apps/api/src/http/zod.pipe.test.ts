@@ -1,27 +1,41 @@
 import { describe, expect, it } from 'vitest';
 
-import { findNul } from './zod.pipe.js';
+import { findUnstorable, MAX_DEPTH } from './zod.pipe.js';
 
 const NUL = String.fromCharCode(0);
 
-describe('findNul', () => {
+const nested = (depth: number, leaf: unknown = 'x') => {
+  let value = leaf;
+  for (let level = 0; level < depth; level += 1) value = [value];
+  return value;
+};
+
+describe('findUnstorable', () => {
   it('finds nothing in ordinary values', () => {
     for (const value of [undefined, null, 1, true, '', 'a', [], {}, { a: ['b', { c: 'd' }] }]) {
-      expect(findNul(value)).toBeUndefined();
+      expect(findUnstorable(value)).toBeUndefined();
     }
     // The six characters "backslash u 0000" are ordinary text.
-    expect(findNul({ a: '\\u0000' })).toBeUndefined();
+    expect(findUnstorable({ a: '\\u0000' })).toBeUndefined();
   });
 
   it('names where a NUL character is', () => {
-    expect(findNul(NUL)).toBe('');
-    expect(findNul({ a: ['b', { c: `d${NUL}` }] })).toBe('a.1.c');
-    expect(findNul({ a: { [`b${NUL}`]: 1 } })).toBe('a');
+    const message = 'Must not contain the NUL character';
+    expect(findUnstorable(NUL)).toEqual({ path: '', message });
+    expect(findUnstorable({ a: ['b', { c: `d${NUL}` }] })).toEqual({ path: 'a.1.c', message });
+    expect(findUnstorable({ a: { [`b${NUL}`]: 1 } })).toEqual({ path: 'a', message });
+  });
+
+  it('allows nesting up to the limit and no further', () => {
+    expect(findUnstorable(nested(MAX_DEPTH))).toBeUndefined();
+    expect(findUnstorable(nested(MAX_DEPTH + 1))).toMatchObject({
+      message: 'Is nested too deeply',
+    });
   });
 
   it('copes with very deep input and keeps the path short', () => {
-    let value: unknown = NUL;
-    for (let depth = 0; depth < 100_000; depth += 1) value = [value];
-    expect(findNul(value)?.length).toBeLessThanOrEqual(200);
+    const found = findUnstorable(nested(100_000, NUL));
+    expect(found?.message).toBe('Is nested too deeply');
+    expect(found?.path.length).toBeLessThanOrEqual(200);
   });
 });

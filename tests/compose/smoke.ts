@@ -95,3 +95,18 @@ for (let attempt = 0; attempt < 60 && state !== 'SUCCEEDED 2'; attempt += 1) {
 }
 assert.equal(state, 'SUCCEEDED 2');
 passed('a diagnostic run and the follow-up it publishes succeed');
+
+// Last, because it uses up this address's sign-in allowance (30 in 15 minutes).
+const statuses: number[] = [];
+for (let attempt = 0; attempt < 31; attempt += 1) {
+  const response = await call(
+    '/api/v1/auth/login',
+    json(
+      { email: `nobody-${String(attempt)}@example.test`, password },
+      { 'x-forwarded-for': `203.0.113.${String(attempt)}` },
+    ),
+  );
+  statuses.push(response.status);
+}
+assert.equal(statuses.at(-1), 429, `a forged client address escaped the limit: ${statuses.join()}`);
+passed('a forged X-Forwarded-For does not escape the sign-in limit');
