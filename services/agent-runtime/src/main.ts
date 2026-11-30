@@ -1,4 +1,4 @@
-import { AGENTS, SUBSCRIPTIONS } from '@growthpilot/agents';
+import { SUBSCRIPTIONS } from '@growthpilot/agents';
 import { activeTraceIds } from '@growthpilot/control-plane';
 import { EnvValidationError, loadEnv } from '@growthpilot/config/env';
 import { createDatabase, migrationsCheck } from '@growthpilot/db';
@@ -11,8 +11,9 @@ import {
 } from '@growthpilot/platform';
 import { createLogger } from '@growthpilot/shared';
 
+import { composeAgents } from './composition.js';
 import { runtimeEnvSchema } from './env.js';
-import { anthropicModels, simulatedModels } from './models.js';
+import { anthropicModels, canSimulate, simulatedModels } from './models.js';
 import { startRuntime } from './runtime.js';
 
 function loadOrExit() {
@@ -46,14 +47,14 @@ const database = createDatabase({
   },
 });
 
-const models =
+const real =
   env.LLM_PROVIDER === 'anthropic' && env.ANTHROPIC_API_KEY
     ? anthropicModels(env.ANTHROPIC_API_KEY, {
         fast: env.LLM_MODEL_FAST,
         standard: env.LLM_MODEL_STANDARD,
         deep: env.LLM_MODEL_DEEP,
       })
-    : simulatedModels;
+    : undefined;
 if (env.LLM_PROVIDER === 'anthropic') {
   logger.warn('using the Claude API: model calls cost money, within the configured budgets');
 }
@@ -61,9 +62,10 @@ if (env.LLM_PROVIDER === 'anthropic') {
 const runtime = await startRuntime({
   database,
   redisUrl: env.REDIS_URL,
-  agents: AGENTS,
+  ...composeAgents(database),
   subscriptions: SUBSCRIPTIONS,
-  models,
+  models: real ?? simulatedModels,
+  ...(real ? {} : { canRun: canSimulate }),
   logger,
   leaseMs: env.TASK_LEASE_SECONDS * 1_000,
   externalCommunicationEnabled: env.EXTERNAL_COMMUNICATION_ENABLED,

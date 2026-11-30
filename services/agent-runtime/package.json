@@ -19,6 +19,7 @@
     "@growthpilot/config": "workspace:*",
     "@growthpilot/control-plane": "workspace:*",
     "@growthpilot/db": "workspace:*",
+    "@growthpilot/pipeline": "workspace:*",
     "@growthpilot/platform": "workspace:*",
     "@growthpilot/shared": "workspace:*",
     "@opentelemetry/api": "1.10.0",

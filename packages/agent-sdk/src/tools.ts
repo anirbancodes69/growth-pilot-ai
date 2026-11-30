@@ -11,6 +11,11 @@ export interface ToolContext {
   readonly executionId: string;
   readonly workflowRunId: string | null;
   readonly agentKey: string;
+  /**
+   * The task's validated input. A tool that must stay within the records its task
+   * is about takes them from here, never from the model.
+   */
+  readonly taskInput?: unknown;
   /** Pass to providers that support idempotent requests. Stable across resumption. */
   readonly idempotencyKey: string;
   /** Aborts on cancellation or when the tool's time limit passes. */

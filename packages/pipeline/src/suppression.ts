@@ -8,7 +8,8 @@ import type {
   SuppressionReason,
   SuppressionResponse,
 } from '@growthpilot/contracts';
-import { appendEvent, type EventProducer } from '@growthpilot/control-plane';
+import type { EventDraft } from '@growthpilot/agent-sdk';
+import { appendEvent } from '@growthpilot/control-plane';
 import {
   recordAudit,
   schema,
@@ -110,66 +111,58 @@ async function insertEntry(
   return added.length > 0;
 }
 
-interface Announcement {
-  readonly tenantId: string;
-  readonly producer: EventProducer;
-  readonly contactId: string;
-  readonly reason: SuppressionReason;
-  readonly sourceMessageId: string | null;
+/** What announces that a contact was suppressed. */
+export function suppressedEvent(
+  contactId: string,
+  reason: SuppressionReason,
+  sourceMessageId: string | null,
+): EventDraft {
+  return {
+    eventType: 'CONTACT_SUPPRESSED',
+    schemaVersion: 1,
+    entityRefs: [
+      { type: 'contact', id: contactId },
+      ...(sourceMessageId ? [{ type: 'message' as const, id: sourceMessageId }] : []),
+    ],
+    payload: { contactId, reason, sourceMessageId },
+  };
 }
 
-async function announce(tx: TenantTransaction, announcement: Announcement): Promise<void> {
-  const { tenantId, producer, contactId, reason, sourceMessageId } = announcement;
-  await appendEvent(tx, {
-    tenantId,
-    producer,
-    draft: {
-      eventType: 'CONTACT_SUPPRESSED',
-      schemaVersion: 1,
-      entityRefs: [
-        { type: 'contact', id: contactId },
-        ...(sourceMessageId ? [{ type: 'message' as const, id: sourceMessageId }] : []),
-      ],
-      payload: { contactId, reason, sourceMessageId },
-    },
-    correlationId: sourceMessageId ?? contactId,
-    causationId: null,
-  });
+export interface OptOut {
+  readonly tenantId: string;
+  readonly contact: { readonly id: string; readonly email: string | null };
+  readonly messageId: string;
+  /** What recognised it: the rules, or the agent that read the reply. */
+  readonly recognisedBy: { readonly kind: 'system' | 'agent'; readonly id: string };
 }
 
 /**
- * Suppresses the sender of a message that asked not to be contacted, in the
- * transaction that stores the message: the contact, and their address wherever
- * else it appears.
+ * Suppresses the sender of a message that asked not to be contacted, inside the
+ * caller's transaction: the contact, and their address wherever else it appears.
+ * Returns true when the contact was not suppressed before; the caller must then
+ * announce it with `suppressedEvent`.
  */
 export async function suppressOptOut(
   tx: TenantTransaction,
-  tenantId: string,
-  contact: { readonly id: string; readonly email: string | null },
-  messageId: string,
-): Promise<void> {
+  { tenantId, contact, messageId, recognisedBy }: OptOut,
+): Promise<boolean> {
   const common = { tenantId, reason: 'OPT_OUT', sourceMessageId: messageId } as const;
   const addedContact = await insertEntry(tx, { ...common, kind: 'CONTACT', value: contact.id });
   const addedEmail =
     contact.email !== null &&
     (await insertEntry(tx, { ...common, kind: 'EMAIL', value: normalizeEmail(contact.email) }));
-  if (!addedContact && !addedEmail) return;
-  await recordAudit(tx, {
-    tenantId,
-    actorKind: 'system',
-    actorId: OPT_OUT_ACTOR,
-    action: 'suppression.added',
-    // Never the address: audit records outlive the people they mention.
-    targetRef: { type: 'contact', id: contact.id },
-    metadata: { reason: 'OPT_OUT', messageId },
-  });
-  if (addedContact) {
-    await announce(tx, {
-      ...common,
-      producer: { source: { kind: 'system' }, emits: ['CONTACT_SUPPRESSED'] },
-      contactId: contact.id,
+  if (addedContact || addedEmail) {
+    await recordAudit(tx, {
+      tenantId,
+      actorKind: recognisedBy.kind,
+      actorId: recognisedBy.id,
+      action: 'suppression.added',
+      // Never the address: audit records outlive the people they mention.
+      targetRef: { type: 'contact', id: contact.id },
+      metadata: { reason: 'OPT_OUT', messageId },
     });
   }
+  return addedContact;
 }
 
 const toResponse = (row: typeof suppressionList.$inferSelect): SuppressionResponse => ({
@@ -228,15 +221,15 @@ export function createSuppression(
         ip: actor.ip ?? null,
       });
       if (kind === 'CONTACT') {
-        await announce(tx, {
+        await appendEvent(tx, {
           tenantId,
           producer: {
             source: { kind: 'user', userId: actor.userId },
             emits: ['CONTACT_SUPPRESSED'],
           },
-          contactId: value,
-          reason: 'MANUAL',
-          sourceMessageId: null,
+          draft: suppressedEvent(value, 'MANUAL', null),
+          correlationId: value,
+          causationId: null,
         });
       }
     }

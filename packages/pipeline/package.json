@@ -19,6 +19,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@growthpilot/agent-sdk": "workspace:*",
     "@growthpilot/contracts": "workspace:*",
     "@growthpilot/control-plane": "workspace:*",
     "@growthpilot/db": "workspace:*",

@@ -1,6 +1,6 @@
 # GrowthPilot AI — Local Development
 
-**Doc version:** 0.1.1 · **Last reviewed:** 2026-11-30 · **Authoritative for:** developer workflow on a local machine
+**Doc version:** 0.1.2 · **Last reviewed:** 2026-12-01 · **Authoritative for:** developer workflow on a local machine
 
 Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) · [TESTING_STRATEGY.md](TESTING_STRATEGY.md) · [GIT_WORKFLOW.md](GIT_WORKFLOW.md) · [runbooks/local-environment-troubleshooting.md](runbooks/local-environment-troubleshooting.md)
 
@@ -84,7 +84,10 @@ is used.
 There is no console screen yet. Signed-in members use the API under `/api/v1`: `campaigns`,
 `prospects`, `conversations`, `conversations/{id}/messages` and `suppressions`
 ([API_DESIGN.md](API_DESIGN.md) §2). Use **synthetic data only**: records cannot be deleted
-(OD-013). `PIPELINE_IMPORT_ENABLED=false` switches imports off.
+(OD-013). `PIPELINE_IMPORT_ENABLED=false` switches imports off. Each inbound message creates an
+`engagement` task to extract evidence; with the default simulated model it **waits in the queue**
+until a model is configured (see §5 before doing that: it processes every waiting reply and costs
+money). No endpoint lists claims yet (GP-2.21).
 
 ## 3. Command reference
 

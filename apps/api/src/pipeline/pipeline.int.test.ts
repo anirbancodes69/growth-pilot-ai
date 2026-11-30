@@ -1,9 +1,7 @@
 // The pipeline API (GP-2.18) and opt-outs (GP-2.19) against real PostgreSQL and
 // Redis. All data is synthetic.
-import { defineSubscription } from '@growthpilot/agent-sdk';
-import { AGENTS } from '@growthpilot/agents';
+import { AGENTS, SUBSCRIPTIONS } from '@growthpilot/agents';
 import { createTaskQueue, routeEvent, TaskService } from '@growthpilot/control-plane';
-import { replyReceivedV1 } from '@growthpilot/contracts';
 import { createDatabase } from '@growthpilot/db';
 import { createLogger, systemClock, uuidv7 } from '@growthpilot/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -469,16 +467,6 @@ describe('importing messages', () => {
       clock: systemClock,
       logger,
     });
-    // Stands in for the engagement agent, which arrives in GP-2.20.
-    const subscription = defineSubscription(replyReceivedV1, {
-      consumer: 'test.reply',
-      agentKey: 'system_diagnostic',
-      chain: 'start',
-      map: ({ messageId }) => ({
-        input: { message: 'reply' },
-        entity: { type: 'message', id: messageId },
-      }),
-    });
     try {
       const { conversation } = await aConversation();
       const first = await send(conversation.id, message());
@@ -486,7 +474,7 @@ describe('importing messages', () => {
       for (const event of await events('REPLY_RECEIVED')) {
         for (let delivery = 0; delivery < 2; delivery += 1) {
           await routeEvent(
-            { database: worker, tasks, subscriptions: [subscription], logger },
+            { database: worker, tasks, subscriptions: SUBSCRIPTIONS, logger },
             { tenantId: owner.tenantId, eventId: event.id },
           );
         }

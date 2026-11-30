@@ -1,6 +1,6 @@
 # GrowthPilot AI — Growth Pipeline Plan (Autonomous Pipeline + Mom Test Intelligence)
 
-**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** D1–D8 accepted 2026-11-30; DI-0 done; DI-1 partly IMPLEMENTED (import and opt-out; no extraction, review or screen yet); later phases DOCUMENTED · **Authoritative for:** growth pipeline requirements and the DI phase plan
+**Doc version:** 0.3.0 · **Last reviewed:** 2026-12-01 · **Status:** D1–D8 accepted 2026-11-30; DI-0 done; DI-1 partly IMPLEMENTED (import, opt-out and extraction with a fake model; no review, screen or datasets yet); later phases DOCUMENTED · **Authoritative for:** growth pipeline requirements and the DI phase plan
 
 Related: [audit](audits/2026-11-30-growth-pipeline-audit.md) · [PRD.md](PRD.md) · [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [TASKS.md](TASKS.md) · [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [DECISIONS.md](DECISIONS.md)
 
@@ -161,7 +161,7 @@ scenario arrive with the phase that creates the behaviour.
 | Phase | Tasks | Findings addressed so far |
 |---|---|---|
 | DI-0 | GP-2.15 | C1 |
-| DI-1 | GP-2.16–2.22 | GP-2.16: C2–C5; GP-2.17: C13, C15 (partly: synthetic data only); GP-2.19: C9 (ingestion part; holding follow-ups comes with sending in DI-4). Still open: C6, C7, C16 |
+| DI-1 | GP-2.16–2.22 | GP-2.16: C2–C5; GP-2.17: C13, C15 (partly: synthetic data only); GP-2.19: C9 (ingestion part; holding follow-ups comes with sending in DI-4); GP-2.20: C6, C7. Still open: C16 |
 | DI-2 to DI-6, DI-D | Broken down when the previous phase is in review; DI-D is GP-2.01–2.12 | — |
 
 DI-D is not a condition of the MVP (D4, D8): it follows DI-4 and DI-6 does not wait for it.

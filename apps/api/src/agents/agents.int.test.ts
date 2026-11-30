@@ -23,7 +23,15 @@ const configure = (user: Owner, body: object) =>
 describe('agent registry API', () => {
   it('lists agents with their version, tools and default settings', async () => {
     const response = await harness.as(owner).get('/api/v1/agents').expect(200);
-    expect(response.body).toEqual({
+    const [engagement, diagnostic] = (response.body as { data: object[] }).data;
+    expect(engagement).toMatchObject({
+      key: 'engagement',
+      type: 'business',
+      currentVersion: '1.0.1',
+      tools: [{ key: 'conversations.get_thread', actionClass: 'INTERNAL_READ' }],
+      config: { enabled: true },
+    });
+    expect({ data: [diagnostic] }).toEqual({
       data: [
         {
           key: 'system_diagnostic',

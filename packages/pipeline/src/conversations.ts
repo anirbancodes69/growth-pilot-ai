@@ -39,7 +39,12 @@ import {
   UUID,
   type PipelineActor,
 } from './records.js';
-import { suppressedContacts, suppressOptOut } from './suppression.js';
+import {
+  OPT_OUT_ACTOR,
+  suppressedContacts,
+  suppressedEvent,
+  suppressOptOut,
+} from './suppression.js';
 
 const { companies, contacts, leads, conversations, messages } = schema;
 
@@ -224,7 +229,21 @@ export function addMessage(
           .from(contacts)
           .where(eq(contacts.id, conversation.contactId));
         if (!contact) throw new NotFoundError('Contact not found');
-        await suppressOptOut(tx, tenantId, contact, id);
+        const added = await suppressOptOut(tx, {
+          tenantId,
+          contact,
+          messageId: id,
+          recognisedBy: { kind: 'system', id: OPT_OUT_ACTOR },
+        });
+        if (added) {
+          await appendEvent(tx, {
+            tenantId,
+            producer: { source: { kind: 'system' }, emits: ['CONTACT_SUPPRESSED'] },
+            draft: suppressedEvent(contact.id, 'OPT_OUT', id),
+            correlationId: id,
+            causationId: null,
+          });
+        }
       }
       await appendEvent(tx, {
         tenantId,
