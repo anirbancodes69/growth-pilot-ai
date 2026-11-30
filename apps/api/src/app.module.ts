@@ -9,6 +9,7 @@ import type { Redis } from 'ioredis';
 
 import { AgentsController } from './agents/agents.controller.js';
 import { ApprovalsController } from './approvals/approvals.controller.js';
+import { ExecutionsController } from './executions/executions.controller.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthService } from './auth/auth.service.js';
 import { RateLimiter } from './auth/rate-limiter.js';
@@ -66,6 +67,7 @@ export class AppModule {
         TasksController,
         WorkflowRunsController,
         ApprovalsController,
+        ExecutionsController,
         UsageController,
         MonitoringController,
       ],

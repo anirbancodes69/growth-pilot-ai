@@ -13,6 +13,12 @@ export const createTaskRequestSchema = z.strictObject({
   priority: z.number().int().min(0).max(10).optional(),
 });
 
+const errorSummarySchema = z.object({
+  name: z.string(),
+  message: z.string(),
+  retryable: z.boolean(),
+});
+
 export const taskResponseSchema = z.object({
   id: uuidSchema,
   agentKey: agentKeySchema,
@@ -24,6 +30,11 @@ export const taskResponseSchema = z.object({
   output: z.record(z.string(), z.unknown()).nullable(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
+  /** The task that asked for this one; null for a task a person or schedule created. */
+  parentTaskId: uuidSchema.nullable().optional(),
+  depth: z.number().int().min(0).optional(),
+  /** The most recent failure, also when a later attempt is still to come. */
+  lastError: errorSummarySchema.nullable().optional(),
 });
 
 export const createWorkflowRunRequestSchema = z.strictObject({
@@ -44,12 +55,6 @@ export const workflowRunResponseSchema = z.object({
   maxTasks: z.number().int().min(1),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
-});
-
-const errorSummarySchema = z.object({
-  name: z.string(),
-  message: z.string(),
-  retryable: z.boolean(),
 });
 
 export const executionSummarySchema = z.object({

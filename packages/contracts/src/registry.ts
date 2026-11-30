@@ -20,6 +20,10 @@ import {
   sessionResponseSchema,
 } from './api/auth.js';
 import {
+  executionDetailResponseSchema,
+  executionStepListResponseSchema,
+} from './api/executions.js';
+import {
   createTaskRequestSchema,
   createWorkflowRunRequestSchema,
   listTasksQuerySchema,
@@ -100,4 +104,6 @@ export const PUBLISHED_CONTRACTS: readonly PublishedContract[] = [
   api('monitoring.query', monitoringQuerySchema, 'input'),
   api('agent-health.response', agentHealthResponseSchema, 'output'),
   api('queue-health.response', queueHealthResponseSchema, 'output'),
+  api('execution-detail.response', executionDetailResponseSchema, 'output'),
+  api('execution-step-list.response', executionStepListResponseSchema, 'output'),
 ];

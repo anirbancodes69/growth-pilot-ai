@@ -1,6 +1,7 @@
 export * from './api/agents.js';
 export * from './api/approvals.js';
 export * from './api/auth.js';
+export * from './api/executions.js';
 export * from './api/monitoring.js';
 export * from './api/tasks.js';
 export * from './api/tenants.js';
