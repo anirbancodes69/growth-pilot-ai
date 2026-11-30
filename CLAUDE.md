@@ -30,6 +30,10 @@ anything from `.claude/` into application code.
 Phase 1 implemented (GP-1.01–1.24), awaiting review; Phase 2 not started. Check `docs/CURRENT.md` and `docs/TASKS.md` before
 starting work. Do not claim features exist that are only documented.
 
+For any growth pipeline or customer discovery work (campaigns, outreach, conversations, evidence,
+hypotheses, buying intent), follow `docs/GROWTH_PIPELINE_PLAN.md`: its rules, the current DI phase
+and the decisions that must be answered first.
+
 ## Architecture essentials
 
 - Modular monolith monorepo; processes: `web` (Next.js), `api` (NestJS), `agent-runtime`, `scheduler`; Phase 2 adds `web-inspector`.
