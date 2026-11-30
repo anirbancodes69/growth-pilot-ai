@@ -6,6 +6,8 @@
 SHELL        := /bin/sh
 COMPOSE      := docker compose
 COMPOSE_TEST := docker compose -f docker-compose.test.yml
+COMPOSE_PROD := docker compose --env-file infrastructure/docker/prod/local.env \
+                -f docker-compose.prod.yml --profile database
 # On Linux, run toolchain containers as the calling user so bind-mounted files
 # stay writable and correctly owned (CI runners are not UID 1000).
 ifeq ($(shell uname -s),Linux)
@@ -162,6 +164,22 @@ images: ## Build the production images
 	    --build-arg APP=@growthpilot/$$service -t growthpilot/$$service:local . ; \
 	done
 	docker build -f infrastructure/docker/web/Dockerfile -t growthpilot/web:local .
+	docker build -t growthpilot/proxy:local infrastructure/docker/proxy
+
+# A local trial of docker-compose.prod.yml. Its project, volumes and secrets are
+# separate from the development environment. Nothing is deployed.
+.PHONY: prod-up
+prod-up: ## Start the production stack locally (run `make images` first): https://localhost:8443
+	./scripts/prod-secrets.sh
+	$(COMPOSE_PROD) up -d --wait
+
+.PHONY: prod-down
+prod-down: ## Stop the local production stack (KEEPS volumes / data)
+	$(COMPOSE_PROD) down --remove-orphans
+
+.PHONY: prod-smoke
+prod-smoke: ## Start a throwaway production stack, check it from outside and inside, remove it
+	./scripts/prod-smoke.sh
 
 # ---------------------------------------------------------------------------
 # Validation
@@ -170,6 +188,19 @@ images: ## Build the production images
 config: ## Validate Compose files (dev + test)
 	$(COMPOSE) config --quiet && echo "docker-compose.yml: valid"
 	$(COMPOSE_TEST) config --quiet && echo "docker-compose.test.yml: valid"
+	$(COMPOSE_PROD) config --quiet && echo "docker-compose.prod.yml: valid"
+
+COMPOSE_LINT = $(COMPOSE) --profile tools run --rm -T toolbox node tests/compose/lint.ts
+
+.PHONY: compose-lint
+compose-lint: ## Check the Compose files against the container hardening rules
+	@set -e; mkdir -p .compose-lint; \
+	$(COMPOSE) --profile tools --profile observability config --format json > .compose-lint/dev.json; \
+	$(COMPOSE_TEST) --profile runner --profile e2e --profile chaos config --format json > .compose-lint/test.json; \
+	$(COMPOSE_PROD) config --format json > .compose-lint/prod.json; \
+	$(COMPOSE_LINT) local docker-compose.yml < .compose-lint/dev.json; \
+	$(COMPOSE_LINT) local docker-compose.test.yml < .compose-lint/test.json; \
+	$(COMPOSE_LINT) production docker-compose.prod.yml < .compose-lint/prod.json
 
 .PHONY: test-infra-up
 test-infra-up: ## Start the isolated test infrastructure (tmpfs, no host ports)

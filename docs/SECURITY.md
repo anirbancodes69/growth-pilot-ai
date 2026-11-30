@@ -105,6 +105,10 @@ tenant-specific; job payloads contain IDs only. Object storage (Phase 3+) uses p
 | Claude & provider API keys | `.env`, empty by default | Secrets Manager; separate keys per environment; spend limits set at provider where available |
 | Tenant OAuth tokens | Encrypted in DB with dev master key | Envelope encryption: AES-256-GCM data keys wrapped by AWS KMS |
 
+**Production draft (GP-1.24):** database and Redis URLs and the model key reach containers as Docker
+secret files (`<NAME>_FILE`); `make prod-smoke` checks that none appears in container configuration
+or logs. The source of those files (a secret store) is set up with the deployment.
+
 Rules: never in Git, images, logs, events, prompts or error messages; pino redaction paths for
 known secret fields; secret scanning in CI (gitleaks) and pre-commit guidance; rotation runbook
 ([runbooks/security-incident.md](runbooks/security-incident.md)).

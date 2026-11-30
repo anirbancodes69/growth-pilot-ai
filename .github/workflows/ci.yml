@@ -24,6 +24,8 @@ jobs:
           persist-credentials: false
       - name: Validate Compose files
         run: make config
+      - name: Check container hardening rules
+        run: make compose-lint
       - name: Lint workflows
         run: make ci-lint
       - name: Scan Git history for secrets
@@ -44,3 +46,5 @@ jobs:
         run: make images
       - name: End-to-end tests
         run: make test-e2e
+      - name: Smoke test the production stack
+        run: make prod-smoke

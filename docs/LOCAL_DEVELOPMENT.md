@@ -93,7 +93,7 @@ is used.
 | `make ps` | Status + health | no |
 | `make shell [SERVICE=x]` | `sh` inside a container (default `postgres`) | no |
 | `make psql` / `make redis-cli` | DB / Redis consoles | no (but you can modify data) |
-| `make config` | Validate both Compose files | no |
+| `make config` | Validate the three Compose files | no |
 | `make test-infra-up` / `make test-infra-down` | Start/stop isolated test infra (ephemeral) | test data only |
 | `make install` | Install workspace dependencies from the lockfile (toolbox container) | no |
 | `make lint` | ESLint (type-aware) + Prettier check, inside Docker | no |
@@ -102,6 +102,9 @@ is used.
 | `make test-e2e` | Playwright browser tests against production images (first run downloads a ~2 GB image) | no (ephemeral data) |
 | `make test-chaos` | Kill and wipe containers of the production images; work must survive ([TESTING_STRATEGY.md](TESTING_STRATEGY.md) §8) | no (ephemeral data) |
 | `make images` | Build the production images (nothing is deployed) | no |
+| `make compose-lint` | Check the Compose files against the container hardening rules | no |
+| `make prod-up` / `make prod-down` | Start/stop a local trial of the production stack at https://localhost:8443; keeps its data ([DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) §6) | adds data |
+| `make prod-smoke` | Throwaway production stack: check it and remove it | no (own data only) |
 | `make test-unit` | Unit tests (Vitest) for every workspace; no database needed | no |
 | `make tools-shell` | Shell in the toolbox (node, pnpm, turbo available) | no |
 | `make migrate` | Create roles/extensions and apply pending migrations (also runs automatically on `make up`) | modifies schema |

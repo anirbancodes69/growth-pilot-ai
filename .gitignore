@@ -21,6 +21,9 @@ out/
 *.tsbuildinfo
 
 # --- Test & coverage output ---
+.compose-lint/
+.compose-lint.*/
+.trivy-cache/
 coverage/
 test-results/
 playwright-report/

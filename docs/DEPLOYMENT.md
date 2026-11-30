@@ -1,6 +1,6 @@
 # GrowthPilot AI — Deployment Strategy
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED (nothing deployed) · **Authoritative for:** environments, production topology, release process, backups/DR
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** production Compose draft IMPLEMENTED (GP-1.24); nothing deployed · **Authoritative for:** environments, production topology, release process, backups/DR
 
 Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [OBSERVABILITY.md](OBSERVABILITY.md) · [COST_MODEL.md](COST_MODEL.md) · [ADR-0010](decisions/0010-docker-first-single-host-first.md) · [runbooks/backup-and-restore.md](runbooks/backup-and-restore.md)
 
@@ -17,7 +17,9 @@ Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) · [CONTAINER_SECURITY
 
 **Topology:** one EC2 instance (ARM/Graviton for cost, size chosen from measured load) in a private
 subnet behind an ALB or with Caddy terminating TLS on a public instance; `docker-compose.prod.yml`
-runs `proxy`, `web`, `api`, `agent-runtime`, `scheduler`, `web-inspector`, `redis`.
+runs `proxy`, `web`, `api`, `agent-runtime`, `scheduler`, `redis` and, from Phase 2,
+`web-inspector`. The draft file, its settings and a local trial are described in
+[DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) §6.
 
 **Database:** prefer **Amazon RDS for PostgreSQL** (pgvector is supported on RDS — verify version at
 deploy time) over a containerised Postgres in production: managed backups, point-in-time recovery,
@@ -49,6 +51,26 @@ is reproducible from the same images and is a short step to ECS later.
 Environment-specific config in SSM Parameter Store; secrets in Secrets Manager; fetched at deploy
 time into root-owned files mounted as Docker secrets (or env for non-secret config). IAM instance
 role grants least-privilege access to exactly those parameters and the ECR repo.
+
+**Settings the production file requires:** `IMAGE_TAG`, `SITE_ADDRESS`, `PUBLIC_ORIGIN`,
+`LLM_PROVIDER`, and `SECRETS_DIR` holding one file each: `database_url`, `database_worker_url`,
+`database_system_url`, `database_owner_url`, `database_admin_url`, `database_readonly_url`,
+`redis_url`, `redis_password`, `anthropic_api_key` (may be empty) and, with the `database` profile,
+`postgres_password`. The files must be readable by the container users (mode `0444` in a directory
+only the deploying user can open). Set `PROXY_BIND=0.0.0.0` to accept outside connections.
+
+**First account.** Registration is closed. Start once with `REGISTRATION_ENABLED=true`, create the
+owner, then remove the setting and restart the API. Do this before the host is reachable by others,
+or restrict access meanwhile.
+
+**Diagnostic agent.** Off in production. For a post-deploy check, set
+`DIAGNOSTIC_AGENTS_ENABLED=true` for as long as the check takes.
+
+**HSTS.** Browsers keep the policy for `HSTS_MAX_AGE` (default one year, without subdomains). Start
+a new domain with a short value until HTTPS is known to work.
+
+**Before real model use:** set a tenant monthly budget (`PATCH /tenants/current`) and a spending
+limit at the provider.
 
 ## 5. Networking
 

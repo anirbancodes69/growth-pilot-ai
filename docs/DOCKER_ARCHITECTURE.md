@@ -1,6 +1,6 @@
 # GrowthPilot AI — Docker Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** infra IMPLEMENTED + VERIFIED; app services DOCUMENTED · **Authoritative for:** services, images, Compose environments, networks, volumes
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** development, test and a production draft IMPLEMENTED + VERIFIED locally; nothing deployed · **Authoritative for:** services, images, Compose environments, networks, volumes
 
 Related: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [TESTING_STRATEGY.md](TESTING_STRATEGY.md) · [ADR-0010](decisions/0010-docker-first-single-host-first.md)
 
@@ -100,31 +100,52 @@ dependencies at runtime. Distroless runtime is an option evaluated in GP-1.24.
   the host ([TESTING_STRATEGY.md](TESTING_STRATEGY.md) §8).
 - Linux hosts and CI: the Makefile passes `HOST_UID`/`HOST_GID` so containers write the checkout as the caller.
 
-### 4.3 Production — `docker-compose.prod.yml` (GP-1.24 / Phase 6)
+### 4.3 Production — `docker-compose.prod.yml`
 
 See §6 and [DEPLOYMENT.md](DEPLOYMENT.md).
 
-## 5. Networking (target)
+## 5. Networking
 
 ```
-edge      : proxy ↔ web ↔ api
-backend   : api, agent-runtime, scheduler, migrate ↔ postgres, redis   (internal: true in prod)
-inspector : agent-runtime ↔ web-inspector                              (internal: true)
-egress    : agent-runtime, web-inspector → internet
+public    : proxy → internet (published ports, certificate issuance)
+edge      : proxy ↔ web ↔ api                                          (internal in prod)
+backend   : api, agent-runtime, scheduler, migrate ↔ postgres, redis   (internal in prod)
+egress    : agent-runtime → internet
+inspector : (Phase 2) agent-runtime ↔ web-inspector                    (internal)
 ```
 
-`web-inspector` is attached to `inspector` + `egress` only — it cannot resolve or reach `postgres`
-or `redis`. In production, host firewall/security group exposes only 80/443 (proxy) and SSH (restricted, or SSM Session Manager instead).
+Development has `edge` and `backend`, neither internal. Phase 2 puts `web-inspector` on `inspector`
+and `egress` only, so that it cannot resolve or reach `postgres` or `redis`. In production the host
+firewall or security group exposes only 80/443 and, if needed, restricted administration access.
 
-## 6. Production configuration (design)
+## 6. Production configuration
 
-- Images pulled from a registry (ECR) by immutable tag (git SHA); no build on the server; no source mounts.
-- `restart: unless-stopped`; health checks on every service; `deploy.resources.limits` (CPU/memory) per service.
-- Secrets injected at deploy time from AWS Secrets Manager into Docker secrets files / env (never in the Compose file or image).
-- `read_only: true` root filesystems with `tmpfs` for `/tmp` where the app allows; `cap_drop: [ALL]`; `security_opt: [no-new-privileges:true]`.
-- PostgreSQL/Redis never published to the host; backend network `internal: true`.
-- Logs: JSON to stdout → Docker `awslogs` driver (CloudWatch) or local rotation (`max-size`, `max-file`).
-- Graceful shutdown: `stop_grace_period` ≥ longest checkpoint interval (e.g. 60 s for agent-runtime).
+**IMPLEMENTED as a draft** (GP-1.24) in [`docker-compose.prod.yml`](../docker-compose.prod.yml);
+verified locally by `make prod-smoke`. Nothing is deployed.
+
+| Aspect | As built |
+|---|---|
+| Images | `proxy`, `web`, `api`, `agent-runtime`, `scheduler` by tag (`IMAGE_REGISTRY`, `IMAGE_TAG`); `postgres` and `redis` by digest. No `build:` and no source mounts |
+| Proxy | [`infrastructure/docker/proxy`](../infrastructure/docker/proxy/Dockerfile): Caddy with its configuration built in, uid 1000, ports 8080/8443 published as 80/443. TLS (a local authority for `localhost`), HSTS, HTTP→HTTPS redirect, `/api/v1/*` to the API, everything else to the console, 100 KB bodies, request logs without headers |
+| Containers | Non-root `user`, read-only root filesystem with `tmpfs` where written, `cap_drop: [ALL]`, `no-new-privileges`, `init`, CPU, memory and process limits, health checks |
+| Credentials | Docker secrets from files in `SECRETS_DIR`; applications read `<NAME>_FILE`. Redis receives its password through a private file in memory |
+| Database | `postgres` only with `--profile database`; a managed database is preferred (OD-004) |
+| Networks | §5; only the proxy publishes ports, on `127.0.0.1` unless `PROXY_BIND` says otherwise |
+| Logs | `json-file`, 5 files of 10 MB. Shipping to CloudWatch (`awslogs`) is a deployment change (GP-6.04) |
+| Shutdown | `stop_grace_period` 20 s; `agent-runtime` and `postgres` 60 s |
+
+Try it locally (separate project, volumes and secrets from development):
+
+```sh
+make images && make prod-up     # https://localhost:8443 (the browser warns: local authority)
+make prod-down                  # keeps its data
+```
+
+`make prod-up` creates random credentials in `secrets/prod/` (git-ignored) on first use. They must
+stay with the database volume: new credentials cannot open an existing database.
+
+Not yet done: pushing images to a registry and deploying by immutable tag (GP-6.04), secrets from a
+cloud secret store, read replicas or high availability.
 
 ## 7. Volumes & data safety
 

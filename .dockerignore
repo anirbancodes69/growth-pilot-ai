@@ -8,6 +8,8 @@
 **/.next
 **/.turbo
 **/coverage
+.compose-lint*
+.trivy-cache
 **/test-results
 **/playwright-report
 **/*.log
