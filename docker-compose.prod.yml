@@ -68,12 +68,12 @@ services:
   web:
     <<: *app-defaults
     image: ${IMAGE_REGISTRY:-growthpilot}/web:${IMAGE_TAG:?}
-    user: "1000:1000"
+    user: "65532:65532"
     environment:
       API_BASE_URL: http://api:3001
     tmpfs:
       - /tmp
-      - /app/apps/web/.next/cache:uid=1000,gid=1000
+      - /app/apps/web/.next/cache:uid=65532,gid=65532
     depends_on:
       api:
         condition: service_healthy
@@ -89,7 +89,7 @@ services:
   api:
     <<: *app-defaults
     image: ${IMAGE_REGISTRY:-growthpilot}/api:${IMAGE_TAG:?}
-    user: "1000:1000"
+    user: "65532:65532"
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL_FILE: /run/secrets/database_url
@@ -125,7 +125,7 @@ services:
   agent-runtime:
     <<: *app-defaults
     image: ${IMAGE_REGISTRY:-growthpilot}/agent-runtime:${IMAGE_TAG:?}
-    user: "1000:1000"
+    user: "65532:65532"
     # Longer than the runtime's own shutdown limit, so tasks are handed back.
     stop_grace_period: 60s
     environment:
@@ -165,7 +165,7 @@ services:
   scheduler:
     <<: *app-defaults
     image: ${IMAGE_REGISTRY:-growthpilot}/scheduler:${IMAGE_TAG:?}
-    user: "1000:1000"
+    user: "65532:65532"
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL_FILE: /run/secrets/database_worker_url
@@ -198,7 +198,7 @@ services:
     <<: *hardened
     image: ${IMAGE_REGISTRY:-growthpilot}/api:${IMAGE_TAG:?}
     pull_policy: ${PULL_POLICY:-missing}
-    user: "1000:1000"
+    user: "65532:65532"
     restart: "no"
     command: ["node", "node_modules/@growthpilot/db/dist/cli/migrate.js"]
     healthcheck:

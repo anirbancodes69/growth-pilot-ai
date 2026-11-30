@@ -238,7 +238,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp
-      - /app/apps/web/.next/cache:uid=1000,gid=1000
+      - /app/apps/web/.next/cache:uid=65532,gid=65532
     cap_drop:
       - ALL
     security_opt:

@@ -52,8 +52,8 @@ No Node.js, pnpm, PostgreSQL or Redis on the host — all run in containers.
 [`infrastructure/docker/node-service/Dockerfile`](../infrastructure/docker/node-service/Dockerfile)
 (`--build-arg APP=@growthpilot/<service>`), instead of one near-identical file per service.
 Stages: `base` (pinned Node + pnpm) → `pruner` (`turbo prune --docker`) → `build` (frozen install with
-cache mount, `turbo run build`, `pnpm deploy --prod`) → `runtime` (digest-pinned Node slim; only
-`dist` and production `node_modules`; npm/yarn removed; `USER node`; `HEALTHCHECK` runs
+cache mount, `turbo run build`, `pnpm deploy --prod`) → `runtime` (digest-pinned distroless Node; only
+`dist` and production `node_modules`; uid 65532; `HEALTHCHECK` runs
 `dist/healthcheck.js`). `web` has its own Dockerfile (GP-1.03). `make images` builds them.
 
 **Development:** no per-service dev image. Dev services run from the `toolbox` image with the
@@ -69,7 +69,14 @@ PostgreSQL and Redis respond, and the health check tests its age.
 Standards: pinned base image versions, `--frozen-lockfile`, BuildKit cache mounts, no secrets in build
 args, pnpm cache mounts with `sharing=locked` (parallel builds sharing the store hung once without it),
 non-root runtime user, Compose `init: true` for signal handling, explicit `HEALTHCHECK`, no dev
-dependencies at runtime. Distroless runtime is an option evaluated in GP-1.24.
+dependencies at runtime.
+
+**Runtime base (decided in GP-1.24):** `gcr.io/distroless/nodejs26-debian13:nonroot`, pinned by
+digest, with the same Node version (26.13.1) as the build image. Scanned on 2026-11-30, it had 2
+HIGH or CRITICAL operating-system findings (neither with a fix), against 39 for
+`node:26.13.1-bookworm-slim` (6 with a fix) and 51 for its trixie variant (1 with a fix). The images
+have no shell or package manager: debug with `docker top`, `docker cp`, logs and traces. Updating
+Node means moving both digests together.
 
 ## 4. Compose environments
 

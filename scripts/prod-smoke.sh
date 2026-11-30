@@ -55,8 +55,9 @@ for service in $services; do
   limits=$(docker inspect --format '{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.PidsLimit}}' "$container")
   case " $limits " in *" 0 "* | *"<nil>"*) fail "$service lacks a resource limit: $limits" ;; esac
   # No process, including the init process, runs as root.
-  users=$(compose exec -T "$service" sh -c "cat /proc/[0-9]*/status 2>/dev/null | awk '/^Uid:/ {print \$2; print \$3}' | sort -u")
-  if [ -z "$users" ] || echo "$users" | grep -qx 0; then fail "$service has a root process"; fi
+  # Asked of Docker, because the application images have no shell.
+  users=$(docker top "$container" -eo uid,pid | awk 'NR > 1 {print $1}' | sort -u)
+  if [ -z "$users" ] || echo "$users" | grep -qxE '0|root'; then fail "$service has a root process"; fi
   published=$(docker inspect --format '{{len .HostConfig.PortBindings}}' "$container")
   [ "$service" = proxy ] || [ "$published" = 0 ] || fail "$service publishes a port"
 done
