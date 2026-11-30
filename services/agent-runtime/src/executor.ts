@@ -240,6 +240,7 @@ export class TaskExecutor {
             workflowRunId: task.workflowRunId,
             rootTaskId: task.rootTaskId,
             agent,
+            taskInput: input.data,
             lease: task.lease,
             signal,
             logger,

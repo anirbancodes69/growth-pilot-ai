@@ -27,6 +27,11 @@ const HIDDEN_CHARACTERS =
   // eslint-disable-next-line no-control-regex -- removing control characters is the purpose
   /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu;
 
+/** True for a character `wrapUntrustedContent` removes, so a model never sees it. */
+export const isHiddenCharacter = (character: string): boolean =>
+  // `match` starts at the beginning each time, although the pattern is global.
+  character.match(HIDDEN_CHARACTERS) !== null;
+
 const attribute = (value: string) =>
   value
     .replace(HIDDEN_CHARACTERS, '')

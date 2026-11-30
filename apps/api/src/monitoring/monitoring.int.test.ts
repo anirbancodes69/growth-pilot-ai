@@ -148,13 +148,18 @@ describe('agent health', () => {
     expect((await health()).alerts.map((alert) => alert.rule)).toEqual(['queue_age', 'outbox_lag']);
 
     const queues = await as(owner).get('/api/v1/monitoring/queues').expect(200);
+    // Every registered agent has a queue; only this one has work waiting.
     expect(queues.body).toMatchObject({
-      queues: [{ agentKey: agent.key, queued: 1, running: 0, deadLettered: 0 }],
+      queues: [
+        { agentKey: 'engagement', queued: 0 },
+        { agentKey: agent.key, queued: 1, running: 0, deadLettered: 0 },
+      ],
       events: { unpublished: 1 },
     });
-    expect(
-      (queues.body as { queues: { oldestQueuedSeconds: number }[] }).queues[0]?.oldestQueuedSeconds,
-    ).toBeGreaterThan(1_100);
+    const waiting = (
+      queues.body as { queues: { agentKey: string; oldestQueuedSeconds: number | null }[] }
+    ).queues.find((queue) => queue.agentKey === agent.key);
+    expect(waiting?.oldestQueuedSeconds).toBeGreaterThan(1_100);
   });
 
   it('may be read by any member, within limits on the period', async () => {

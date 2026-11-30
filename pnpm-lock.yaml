@@ -595,6 +595,9 @@ importers:
 
   packages/pipeline:
     dependencies:
+      '@growthpilot/agent-sdk':
+        specifier: workspace:*
+        version: link:../agent-sdk
       '@growthpilot/contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -762,6 +765,9 @@ importers:
       '@growthpilot/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@growthpilot/pipeline':
+        specifier: workspace:*
+        version: link:../../packages/pipeline
       '@growthpilot/platform':
         specifier: workspace:*
         version: link:../../packages/platform

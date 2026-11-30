@@ -431,11 +431,12 @@ describe('failures', () => {
       ...agent,
       limits: { ...agent.limits, timeoutMs: 300 },
     }));
-    // Register the shipped definition, then serve with the shorter limit.
+    // Register the shipped definition, then serve with the shorter limit, under
+    // versions no shipped agent uses.
     const runtime = await startRuntime({
       database: workerDatabase,
       redisUrl: env.TEST_REDIS_URL,
-      agents: impatient.map((agent) => ({ ...agent, version: '1.0.1' })),
+      agents: impatient.map((agent) => ({ ...agent, version: '99.0.1' })),
       subscriptions: [],
       models: silent,
       logger,
@@ -636,7 +637,7 @@ describe('cancellation and shutdown', () => {
   it('respects the per-tenant concurrency limit', async () => {
     const single = AGENTS.map((agent) => ({
       ...agent,
-      version: '1.0.2',
+      version: '99.0.2',
       concurrency: { perTenant: 1, global: 4 },
     }));
     let running = 0;

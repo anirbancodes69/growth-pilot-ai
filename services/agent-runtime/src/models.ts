@@ -20,6 +20,9 @@ export const simulatedModels: ModelResolver = (agent, context) => ({
   model: 'simulated',
 });
 
+/** Without a model only agents that script their own behaviour can run. */
+export const canSimulate = (agent: AgentDefinition): boolean => agent.simulate !== undefined;
+
 export function anthropicModels(
   apiKey: string,
   models: Readonly<Record<ModelTier, string>>,

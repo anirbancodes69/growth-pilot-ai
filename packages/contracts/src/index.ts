@@ -13,7 +13,7 @@ export * from './enums.js';
 export { approvalRequestedV1, approvalResolvedV1 } from './events/approval.js';
 export { budgetThresholdReachedV1 } from './events/budget.js';
 export { diagnosticCompletedV1 } from './events/diagnostic.js';
-export { contactSuppressedV1, replyReceivedV1 } from './events/pipeline.js';
+export { contactSuppressedV1, evidenceExtractedV1, replyReceivedV1 } from './events/pipeline.js';
 export { defineEvent, eventSourceSchema } from './events/envelope.js';
 export {
   domainEventSchema,
