@@ -181,7 +181,8 @@ describe('pipeline records', () => {
     'delete from suppression_list',
     'delete from conversations',
     'delete from contacts',
-    "update evidence_claims set verification = 'HUMAN_CONFIRMED', verified_at = now()",
+    "update evidence_claims set quote = 'xyz'",
+    "update evidence_claims set type = 'COMMITMENT'",
     'delete from evidence_claims',
     `insert into evidence_claims (id, tenant_id, conversation_id, message_id, type, quote,
        quote_start, quote_end, directness, confidence_percent, explanation, execution_id)
@@ -190,6 +191,15 @@ describe('pipeline records', () => {
        from evidence_claims`,
   ])('does not let the application role: %s', async (statement) => {
     expect(await attempt(app, statement)).toBe(DENIED);
+  });
+
+  it('lets the application record a person’s decision on a claim, and nothing else', async () => {
+    expect(
+      await attempt(
+        app,
+        "update evidence_claims set verification = 'HUMAN_CONFIRMED', verified_at = now()",
+      ),
+    ).toBe('accepted');
   });
 
   it.each(['campaigns', 'companies', 'leads', 'campaign_leads'])(

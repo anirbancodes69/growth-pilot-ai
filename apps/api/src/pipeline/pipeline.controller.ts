@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import {
   addMessageRequestSchema,
   createCampaignRequestSchema,
@@ -12,6 +12,7 @@ import {
   type AddMessageRequest,
   type AddMessageResponse,
   type CampaignResponse,
+  type ClaimResponse,
   type ConversationDetailResponse,
   type CreateCampaignRequest,
   type CreateConversationRequest,
@@ -36,10 +37,12 @@ import {
   importConversation,
   importProspect,
   listCampaigns,
+  listClaims,
   listConversations,
   listMessages,
   listProspects,
   listSuppressions,
+  reviewClaim,
   type PipelineActor,
 } from '@growthpilot/pipeline';
 import type { Clock } from '@growthpilot/shared';
@@ -214,6 +217,63 @@ export class ConversationsController {
     @CurrentTenant() tenant: TenantContext,
   ) {
     return listMessages(this.database, tenant.tenantId, conversationId, query);
+  }
+
+  @RequirePermission('data:read')
+  @Get(':id/claims')
+  claims(
+    @Param('id', id) conversationId: string,
+    @Query(page) query: PageQuery,
+    @CurrentTenant() tenant: TenantContext,
+  ) {
+    return listClaims(this.database, tenant.tenantId, conversationId, query);
+  }
+}
+
+/** A person's decision about a claim. A model has no way to reach these routes. */
+@Controller('evidence-claims')
+export class EvidenceClaimsController {
+  constructor(
+    @Inject(DATABASE) private readonly database: Database,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  @RequirePermission('pipeline:manage')
+  @Post(':id/confirm')
+  @HttpCode(200)
+  confirm(
+    @Param('id', id) claimId: string,
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentPrincipal() principal: Principal,
+    @Client() client: ClientInfo,
+  ): Promise<ClaimResponse> {
+    return reviewClaim(
+      this.database,
+      tenant.tenantId,
+      claimId,
+      'HUMAN_CONFIRMED',
+      actor(principal, client),
+      this.clock,
+    );
+  }
+
+  @RequirePermission('pipeline:manage')
+  @Post(':id/reject')
+  @HttpCode(200)
+  reject(
+    @Param('id', id) claimId: string,
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentPrincipal() principal: Principal,
+    @Client() client: ClientInfo,
+  ): Promise<ClaimResponse> {
+    return reviewClaim(
+      this.database,
+      tenant.tenantId,
+      claimId,
+      'HUMAN_REJECTED',
+      actor(principal, client),
+      this.clock,
+    );
   }
 }
 

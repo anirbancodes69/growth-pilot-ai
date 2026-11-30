@@ -26,7 +26,7 @@ import {
   ValidationError,
   type Clock,
 } from '@growthpilot/shared';
-import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 
 import { requireCampaign } from './campaigns.js';
 import { detectOptOut } from './opt-out.js';
@@ -276,6 +276,35 @@ export function addMessage(
   });
 }
 
+/** The names of each conversation's contact and company. */
+async function named(
+  tx: TenantTransaction,
+  rows: readonly ConversationRow[],
+): Promise<ConversationResponse[]> {
+  if (rows.length === 0) return [];
+  const names = await tx
+    .select({
+      contactId: contacts.id,
+      contactName: contacts.fullName,
+      companyName: companies.name,
+    })
+    .from(contacts)
+    .innerJoin(companies, eq(companies.id, contacts.companyId))
+    .where(
+      inArray(
+        contacts.id,
+        rows.map((row) => row.contactId),
+      ),
+    );
+  return rows.map((row) => {
+    const found = names.find((candidate) => candidate.contactId === row.contactId);
+    return {
+      ...toResponse(row),
+      ...(found ? { contactName: found.contactName, companyName: found.companyName } : {}),
+    };
+  });
+}
+
 export function getConversation(
   database: Database,
   tenantId: string,
@@ -293,8 +322,10 @@ export function getConversation(
     const suppressed = await suppressedContacts(tx, [
       { id: contact.id, email: contact.email, companyDomain },
     ]);
+    const [described] = await named(tx, [conversation]);
+    if (!described) throw new NotFoundError('Conversation not found');
     return {
-      ...toResponse(conversation),
+      ...described,
       contact: {
         id: contact.id,
         fullName: contact.fullName,
@@ -327,7 +358,7 @@ export function listConversations(
       .orderBy(desc(conversations.id))
       .limit(limit + 1);
     const { page, nextCursor } = paginate(rows, limit, (row) => [row.id]);
-    return { data: page.map(toResponse), nextCursor };
+    return { data: await named(tx, page), nextCursor };
   });
 }
 

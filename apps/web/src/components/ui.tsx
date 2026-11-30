@@ -85,6 +85,12 @@ const statusTone: Readonly<Record<string, keyof typeof tones>> = {
   DENIED: 'bad',
   DENY: 'bad',
   REJECTED: 'bad',
+  UNVERIFIED: 'waiting',
+  HUMAN_CONFIRMED: 'good',
+  HUMAN_REJECTED: 'bad',
+  INFERRED: 'waiting',
+  OPT_OUT: 'bad',
+  DO_NOT_CONTACT: 'bad',
 };
 
 export function Badge({ status }: { status: string }) {
