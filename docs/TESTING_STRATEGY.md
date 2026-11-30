@@ -44,7 +44,8 @@ Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) §4.2 · [SECURITY.md]
 | Prompt-injection corpus | Zero unauthorised tool calls / policy-escalation attempts succeed | 2 |
 | SSRF | web-inspector refuses private/metadata IPs, redirects to them, DNS rebinding | 2 |
 | Pipeline ingestion (IMPLEMENTED) | Repeated and concurrent imports store once and announce once; cross-tenant records are invisible; opt-out rules match requests and not problem descriptions or quoted footers | 2 |
-| Evidence quotes | A claim that does not quote its source message exactly is refused | 2 |
+| Evidence quotes (IMPLEMENTED) | A claim that does not quote its source message exactly is refused | 2 |
+| Evidence review (IMPLEMENTED) | Only a person verifies; browser journey from import to decision. No model runs in that stack, so the test adds the claims to the database directly | 2 |
 | MVP acceptance | Automated version of PRD §5 criteria, including the eleven pipeline scenarios | 2 |
 
 ## 4. Fake LLM provider

@@ -1,6 +1,6 @@
 # GrowthPilot AI — API Design
 
-**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** conventions partly IMPLEMENTED; see CURRENT.md · **Authoritative for:** REST conventions, auth transport, error format, resource catalogue
+**Doc version:** 0.3.0 · **Last reviewed:** 2026-12-01 · **Status:** conventions partly IMPLEMENTED; see CURRENT.md · **Authoritative for:** REST conventions, auth transport, error format, resource catalogue
 
 Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md)
 
@@ -79,7 +79,7 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 | `GET /usage?from&to&groupBy=agent\|model\|day\|workflow_run` | Tokens and cost, default last 30 days, at most 366 | O,A | 1 |
 | `GET/POST/PATCH /schedules` | Recurring runs | O,A | 5 (engine 1) |
 
-### Growth pipeline (GP-2.18, GP-2.19) — IMPLEMENTED
+### Growth pipeline (GP-2.18, GP-2.19, GP-2.21) — IMPLEMENTED
 
 | Method & path | Purpose | Roles |
 |---|---|---|
@@ -87,9 +87,11 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 | `POST /prospects` | Import `{ campaignId?, company, contact }`. A contact is recognised by email and a company by domain; existing records are not changed (`created: false`). `409` if the address belongs to another company | O,A,P |
 | `GET /prospects?campaignId=` · `GET /prospects/{id}` | Company, contacts with `suppressed`, campaigns | V |
 | `POST /conversations` | Import a thread `{ prospectId, contactId, campaignId?, channel, externalId }`; repeating it returns it (`created: false`); other participants: `409`. Enrols the prospect in the campaign | O,A,P |
-| `GET /conversations?campaignId=&prospectId=` · `GET /conversations/{id}` | Threads; detail includes the contact | V |
+| `GET /conversations?campaignId=&prospectId=` · `GET /conversations/{id}` | Threads, with contact and company names; detail includes the contact | V |
 | `POST /conversations/{id}/messages` | Import `{ externalId, direction, subject?, body, occurredAt }` (plain text, ≤ 20 000 characters). The same message again returns it; a different one under that identifier: `409`. Inbound: opt-out check and `REPLY_RECEIVED` | O,A,P |
 | `GET /conversations/{id}/messages` | Oldest first, by `occurredAt` | V |
+| `GET /conversations/{id}/claims` | Evidence claims in the order recorded: type, quote and offsets (characters), stated or inferred, model confidence and explanation, verification | V |
+| `POST /evidence-claims/{id}/confirm` · `/reject` | A person's decision; may be changed, each change audited. Rejecting an opt-out claim lifts no suppression | O,A,P |
 | `POST /suppressions` · `GET /suppressions` | Add `{ kind: EMAIL\|DOMAIN\|CONTACT, value }`; list newest first. Entries cannot be changed or removed | O,A,P / V |
 
 The three import routes answer `403` where `PIPELINE_IMPORT_ENABLED` is off (the default in

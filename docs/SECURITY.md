@@ -1,6 +1,6 @@
 # GrowthPilot AI — Security Architecture
 
-**Doc version:** 0.3.0 · **Last reviewed:** 2026-12-01 · **Status:** authentication, RBAC, policy enforcement, worker isolation, the console, production container controls (GP-1.08–1.24) and the pipeline controls of §10 (GP-2.17–2.20) IMPLEMENTED; later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
+**Doc version:** 0.4.0 · **Last reviewed:** 2026-12-01 · **Status:** authentication, RBAC, policy enforcement, worker isolation, the console, production container controls (GP-1.08–1.24) and the pipeline controls of §10 (GP-2.17–2.21) IMPLEMENTED; later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
 
 Related: [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §2 · [INTEGRATIONS.md](INTEGRATIONS.md) §3 · [runbooks/security-incident.md](runbooks/security-incident.md)
 
@@ -71,7 +71,7 @@ change (FR-AUTH-3) and no MFA. Behind a reverse proxy set
 | View monitoring (own tenant) | ✓ | ✓ | ✓ | ✓ |
 | Create workflow runs / tasks, cancel, retry | ✓ | ✓ | ✓ | |
 | Review leads | ✓ | ✓ | ✓ | |
-| Create campaigns, import prospects and conversations, add suppressions | ✓ | ✓ | ✓ | |
+| Create campaigns, import prospects and conversations, add suppressions, review evidence | ✓ | ✓ | ✓ | |
 | Approve INTERNAL/EXTERNAL_COMMUNICATION approvals | ✓ | ✓ | ✓ | |
 | Approve FINANCIAL / CONTRACTUAL / IRREVERSIBLE / pricing exceptions | ✓ | | | |
 | Configure agents, budgets, autonomy (≤ L1) | ✓ | ✓ | | |
@@ -156,7 +156,7 @@ encryption), PII redaction in logs and traces, retention limits ([AGENT_MEMORY.m
 data-subject access/erasure procedures (Phase 6), processor agreements with providers. Data sent to
 the Claude API is limited to what the task needs.
 
-**Pipeline records (GP-2.17–2.20) — IMPLEMENTED**
+**Pipeline records (GP-2.17–2.21) — IMPLEMENTED**
 
 | Control | As built |
 |---|---|
@@ -167,6 +167,7 @@ the Claude API is limited to what the task needs.
 | Leakage | Events carry identifiers only; audit entries carry no addresses or message text; message content is not logged, also when storing fails. Idempotency records keep an import's response, including the contact, for 24 h |
 | Access | Every member, including viewers, can read prospects and conversations |
 | Reading replies | The agent has one read-only tool bound to its task's conversation, and no tool that sends or changes anything. Message text reaches the model only as untrusted content. Whatever it answers, a claim is stored only if it quotes the sender's own words of that message; a model can suppress at most that sender. Not tested against a real model |
+| Review | Only a person sets a claim's verification, through routes that need `pipeline:manage`; the API role can update those columns and nothing else, and the worker role cannot update claims. Every change is audited. The console renders messages, quotes and model text as text; a browser test checks that submitted markup creates no elements |
 | Copies of content | A thread the agent read is also kept in its tool call record (not purged) and execution steps (purged after 90 days); claims are also in the task output |
 
 ## 11. Rate limiting, quotas, budgets
@@ -223,7 +224,7 @@ outside the repository. **This is not an independent review.**
 | SR-41 | Low | By inspection: checking a quote that recurs thousands of times in a long reply took quadratic time inside the committing transaction | Fixed before release: one pass; timing test |
 | SR-42 | Medium | Message text is copied into tool call records, which have no retention period, and into task outputs and execution steps | **Open: part of erasure and retention (SR-37, OD-013)** |
 | SR-43 | Medium | Replies queue up while no model is configured; configuring one processes them all, and tenant and agent budgets are unset by default | Open: set budgets and a provider-side limit before configuring a real model (D6) |
-| SR-44 | Low | A claim's explanation is free text from a model that has read hostile input | Open: show it as text only (GP-2.21) |
+| SR-44 | Low | A claim's explanation is free text from a model that has read hostile input | Fixed in GP-2.21: shown as text only; browser test |
 
 Checked and found as intended: a model that follows instructions in a reply cannot call another tool,
 read another conversation or store a claim about one; a task naming another tenant's message reads and

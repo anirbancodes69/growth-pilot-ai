@@ -1,6 +1,6 @@
 # GrowthPilot AI — Growth Pipeline Plan (Autonomous Pipeline + Mom Test Intelligence)
 
-**Doc version:** 0.3.0 · **Last reviewed:** 2026-12-01 · **Status:** D1–D8 accepted 2026-11-30; DI-0 done; DI-1 partly IMPLEMENTED (import, opt-out and extraction with a fake model; no review, screen or datasets yet); later phases DOCUMENTED · **Authoritative for:** growth pipeline requirements and the DI phase plan
+**Doc version:** 0.4.0 · **Last reviewed:** 2026-12-01 · **Status:** D1–D8 accepted 2026-11-30; DI-0 done; DI-1 partly IMPLEMENTED (import, opt-out, extraction with a fake model, review and screen; no datasets or DI-1 scenarios yet); later phases DOCUMENTED · **Authoritative for:** growth pipeline requirements and the DI phase plan
 
 Related: [audit](audits/2026-11-30-growth-pipeline-audit.md) · [PRD.md](PRD.md) · [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [TASKS.md](TASKS.md) · [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [DECISIONS.md](DECISIONS.md)
 
