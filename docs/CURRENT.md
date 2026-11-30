@@ -33,6 +33,10 @@ platform and its operator console exist**; only the internal diagnostic agent ru
 Review of this branch. Before Phase 2: **OD-002** (search and discovery providers) and, for live
 runs, **OD-005** (budget) ([DECISIONS.md](DECISIONS.md)).
 
+Proposed on 2026-11-30: an autonomous growth pipeline with customer-discovery evidence, built in DI
+phases ([GROWTH_PIPELINE_PLAN.md](GROWTH_PIPELINE_PLAN.md)). Nothing of it is built; decisions D1–D8
+are open and DI-0 comes first.
+
 ## Known gaps to close
 
 - Before any deployment: update the production `postgres` and `redis` images (SR-31, R-15).

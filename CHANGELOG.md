@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ## [Unreleased]
 
 ### Added
+- Growth pipeline plan (requirements and DI phases, documentation only) and the audit of the platform it builds on.
 - Security review fixes (GP-1.22 to 1.24): input nested beyond 64 levels is rejected instead of causing a server error, and the production console no longer forwards API requests.
 - GP-1.24: production images run on a distroless Node base (uid 65532, no shell), and `make scan-images` scans them for fixable high and critical vulnerabilities and secrets in CI (Trivy 0.76.2, offline scanning).
 - GP-1.24: `docker-compose.prod.yml` with a Caddy TLS proxy (HSTS), production images only, read-only non-root containers with limits, secret files, a Redis password and isolated networks; `make compose-lint`, `make prod-up` and `make prod-smoke`.
