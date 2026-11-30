@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ## [Unreleased]
 
 ### Added
+- GP-1.24: production images run on a distroless Node base (uid 65532, no shell), and `make scan-images` scans them for fixable high and critical vulnerabilities and secrets in CI (Trivy 0.76.2, offline scanning).
 - GP-1.24: `docker-compose.prod.yml` with a Caddy TLS proxy (HSTS), production images only, read-only non-root containers with limits, secret files, a Redis password and isolated networks; `make compose-lint`, `make prod-up` and `make prod-smoke`.
 - GP-1.24: a per-tenant limit on starting tasks, runs and retries; the diagnostic agent is off for people in production unless `DIAGNOSTIC_AGENTS_ENABLED=true`; the NUL character is refused as input; session cookies carry the `__Host-` prefix over HTTPS (existing sessions end).
 - GP-1.23: `system_diagnostic` 1.2.0 with a flaky tool (`toolFailures`), chaos tests that kill the worker, wipe and restart Redis and restart the application containers of the production images (`make test-chaos`), and a nightly workflow that runs them.

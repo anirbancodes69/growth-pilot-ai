@@ -102,6 +102,7 @@ is used.
 | `make test-e2e` | Playwright browser tests against production images (first run downloads a ~2 GB image) | no (ephemeral data) |
 | `make test-chaos` | Kill and wipe containers of the production images; work must survive ([TESTING_STRATEGY.md](TESTING_STRATEGY.md) §8) | no (ephemeral data) |
 | `make images` | Build the production images (nothing is deployed) | no |
+| `make scan-images` | Scan the production images for vulnerabilities and secrets (after `make images`) | no |
 | `make compose-lint` | Check the Compose files against the container hardening rules | no |
 | `make prod-up` / `make prod-down` | Start/stop a local trial of the production stack at https://localhost:8443; keeps its data ([DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) §6) | adds data |
 | `make prod-smoke` | Throwaway production stack: check it and remove it | no (own data only) |

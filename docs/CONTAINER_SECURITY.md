@@ -8,7 +8,7 @@ Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) · [SECURITY.md](SECUR
 
 | Control | Rule | Dev | Prod |
 |---|---|:-:|:-:|
-| Non-root user | `USER node` (uid 1000) or dedicated uid; never root at runtime | ✓ | ✓ |
+| Non-root user | A fixed unprivileged uid (development: the caller; production images: 65532, proxy 1000); never root at runtime | ✓ | ✓ |
 | Capabilities | `cap_drop: [ALL]`; add back only with written justification | ✓ | ✓ |
 | Privilege escalation | `security_opt: ["no-new-privileges:true"]` | ✓ | ✓ |
 | Privileged mode | Forbidden. No exceptions without an ADR | ✓ | ✓ |
@@ -58,8 +58,16 @@ Runs a headless browser against untrusted sites:
 ## 4. Supply chain
 
 - `pnpm install --frozen-lockfile` in images; lockfile reviewed in PRs; no unreviewed dependency upgrades.
-- Dependabot/Renovate PRs grouped and reviewed; `pnpm audit` and image vulnerability scanning
-  (Trivy or Docker Scout) in CI; high/critical findings block release unless risk-accepted in PROJECT_STATUS.md.
+- **Image scanning (IMPLEMENTED, GP-1.24).** `make scan-images` (CI) scans the five production images
+  with Trivy 0.76.2, pinned by digest, and fails on a secret or on a HIGH or CRITICAL vulnerability
+  that has a fix. Accepted findings live in [`.trivyignore.yaml`](../.trivyignore.yaml) with a reason
+  and expiry date, and are recorded in PROJECT_STATUS.md. Findings without a fix are not reported.
+  The third-party `postgres` and `redis` images are not part of the gate.
+- **Scanner containment.** Trivy was the subject of a supply-chain compromise in March 2026
+  ([GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23);
+  the pinned version is later and not affected). The scanning container therefore has no network, no
+  Docker socket and no repository files; a separate container without images downloads the database.
+- Dependabot/Renovate PRs grouped and reviewed; `pnpm audit` in CI is not yet set up.
 - gitleaks secret scanning in CI.
 - SBOM generation for production images (Phase 6).
 

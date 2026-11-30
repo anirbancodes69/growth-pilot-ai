@@ -313,6 +313,39 @@ services:
     volumes:
       - ./:/repo:ro
 
+  # Image scanning (make scan-images). The scanner reads saved image archives: it
+  # gets no Docker socket and no repository files. Downloading the vulnerability
+  # database and scanning are separate services, so the scan runs offline.
+  trivy-db:
+    profiles: ["tools"]
+    image: &trivy aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      TRIVY_CACHE_DIR: /cache/db
+    volumes:
+      - ./.trivy-cache:/cache
+
+  trivy:
+    profiles: ["tools"]
+    image: *trivy
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:size=2g
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      TRIVY_CACHE_DIR: /cache/db
+    volumes:
+      - ./.trivy-cache:/cache
+
   # Optional tracing stack: `make observability` (docs/OBSERVABILITY.md §3).
   # Traces are kept in memory and lost on restart.
   otel-collector:

@@ -120,6 +120,10 @@ BASE ?= origin/develop
 contracts-check: ## Fail if published contracts changed incompatibly since BASE (default origin/develop)
 	$(TOOLBOX) sh -c '$(PNPM_SYNC) && pnpm --silent --filter @growthpilot/contracts run check:compatibility "$(BASE)"'
 
+.PHONY: scan-images
+scan-images: ## Scan the production images for known vulnerabilities and secrets (run `make images` first)
+	./scripts/scan-images.sh
+
 .PHONY: ci-lint
 ci-lint: ## Lint GitHub Actions workflows (actionlint)
 	$(COMPOSE) --profile tools run --rm actionlint

@@ -78,12 +78,11 @@ stored per agent version; a version bump must not regress eval scores beyond tol
 ## 7. CI gates (GitHub Actions, all steps in Docker)
 
 Implemented in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (runs on pull requests and
-pushes to `main`/`develop`): `make config` → `ci-lint` (actionlint) → `secrets-scan` (gitleaks) →
-`lint` → `typecheck` → `test` → `contracts-check` → `images` → `test-e2e` (Playwright smoke tests in `tests/e2e/`,
-run against the production images). [`nightly.yml`](../.github/workflows/nightly.yml) runs the chaos
-tests.
-
-Added by later tasks: image vulnerability scan (GP-1.24).
+pushes to `main`/`develop`): `make config` → `compose-lint` → `ci-lint` (actionlint) →
+`secrets-scan` (gitleaks) → `lint` → `typecheck` → `test` → `contracts-check` → `images` →
+`scan-images` (Trivy) → `test-e2e` (Playwright journeys in `tests/e2e/` against the production
+images) → `prod-smoke` (the production Compose file, checked from outside and inside).
+[`nightly.yml`](../.github/workflows/nightly.yml) runs the chaos tests.
 
 Coverage targets: policy engine and task state machine ≥ 95% branches; overall packages ≥ 80% lines
 (excluding generated code), enforced once those modules exist. Coverage is a signal, not the goal.
