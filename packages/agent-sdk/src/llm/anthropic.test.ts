@@ -3,7 +3,7 @@ import { ExternalServiceError, RateLimitedError } from '@growthpilot/shared';
 import { describe, expect, it } from 'vitest';
 
 import { ModelRequestError } from '../errors.js';
-import { createAnthropicProvider } from './anthropic.js';
+import { createAnthropicProvider, toTurn } from './anthropic.js';
 import type { CompletionRequest } from './types.js';
 
 const request: CompletionRequest = {
@@ -229,5 +229,66 @@ describe('Anthropic provider response', () => {
     controller.abort(new Error('task cancelled'));
     const { llm } = provider(ok);
     await expect(llm.complete(request, controller.signal)).rejects.toThrow('task cancelled');
+  });
+});
+
+describe('billing', () => {
+  const usage = (input: number, output: number) => ({
+    input_tokens: input,
+    output_tokens: output,
+    cache_read_input_tokens: 0,
+    cache_creation_input_tokens: 0,
+  });
+  const message = (overrides: Record<string, unknown>) =>
+    toTurn({
+      model: 'claude-opus-5',
+      stop_reason: 'end_turn',
+      content: [],
+      usage: usage(400, 60),
+      ...overrides,
+    } as unknown as Parameters<typeof toTurn>[0]);
+  const fallback = (category: string | null) => ({
+    type: 'fallback',
+    from: { model: 'claude-sonnet-5-5' },
+    to: { model: 'claude-opus-5' },
+    trigger: { type: 'refusal', category },
+  });
+  const iterations = (declinedOutput: number) => [
+    { type: 'message', model: 'claude-sonnet-5-5', ...usage(500, declinedOutput) },
+    { type: 'fallback_message', model: 'claude-opus-5', ...usage(400, 60) },
+  ];
+  const billedModels = (category: string | null, declinedOutput = 0) =>
+    message({
+      content: [fallback(category)],
+      usage: { ...usage(400, 60), iterations: iterations(declinedOutput) },
+    }).billing?.map((attempt) => attempt.model);
+
+  it('is the turn’s own usage when only one call was made', () => {
+    expect(message({}).billing).toBeUndefined();
+  });
+
+  it('charges each fallback attempt at its own model', () => {
+    expect(billedModels('bio')).toEqual(['claude-sonnet-5-5', 'claude-opus-5']);
+  });
+
+  it('does not charge an attempt that declined before output in an unbilled category', () => {
+    expect(billedModels('cyber')).toEqual(['claude-opus-5']);
+    expect(billedModels(null)).toEqual(['claude-opus-5']);
+  });
+
+  it('charges a declined attempt that had already produced output', () => {
+    expect(billedModels('cyber', 12)).toEqual(['claude-sonnet-5-5', 'claude-opus-5']);
+  });
+
+  it.each([
+    ['cyber', []],
+    ['reasoning_extraction', undefined],
+  ])('bills a plain refusal in category %s correctly', (category, expected) => {
+    const turn = message({
+      stop_reason: 'refusal',
+      stop_details: { type: 'refusal', category },
+      usage: usage(400, 0),
+    });
+    expect(turn.billing).toEqual(expected);
   });
 });

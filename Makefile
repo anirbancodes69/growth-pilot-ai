@@ -33,9 +33,17 @@ help: ## List available commands
 up: ## Build (if needed) and start the dev environment, wait until healthy
 	$(COMPOSE) up --build -d --wait
 
+.PHONY: observability
+observability: ## Start the dev environment with tracing (Jaeger UI: http://127.0.0.1:16686)
+	@# A bad configuration would otherwise only show as a restarting container.
+	$(COMPOSE) --profile observability run --rm --no-deps otel-collector \
+	  validate --config=/etc/otelcol/config.yaml
+	OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 \
+	$(COMPOSE) --profile observability up --build -d --wait
+
 .PHONY: down
 down: ## Stop and remove containers (KEEPS volumes / data)
-	$(COMPOSE) down --remove-orphans
+	$(COMPOSE) --profile observability down --remove-orphans
 
 .PHONY: build
 build: ## Build/pull images for all services (including the toolbox)
@@ -93,7 +101,7 @@ test: ## Unit, integration and contract tests in the isolated test stack
 test-e2e: ## Browser tests against the production api and web images (offline stack)
 	$(TOOLBOX) sh -c '$(PNPM_SYNC)'
 	@rc=0; $(COMPOSE_TEST) --profile e2e run --rm --build e2e-runner || rc=$$?; \
-	if [ $$rc -ne 0 ]; then $(COMPOSE_TEST) --profile e2e logs --tail=50 api-e2e web-e2e runtime-e2e; fi; \
+	if [ $$rc -ne 0 ]; then $(COMPOSE_TEST) --profile e2e logs --tail=50 api-e2e web-e2e runtime-e2e scheduler-e2e; fi; \
 	$(COMPOSE_TEST) --profile e2e --profile runner down --remove-orphans; \
 	exit $$rc
 
@@ -175,7 +183,7 @@ clean: ## DESTRUCTIVE: remove containers AND volumes (deletes local DB + Redis d
 	@printf "This DELETES all local GrowthPilot data (postgres-data, redis-data volumes). Type 'delete' to continue: "; \
 	read ans; \
 	if [ "$$ans" = "delete" ]; then \
-		$(COMPOSE) down --volumes --remove-orphans && $(COMPOSE_TEST) down --volumes --remove-orphans; \
+		$(COMPOSE) --profile observability down --volumes --remove-orphans && $(COMPOSE_TEST) down --volumes --remove-orphans; \
 	else \
 		echo "Aborted. Nothing was deleted."; \
 	fi

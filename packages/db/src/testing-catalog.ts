@@ -14,6 +14,22 @@ export const GLOBAL_TABLES: readonly string[] = [
   'agent_versions',
 ];
 
+/**
+ * What the system role may do across tenants, per table (ADR-0020). Every entry
+ * is a deliberate hole in tenant isolation.
+ */
+export const SYSTEM_ACCESS: Readonly<Record<string, readonly string[]>> = {
+  agent_executions: ['SELECT'],
+  approvals: ['SELECT'],
+  event_consumptions: ['SELECT'],
+  events: ['SELECT'],
+  // Purging only: the policies admit rows past their retention period.
+  execution_steps: ['SELECT', 'DELETE'],
+  idempotency_keys: ['SELECT', 'DELETE'],
+  schedules: ['SELECT'],
+  tasks: ['SELECT'],
+};
+
 /** Tenant tables whose tenant_id may be NULL (platform-level records). */
 export const NULLABLE_TENANT_TABLES: readonly string[] = ['audit_logs'];
 

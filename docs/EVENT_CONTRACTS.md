@@ -1,6 +1,6 @@
 # GrowthPilot AI — Event Contracts
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** envelope, compatibility check and approval events IMPLEMENTED (GP-1.10); publishing and other events DOCUMENTED · **Authoritative for:** event envelope, event catalogue, delivery semantics, schema evolution
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** envelope, compatibility check, publishing, relay and routing IMPLEMENTED (GP-1.10, 1.17); `DIAGNOSTIC_COMPLETED`, the approval events and `BUDGET_THRESHOLD_REACHED` are published; other events DOCUMENTED · **Authoritative for:** event envelope, event catalogue, delivery semantics, schema evolution
 
 Related: [ORCHESTRATION.md](ORCHESTRATION.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §4.5 · [ADR-0006](decisions/0006-transactional-outbox.md) · [ADR-0012](decisions/0012-zod-schema-language.md)
 
@@ -46,8 +46,10 @@ evidence and reference `evidenceIds`).
 | `LEAD_QUALIFIED` | 1 | lead_qualification | outreach (Phase 3, if campaign); UI review queue | `leadId`, `score (0–100)`, `tier (A/B/C)`, `qualificationId` | 2 |
 | `LEAD_DISQUALIFIED` | 1 | lead_qualification | Growth Analyst (analytics) | `leadId`, `reasonCodes[]`, `qualificationId` | 2 |
 | `OUTREACH_DRAFT_CREATED` | 1 | outreach | Approval flow / UI | `messageId`, `campaignId?`, `leadId`, `channel` | 3 |
+| `DIAGNOSTIC_COMPLETED` | 1 | system_diagnostic | system_diagnostic (follow-up) | `taskId`, `message`, `followUps` | 1 |
+| `BUDGET_THRESHOLD_REACHED` | 1 | system (meter) | None yet; notifications later | `scope`, `thresholdPercent (80/100)`, `limitMicros`, `spentMicros`, `workflowRunId?`, `agentKey?` | 1 |
 | `APPROVAL_REQUESTED` | 1 | system (approval service) | Notifications | `approvalId`, `actionClass`, `subjectRef`, `expiresAt` | 1 |
-| `APPROVAL_RESOLVED` | 1 | system (approval service) | Task Service (resume/cancel) | `approvalId`, `decision`, `taskId` | 1 |
+| `APPROVAL_RESOLVED` | 1 | system (approval service) | None yet: the task is resumed or cancelled in the same transaction | `approvalId`, `decision`, `taskId` | 1 |
 | `MESSAGE_APPROVED` | 1 | system (approval service) | outreach (send step) | `messageId`, `approvalId` | 3 |
 | `MESSAGE_SENT` | 1 | outreach (tool gateway) | engagement (tracking), growth_analyst | `messageId`, `providerMessageId`, `sentAt` | 3 |
 | `REPLY_RECEIVED` | 1 | integration (mailbox sync) | engagement | `conversationId`, `messageId`, `contactId?` | 3 |

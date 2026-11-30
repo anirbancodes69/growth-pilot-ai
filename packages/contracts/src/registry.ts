@@ -7,6 +7,12 @@ import {
   updateAgentConfigRequestSchema,
 } from './api/agents.js';
 import {
+  approvalListResponseSchema,
+  approvalResponseSchema,
+  listApprovalsQuerySchema,
+  resolveApprovalRequestSchema,
+} from './api/approvals.js';
+import {
   loginRequestSchema,
   loginResponseSchema,
   registerRequestSchema,
@@ -31,6 +37,12 @@ import {
   tenantResponseSchema,
   updateTenantRequestSchema,
 } from './api/tenants.js';
+import {
+  agentHealthResponseSchema,
+  monitoringQuerySchema,
+  queueHealthResponseSchema,
+} from './api/monitoring.js';
+import { usageQuerySchema, usageResponseSchema } from './api/usage.js';
 import { EVENT_DEFINITIONS } from './events/registry.js';
 import { problemDetailsSchema } from './problem.js';
 
@@ -79,4 +91,13 @@ export const PUBLISHED_CONTRACTS: readonly PublishedContract[] = [
   api('list-workflow-runs.query', listWorkflowRunsQuerySchema, 'input'),
   api('workflow-run-detail.response', workflowRunDetailResponseSchema, 'output'),
   api('workflow-run-list.response', workflowRunListResponseSchema, 'output'),
+  api('approval.response', approvalResponseSchema, 'output'),
+  api('approval-list.response', approvalListResponseSchema, 'output'),
+  api('list-approvals.query', listApprovalsQuerySchema, 'input'),
+  api('resolve-approval.request', resolveApprovalRequestSchema, 'input'),
+  api('usage.query', usageQuerySchema, 'input'),
+  api('usage.response', usageResponseSchema, 'output'),
+  api('monitoring.query', monitoringQuerySchema, 'input'),
+  api('agent-health.response', agentHealthResponseSchema, 'output'),
+  api('queue-health.response', queueHealthResponseSchema, 'output'),
 ];

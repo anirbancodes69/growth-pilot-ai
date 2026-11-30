@@ -1,6 +1,6 @@
 # GrowthPilot AI — Decisions Log
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Authoritative for:** index of ADRs and open decisions
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Authoritative for:** index of ADRs and open decisions
 
 ADR process: [decisions/0001-record-architecture-decisions.md](decisions/0001-record-architecture-decisions.md).
 
@@ -27,6 +27,7 @@ ADR process: [decisions/0001-record-architecture-decisions.md](decisions/0001-re
 | [0017](decisions/0017-toolchain-versions.md) | Toolchain versions: Node 26 LTS, pnpm 12, TypeScript 6.0 | Accepted |
 | [0018](decisions/0018-user-scoped-rls-for-identity.md) | User-scoped read policies for identity lookups | Accepted |
 | [0019](decisions/0019-separate-worker-database-role.md) | Separate least-privilege database role for workers | Accepted |
+| [0020](decisions/0020-system-role-for-cross-tenant-discovery.md) | Discovery role for work that spans tenants | Accepted |
 
 ## Open decisions (owner input required)
 

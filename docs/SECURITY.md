@@ -57,10 +57,12 @@ change (FR-AUTH-3) and no MFA; consider the `__Host-` cookie prefix. Behind a re
 | Permission | OWNER | ADMIN | OPERATOR | VIEWER |
 |---|:-:|:-:|:-:|:-:|
 | View data, runs, executions | ✓ | ✓ | ✓ | ✓ |
+| View spend and token reports | ✓ | ✓ | | |
+| View monitoring (own tenant) | ✓ | ✓ | ✓ | ✓ |
 | Create workflow runs / tasks, cancel, retry | ✓ | ✓ | ✓ | |
 | Review leads | ✓ | ✓ | ✓ | |
 | Approve INTERNAL/EXTERNAL_COMMUNICATION approvals | ✓ | ✓ | ✓ | |
-| Approve FINANCIAL / CONTRACTUAL / pricing exceptions | ✓ | | | |
+| Approve FINANCIAL / CONTRACTUAL / IRREVERSIBLE / pricing exceptions | ✓ | | | |
 | Configure agents, budgets, autonomy (≤ L1) | ✓ | ✓ | | |
 | Authorise campaigns (L2), enable L3 | ✓ | | | |
 | Manage integrations | ✓ | ✓ | | |
@@ -181,6 +183,32 @@ retries, platform-admin access. Execution history (steps, tool calls, policy dec
 
 ## 15. Review log
 
+### 2026-11-30 — GP-1.17 to GP-1.21 (events, approvals, scheduler, budgets, observability)
+
+Method: `/security-review-checklist` run by the same Claude Code session that wrote the code, with
+privilege tests on the database, a licence listing of new packages and `pnpm audit --prod` (no known
+vulnerabilities reported on this date). **This is not an independent review.**
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| SR-19 | Medium | A task outside a workflow run could ask for follow-ups that ask for more: depth was limited but not the total, and tenant budgets are unset by default | Fixed: at most 100 tasks per such chain; test |
+| SR-20 | Low | Through SQL, the worker role can start runs and root tasks with a budget of its choosing and reset a run's recorded spend | Accepted ([ADR-0019](decisions/0019-separate-worker-database-role.md)): tenant and agent budgets are computed from append-only usage records |
+| SR-21 | Low | The system role's policy allows deleting any execution step older than 30 days; only the retention query limits it to finished tasks | Accepted: scheduler only, identifiers only |
+| SR-22 | Low | An operator can get an agent paused for their tenant by creating tasks that fail | Accepted: operators may already cancel work; an owner or administrator resumes |
+| SR-23 | Low | A model call that fails or is cancelled part-way is not charged to any budget, though the provider may bill it | Open: set a provider-side limit |
+| SR-24 | Low | An agent chooses the entity of a task it requests, so it can avoid the cycle guard | Accepted: the depth, run and chain limits still apply |
+| SR-25 | Low | The local Jaeger UI has no authentication | Accepted: development only, loopback only, no content in spans |
+
+Checked and found as intended: the system role reads identifiers, states and times only; the worker
+role still cannot approve or reject (it may expire an overdue approval), resume a paused agent,
+change a schedule's target or write in a person's name; new endpoints declare permissions and are
+tenant-scoped; spans and logs carry no inputs, outputs or error messages; the API does not accept a
+client's trace context.
+
+Not reviewed: dependency source code, load and resource exhaustion, prompt-injection behaviour
+against a real model (the Claude API provider has not called the real API), production network and
+host configuration, and the web UI.
+
 ### 2026-11-29 — GP-1.12 to GP-1.16 (agent framework, registry, tasks, policy, runtime)
 
 Method: `/security-review-checklist` run by the same Claude Code session that wrote the code, with
@@ -192,10 +220,10 @@ vulnerabilities reported on this date). **This is not an independent review.**
 | SR-10 | High | The worker role could insert an approval that was already `APPROVED`, which the Tool Gateway would honour | Fixed: migration `0008` (restrictive insert policy); tests |
 | SR-11 | Low | The worker role could write audit entries attributed to a person | Fixed: migration `0008`; tests |
 | SR-12 | Low | A malformed queue job (needs write access to Redis) was retried every 5 seconds forever | Fixed: job data is validated and invalid jobs are dropped; test |
-| SR-13 | Medium | Task creation has no rate limit and spending limits are not enforced; with a real model, cost is bounded only per execution | Open: GP-1.20, GP-1.24. Keep `LLM_PROVIDER=simulated` for untrusted users until then |
+| SR-13 | Medium | Task creation has no rate limit and spending limits are not enforced; with a real model, cost is bounded only per execution | Budgets enforced since GP-1.20; rate limit open: GP-1.24. Set tenant monthly budgets before real model use |
 | SR-14 | Low | Every tenant can run `system_diagnostic` with delays and forced failures, occupying worker slots | Open: restrict in production, GP-1.24 |
-| SR-15 | Low | The worker role may update every column of `schedules`, including what a schedule runs (nothing reads schedules yet) | Open: narrow the grant in GP-1.18 |
-| SR-16 | Low | A reused model call ID returns the recorded result without comparing the input. The Claude API issues unique IDs; the simulated provider repeats them when a conversation starts afresh | Open: GP-1.19 |
+| SR-15 | Low | The worker role may update every column of `schedules`, including what a schedule runs (nothing reads schedules yet) | Fixed in GP-1.18: only `enabled`, run times and `updated_at`; test |
+| SR-16 | Low | A reused model call ID returns the recorded result without comparing the input. The Claude API issues unique IDs; the simulated provider repeats them when a conversation starts afresh | Fixed in GP-1.19: tool and input are compared; test |
 | SR-17 | Low | By inspection, not reproduced: a NUL character in task input or output cannot be stored as `jsonb`, giving a server error instead of a validation error | Open: GP-1.24 |
 | SR-18 | Low | By inspection, not reproduced: model-provider errors are logged with their cause, whose message may quote response text | Open: review before the first real model use |
 
@@ -223,7 +251,7 @@ privilege probes on the running database. **This is not an independent review.**
 | SR-05 | Low | Session cookie lacks the `__Host-` prefix, so a sibling subdomain could overwrite it | Open: GP-1.24 |
 | SR-06 | Low | No HSTS (no TLS terminator yet) | Open: GP-1.24 |
 | SR-07 | Low | `auth.login_failed` stores an unkeyed SHA-256 of the email, guessable for known addresses | Open: use a keyed hash once a server secret exists |
-| SR-08 | Low | No limit on tenants per user; no cleanup of expired sessions | Open: GP-1.18 (cleanup), Phase 6 (quotas) |
+| SR-08 | Low | No limit on tenants per user; no cleanup of expired sessions | Session cleanup fixed in GP-1.18; quotas open: Phase 6 |
 | SR-09 | Low | An attacker can delay a victim's sign-in by up to 15 minutes at a time | Accepted trade-off of account rate limiting |
 
 Not reviewed: dependency source code and known-vulnerability scan (GP-1.24), load or memory

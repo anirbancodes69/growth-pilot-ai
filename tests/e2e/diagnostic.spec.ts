@@ -30,27 +30,50 @@ test('an agent runs a workflow end to end', async ({ request }) => {
     headers: { ...headers, 'idempotency-key': `e2e-${String(Date.now())}` },
     data: {
       kind: 'diagnostic_run',
-      input: { message: 'end to end', steps: 2 },
+      input: { message: 'end to end', steps: 2, requestApproval: true, followUps: 1 },
       budgetMicros: '1000000',
     },
   });
   expect(run.status()).toBe(201);
   const { id, tasks } = (await run.json()) as { id: string; tasks: { id: string }[] };
 
+  const taskStatus = async () => {
+    const response = await request.get(`${api}/api/v1/tasks/${tasks[0]?.id ?? ''}`, { headers });
+    return ((await response.json()) as { status: string }).status;
+  };
+  await expect.poll(taskStatus, { timeout: 30_000 }).toBe('WAITING_APPROVAL');
+
+  // A person approves the simulated payment, and the task resumes.
+  const inbox = await request.get(`${api}/api/v1/approvals?status=PENDING`, { headers });
+  const [approval] = ((await inbox.json()) as { data: { id: string }[] }).data;
+  const approved = await request.post(`${api}/api/v1/approvals/${approval?.id ?? ''}/approve`, {
+    headers,
+    data: { reason: 'end-to-end check' },
+  });
+  expect(approved.status()).toBe(200);
+
+  // The scheduler publishes the success, which creates one follow-up in the run.
   await expect
     .poll(
       async () => {
         const response = await request.get(`${api}/api/v1/workflow-runs/${id}`, { headers });
-        return ((await response.json()) as { status: string }).status;
+        const body = (await response.json()) as { status: string; tasks: unknown[] };
+        return `${body.status} ${String(body.tasks.length)}`;
       },
       { timeout: 30_000 },
     )
-    .toBe('SUCCEEDED');
+    .toBe('SUCCEEDED 2');
+
+  const health = await request.get(`${api}/api/v1/monitoring/agents`, { headers });
+  expect(health.status()).toBe(200);
 
   const task = await request.get(`${api}/api/v1/tasks/${tasks[0]?.id ?? ''}`, { headers });
   expect(await task.json()).toMatchObject({
     status: 'SUCCEEDED',
     output: { echoed: ['end to end (1)', 'end to end (2)'], completed: true },
-    executions: [{ attempt: 1, status: 'SUCCEEDED' }],
+    executions: [
+      { attempt: 1, status: 'SUSPENDED' },
+      { attempt: 2, status: 'SUCCEEDED' },
+    ],
   });
 });

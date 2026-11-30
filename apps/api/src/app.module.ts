@@ -1,13 +1,14 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import type { AgentDefinition } from '@growthpilot/agent-sdk';
-import { TaskService, type TaskQueue } from '@growthpilot/control-plane';
+import { ApprovalService, TaskService, type TaskQueue } from '@growthpilot/control-plane';
 import type { Database } from '@growthpilot/db';
 import type { HealthCheck } from '@growthpilot/platform';
 import { systemClock, type Clock, type Logger } from '@growthpilot/shared';
 import type { Redis } from 'ioredis';
 
 import { AgentsController } from './agents/agents.controller.js';
+import { ApprovalsController } from './approvals/approvals.controller.js';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthService } from './auth/auth.service.js';
 import { RateLimiter } from './auth/rate-limiter.js';
@@ -19,7 +20,10 @@ import { TenantAccessService } from './tenants/tenant-access.service.js';
 import { TenantsController } from './tenants/tenants.controller.js';
 import { TenantsService } from './tenants/tenants.service.js';
 import { TasksController, WorkflowRunsController } from './tasks/tasks.controller.js';
+import { UsageController } from './usage/usage.controller.js';
+import { MonitoringController } from './monitoring/monitoring.controller.js';
 import {
+  APPROVAL_SERVICE,
   AUTH_SETTINGS,
   CLOCK,
   DATABASE,
@@ -44,6 +48,14 @@ export interface AppDependencies {
 export class AppModule {
   /** Infrastructure is passed in so tests can replace it. */
   static register(dependencies: AppDependencies): DynamicModule {
+    const clock = dependencies.clock ?? systemClock;
+    const tasks = new TaskService({
+      database: dependencies.database,
+      queue: dependencies.taskQueue,
+      agents: dependencies.agents,
+      clock,
+      logger: dependencies.logger,
+    });
     return {
       module: AppModule,
       controllers: [
@@ -53,6 +65,9 @@ export class AppModule {
         AgentsController,
         TasksController,
         WorkflowRunsController,
+        ApprovalsController,
+        UsageController,
+        MonitoringController,
       ],
       providers: [
         HealthService,
@@ -66,15 +81,14 @@ export class AppModule {
         { provide: DATABASE, useValue: dependencies.database },
         { provide: REDIS, useValue: dependencies.redis },
         { provide: AUTH_SETTINGS, useValue: dependencies.auth },
-        { provide: CLOCK, useValue: dependencies.clock ?? systemClock },
+        { provide: CLOCK, useValue: clock },
+        { provide: TASK_SERVICE, useValue: tasks },
         {
-          provide: TASK_SERVICE,
-          useValue: new TaskService({
+          provide: APPROVAL_SERVICE,
+          useValue: new ApprovalService({
             database: dependencies.database,
-            queue: dependencies.taskQueue,
-            agents: dependencies.agents,
-            clock: dependencies.clock ?? systemClock,
-            logger: dependencies.logger,
+            dispatch: (tenantId, taskId) => tasks.dispatch(tenantId, taskId),
+            clock,
           }),
         },
       ],

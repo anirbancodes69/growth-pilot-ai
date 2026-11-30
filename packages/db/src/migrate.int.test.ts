@@ -86,6 +86,7 @@ describe('migrations', () => {
         owner: 'growthpilot_test_role_only',
         app: 'growthpilot_test_role_only',
         worker: 'growthpilot_test_role_only',
+        system: 'growthpilot_test_role_only',
         readonly: 'growthpilot_test_role_only',
       },
     };

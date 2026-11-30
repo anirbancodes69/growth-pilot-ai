@@ -2,6 +2,8 @@ import type { AgentDefinition } from '@growthpilot/agent-sdk';
 
 import { systemDiagnosticAgent } from './system-diagnostic/index.js';
 
+export { SUBSCRIPTIONS } from './subscriptions.js';
+
 export {
   echoTool,
   simulatePaymentTool,

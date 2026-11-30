@@ -1,13 +1,22 @@
 // The persistent side of running a task (docs/AGENT_LIFECYCLE.md §3). Every
 // write is fenced by the lease, and all lease timing uses the database clock.
 import type { AgentDefinition, Turn } from '@growthpilot/agent-sdk';
-import { schema, withTenant, type Database } from '@growthpilot/db';
-import { AppError, InternalError, RateLimitedError, uuidv7 } from '@growthpilot/shared';
+import { schema, withTenant, type Database, type TenantTransaction } from '@growthpilot/db';
+import {
+  AppError,
+  BudgetExhaustedError,
+  InternalError,
+  RateLimitedError,
+  uuidv7,
+} from '@growthpilot/shared';
 import { and, asc, desc, eq, gt, ne, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 
+import { afterApprovals, NOT_APPROVED, refuseWaitingCalls } from './approvals.js';
+import { appendEvent } from './events.js';
 import { assertLease, type Lease } from './lease.js';
 import { refreshRunStatus } from './run-status.js';
+import { withSpan } from './tracing.js';
 
 const {
   tenants,
@@ -21,6 +30,7 @@ const {
 
 const MAX_BACKOFF_MS = 60 * 60_000;
 const BUSY_DELAY_MS = 1_000;
+const PAUSED_DELAY_MS = 30_000;
 
 export interface ClaimedTask {
   readonly tenantId: string;
@@ -29,6 +39,9 @@ export interface ClaimedTask {
   readonly workflowRunId: string | null;
   readonly attempt: number;
   readonly input: unknown;
+  readonly rootTaskId: string;
+  /** W3C trace context of whatever created the task. */
+  readonly traceContext: string | null;
   readonly lease: Lease;
 }
 
@@ -76,6 +89,54 @@ export interface ClaimRequest {
   readonly leaseMs: number;
 }
 
+type TaskRow = typeof tasks.$inferSelect;
+
+/** Ends a task that will not be attempted (again). */
+async function stopTask(
+  tx: TenantTransaction,
+  task: TaskRow,
+  status: 'CANCELLED' | 'FAILED' | 'DEAD_LETTERED',
+  error: ErrorRecord | null,
+): Promise<void> {
+  await tx
+    .update(tasks)
+    .set({ status, lastError: error, nextAttemptAt: null, ...released, updatedAt: new Date() })
+    .where(eq(tasks.id, task.id));
+  await refreshRunStatus(tx, task.workflowRunId);
+}
+
+/**
+ * Closes the execution of a worker that stopped renewing its lease. The caller
+ * holds the task's row lock and has seen that the lease expired. A `RESUMABLE`
+ * task is still RUNNING: claim it or queue it in the same transaction.
+ */
+export async function abandonExpired(
+  tx: TenantTransaction,
+  task: TaskRow,
+): Promise<'RESUMABLE' | 'CANCELLED' | 'DEAD_LETTERED'> {
+  await tx
+    .update(agentExecutions)
+    .set({
+      status: 'ABANDONED',
+      finishedAt: new Date(),
+      error: { name: 'LeaseExpired', message: 'The worker stopped responding', retryable: true },
+    })
+    .where(and(eq(agentExecutions.taskId, task.id), eq(agentExecutions.status, 'RUNNING')));
+  if (task.cancelRequestedAt) {
+    await stopTask(tx, task, 'CANCELLED', null);
+    return 'CANCELLED';
+  }
+  if (task.attemptCount >= task.maxAttempts) {
+    await stopTask(tx, task, 'DEAD_LETTERED', {
+      name: 'LeaseExpired',
+      message: 'Every attempt was interrupted before it finished',
+      retryable: false,
+    });
+    return 'DEAD_LETTERED';
+  }
+  return 'RESUMABLE';
+}
+
 /** Takes ownership of a task, or says why not. Only one caller can succeed. */
 export function claimTask(database: Database, request: ClaimRequest): Promise<ClaimResult> {
   const { tenantId, taskId, agent, workerId, leaseMs } = request;
@@ -106,14 +167,10 @@ export function claimTask(database: Database, request: ClaimRequest): Promise<Cl
     }
 
     const finish = async (
-      status: 'CANCELLED' | 'FAILED' | 'DEAD_LETTERED',
+      status: 'CANCELLED' | 'FAILED',
       error: ErrorRecord | null,
     ): Promise<ClaimResult> => {
-      await tx
-        .update(tasks)
-        .set({ status, lastError: error, nextAttemptAt: null, ...released, updatedAt: new Date() })
-        .where(eq(tasks.id, taskId));
-      await refreshRunStatus(tx, task.workflowRunId);
+      await stopTask(tx, task, status, error);
       return { kind: 'skip', reason: error?.message ?? status };
     };
     const reason = (name: string, message: string): ErrorRecord => ({
@@ -123,26 +180,8 @@ export function claimTask(database: Database, request: ClaimRequest): Promise<Cl
     });
 
     if (task.status === 'RUNNING') {
-      // The previous worker stopped renewing its lease.
-      await tx
-        .update(agentExecutions)
-        .set({
-          status: 'ABANDONED',
-          finishedAt: new Date(),
-          error: {
-            name: 'LeaseExpired',
-            message: 'The worker stopped responding',
-            retryable: true,
-          },
-        })
-        .where(and(eq(agentExecutions.taskId, taskId), eq(agentExecutions.status, 'RUNNING')));
-      if (task.cancelRequestedAt) return finish('CANCELLED', null);
-      if (task.attemptCount >= task.maxAttempts) {
-        return finish(
-          'DEAD_LETTERED',
-          reason('LeaseExpired', 'Every attempt was interrupted before it finished'),
-        );
-      }
+      const abandoned = await abandonExpired(tx, task);
+      if (abandoned !== 'RESUMABLE') return { kind: 'skip', reason: abandoned };
     }
     if (task.cancelRequestedAt) return finish('CANCELLED', null);
 
@@ -156,6 +195,17 @@ export function claimTask(database: Database, request: ClaimRequest): Promise<Cl
     }
     if (config?.enabled === false) {
       return finish('CANCELLED', reason('AgentDisabled', 'The agent is disabled'));
+    }
+    if (config?.pausedAt) {
+      // The task waits for the agent to be resumed.
+      if (task.status === 'RUNNING') {
+        await tx
+          .update(tasks)
+          .set({ status: 'QUEUED', ...released, updatedAt: new Date() })
+          .where(eq(tasks.id, taskId));
+        await refreshRunStatus(tx, task.workflowRunId);
+      }
+      return { kind: 'later', delayMs: PAUSED_DELAY_MS };
     }
     if (task.workflowRunId) {
       const [run] = await tx
@@ -224,10 +274,23 @@ export function claimTask(database: Database, request: ClaimRequest): Promise<Cl
         workflowRunId: task.workflowRunId,
         attempt,
         input: task.input,
+        rootTaskId: task.rootTaskId,
+        traceContext: task.traceContext,
         lease: { taskId, owner },
       },
     };
   });
+}
+
+/** Links an execution to its trace, so that the one can be found from the other. */
+export function setExecutionTrace(
+  database: Database,
+  { tenantId, executionId }: ClaimedTask,
+  traceId: string,
+): Promise<unknown> {
+  return withTenant(database.db, tenantId, (tx) =>
+    tx.update(agentExecutions).set({ traceId }).where(eq(agentExecutions.id, executionId)),
+  );
 }
 
 /** Renews the lease and reports whether the task is still ours and wanted. */
@@ -350,6 +413,34 @@ export interface Ended {
   readonly retry?: { readonly attempt: number; readonly delayMs: number };
 }
 
+/** Announces a success, in the same transaction that records it. */
+async function publishEvents(
+  tx: TenantTransaction,
+  task: ClaimedTask,
+  agent: AgentDefinition,
+  output: unknown,
+): Promise<void> {
+  if (!agent.publishes) return;
+  const drafts = agent.publishes(agent.input.parse(task.input), output, { taskId: task.taskId });
+  for (const draft of drafts) {
+    await appendEvent(tx, {
+      tenantId: task.tenantId,
+      producer: {
+        source: {
+          kind: 'agent',
+          agentKey: agent.key,
+          agentVersion: agent.version,
+          executionId: task.executionId,
+        },
+        emits: agent.emits,
+      },
+      draft,
+      correlationId: task.workflowRunId ?? task.rootTaskId,
+      causationId: task.taskId,
+    });
+  }
+}
+
 /** Records how an execution ended: execution, task and run change together. */
 export function endExecution(
   database: Database,
@@ -358,67 +449,87 @@ export function endExecution(
   ending: Ending,
   random?: () => number,
 ): Promise<Ended> {
-  return withTenant(database.db, task.tenantId, async (tx): Promise<Ended> => {
-    await assertLease(tx, task.lease);
-    const [row] = await tx.select().from(tasks).where(eq(tasks.id, task.taskId)).for('update');
-    if (!row) throw new InternalError('Task disappeared');
+  const commit = () =>
+    withTenant(database.db, task.tenantId, async (tx): Promise<Ended> => {
+      await assertLease(tx, task.lease);
+      const [row] = await tx.select().from(tasks).where(eq(tasks.id, task.taskId)).for('update');
+      if (!row) throw new InternalError('Task disappeared');
 
-    const finish = async (
-      executionStatus: typeof agentExecutions.$inferSelect.status,
-      ended: Ended,
-      changes: PgUpdateSetSource<typeof tasks> = {},
-      error: ErrorRecord | null = null,
-    ) => {
-      await tx
-        .update(agentExecutions)
-        .set({ status: executionStatus, finishedAt: new Date(), error })
-        .where(eq(agentExecutions.id, task.executionId));
-      await tx
-        .update(tasks)
-        .set({
-          status: ended.status,
-          lastError: error,
-          ...released,
-          ...changes,
-          updatedAt: new Date(),
-        })
-        .where(eq(tasks.id, task.taskId));
-      await refreshRunStatus(tx, task.workflowRunId);
-      return ended;
-    };
+      const finish = async (
+        executionStatus: typeof agentExecutions.$inferSelect.status,
+        ended: Ended,
+        changes: PgUpdateSetSource<typeof tasks> = {},
+        error: ErrorRecord | null = null,
+      ) => {
+        await tx
+          .update(agentExecutions)
+          .set({ status: executionStatus, finishedAt: new Date(), error })
+          .where(eq(agentExecutions.id, task.executionId));
+        await tx
+          .update(tasks)
+          .set({
+            status: ended.status,
+            lastError: error,
+            ...released,
+            ...changes,
+            updatedAt: new Date(),
+          })
+          .where(eq(tasks.id, task.taskId));
+        await refreshRunStatus(tx, task.workflowRunId);
+        return ended;
+      };
 
-    switch (ending.kind) {
-      case 'succeeded':
-        // The work is done, so a late cancellation request changes nothing.
-        return finish('SUCCEEDED', { status: 'SUCCEEDED' }, { output: ending.output });
-      case 'cancelled':
-        return finish('CANCELLED', { status: 'CANCELLED' });
-      case 'suspended':
-        return row.cancelRequestedAt
-          ? finish('CANCELLED', { status: 'CANCELLED' })
-          : finish('SUSPENDED', { status: 'WAITING_APPROVAL' });
-      case 'released':
-        return row.cancelRequestedAt
-          ? finish('CANCELLED', { status: 'CANCELLED' })
-          : finish('ABANDONED', { status: 'QUEUED' }, { maxAttempts: row.maxAttempts + 1 });
-      case 'failed': {
-        if (row.cancelRequestedAt) return finish('CANCELLED', { status: 'CANCELLED' });
-        const error = errorRecord(ending.error);
-        const executionStatus = ending.timedOut ? 'TIMED_OUT' : 'FAILED';
-        if (!error.retryable) {
-          return finish(executionStatus, { status: 'FAILED' }, {}, error);
+      switch (ending.kind) {
+        case 'succeeded':
+          // The work is done, so a late cancellation request changes nothing.
+          await publishEvents(tx, task, agent, ending.output);
+          return finish('SUCCEEDED', { status: 'SUCCEEDED' }, { output: ending.output });
+        case 'cancelled':
+          return finish('CANCELLED', { status: 'CANCELLED' });
+        case 'suspended': {
+          if (row.cancelRequestedAt) return finish('CANCELLED', { status: 'CANCELLED' });
+          // A person may have decided while the execution was still pausing.
+          const next = await afterApprovals(tx, task.taskId);
+          if (next === 'RESUME') {
+            return finish('SUSPENDED', { status: 'QUEUED' }, { maxAttempts: row.maxAttempts + 1 });
+          }
+          if (next === 'CANCEL') {
+            await refuseWaitingCalls(tx, task.taskId);
+            return finish('SUSPENDED', { status: 'CANCELLED' }, {}, NOT_APPROVED);
+          }
+          return finish('SUSPENDED', { status: 'WAITING_APPROVAL' });
         }
-        if (task.attempt >= row.maxAttempts) {
-          return finish(executionStatus, { status: 'DEAD_LETTERED' }, {}, error);
+        case 'released':
+          return row.cancelRequestedAt
+            ? finish('CANCELLED', { status: 'CANCELLED' })
+            : finish('ABANDONED', { status: 'QUEUED' }, { maxAttempts: row.maxAttempts + 1 });
+        case 'failed': {
+          if (row.cancelRequestedAt) return finish('CANCELLED', { status: 'CANCELLED' });
+          const error = errorRecord(ending.error);
+          // Out of money is a decision to stop, not a fault of the task.
+          if (ending.error instanceof BudgetExhaustedError) {
+            return finish('CANCELLED', { status: 'CANCELLED' }, {}, error);
+          }
+          const executionStatus = ending.timedOut ? 'TIMED_OUT' : 'FAILED';
+          if (!error.retryable) {
+            return finish(executionStatus, { status: 'FAILED' }, {}, error);
+          }
+          if (task.attempt >= row.maxAttempts) {
+            return finish(executionStatus, { status: 'DEAD_LETTERED' }, {}, error);
+          }
+          const delayMs = backoffMs(task.attempt, agent.retry.baseDelayMs, ending.error, random);
+          return finish(
+            executionStatus,
+            { status: 'RETRY_SCHEDULED', retry: { attempt: task.attempt + 1, delayMs } },
+            { nextAttemptAt: sql`now() + ${delayMs} * interval '1 millisecond'` },
+            error,
+          );
         }
-        const delayMs = backoffMs(task.attempt, agent.retry.baseDelayMs, ending.error, random);
-        return finish(
-          executionStatus,
-          { status: 'RETRY_SCHEDULED', retry: { attempt: task.attempt + 1, delayMs } },
-          { nextAttemptAt: sql`now() + ${delayMs} * interval '1 millisecond'` },
-          error,
-        );
       }
-    }
-  });
+    });
+  return withSpan(
+    'execution.commit',
+    { attributes: { 'growthpilot.ending': ending.kind } },
+    commit,
+  );
 }

@@ -1,0 +1,4 @@
+ALTER TABLE "tasks" ADD COLUMN "primary_entity_type" text;--> statement-breakpoint
+ALTER TABLE "tasks" ADD COLUMN "primary_entity_id" uuid;--> statement-breakpoint
+ALTER TABLE "tasks" ADD CONSTRAINT "ck_tasks_entity_type" CHECK ("tasks"."primary_entity_type" IN ('tenant', 'user', 'workflow_run', 'task', 'agent_execution', 'tool_call', 'approval', 'company', 'contact', 'lead', 'website_audit', 'campaign', 'message', 'conversation', 'proposal', 'deal', 'report'));--> statement-breakpoint
+ALTER TABLE "tasks" ADD CONSTRAINT "ck_tasks_entity_complete" CHECK (("tasks"."primary_entity_type" IS NULL) = ("tasks"."primary_entity_id" IS NULL));

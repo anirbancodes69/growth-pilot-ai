@@ -1,4 +1,4 @@
-import type { AgentDefinition } from '@growthpilot/agent-sdk';
+import type { AgentDefinition, EntityRef } from '@growthpilot/agent-sdk';
 import type {
   CreateTaskRequest,
   CreateWorkflowRunRequest,
@@ -26,6 +26,7 @@ import {
 } from '@growthpilot/shared';
 import { and, asc, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 
+import { appendEvent, APPROVAL_PRODUCER } from './events.js';
 import { requestHash, withIdempotency } from './idempotency.js';
 import {
   decodeCursor,
@@ -36,12 +37,11 @@ import {
 } from './mapping.js';
 import type { TaskQueue } from './queue.js';
 import { refreshRunStatus } from './run-status.js';
+import { assessFollowUp, MAX_CHAIN_TASKS, MAX_TASK_DEPTH, type FollowUp } from './task-guards.js';
+import { currentTraceparent } from './tracing.js';
 import { isFinished } from './task-state.js';
 
 const { workflowRuns, tasks, agentExecutions, approvals, tenantAgentConfigs } = schema;
-
-/** Longest chain of tasks creating tasks (docs/ORCHESTRATION.md §6). */
-export const MAX_TASK_DEPTH = 6;
 
 /** Kinds of workflow run an operator can start, and the agent that begins each. */
 export const WORKFLOW_KINDS: Readonly<Record<string, { rootAgent: string }>> = {
@@ -58,6 +58,19 @@ export interface NewTask extends Omit<CreateTaskRequest, 'workflowRunId'> {
   readonly workflowRunId?: string | undefined;
   /** Set when a task creates a task. */
   readonly parentTaskId?: string;
+  readonly entity?: EntityRef | undefined;
+}
+
+export type ScheduleTarget =
+  | {
+      readonly kind: 'task';
+      readonly agentKey: string;
+      readonly input: Record<string, unknown>;
+    }
+  | { readonly kind: 'workflow_run'; readonly request: CreateWorkflowRunRequest };
+
+export interface FollowUpTask extends FollowUp {
+  readonly input: Readonly<Record<string, unknown>>;
 }
 
 export interface TaskServiceDependencies {
@@ -108,10 +121,7 @@ export class TaskService {
     idempotencyKey: string,
     actor: Actor,
   ): Promise<WorkflowRunDetailResponse> {
-    const kind = Object.hasOwn(WORKFLOW_KINDS, request.kind)
-      ? WORKFLOW_KINDS[request.kind]
-      : undefined;
-    if (!kind) throw invalid('kind', 'Unknown kind of workflow run');
+    const kind = this.workflowKind(request.kind);
 
     const { response, replayed } = await withTenant(this.db, tenantId, (tx) =>
       withIdempotency(
@@ -123,30 +133,13 @@ export class TaskService {
           now: this.dependencies.clock(),
         },
         async () => {
-          const runId = uuidv7();
-          await tx.insert(workflowRuns).values({
-            id: runId,
-            tenantId,
-            kind: request.kind,
-            input: request.input,
-            budgetMicros: BigInt(request.budgetMicros),
-            ...(request.maxTasks === undefined ? {} : { maxTasks: request.maxTasks }),
-            createdBy: actor.kind === 'user' ? actor.id : null,
-          });
+          const runId = await this.insertRun(tx, tenantId, request, actor);
           await this.insertTask(
             tx,
             tenantId,
             { agentKey: kind.rootAgent, input: request.input, workflowRunId: runId },
             actor,
           );
-          await recordAudit(tx, {
-            tenantId,
-            actorKind: actor.kind,
-            actorId: actor.id,
-            action: 'workflow_run.created',
-            targetRef: { type: 'workflow_run', id: runId },
-            ip: actor.ip ?? null,
-          });
           return this.runDetail(tx, runId);
         },
       ),
@@ -155,6 +148,61 @@ export class TaskService {
       for (const task of response.tasks) await this.dispatch(tenantId, task.id);
     }
     return response;
+  }
+
+  /**
+   * Creates a follow-up task inside the caller's transaction, once per dedupe key.
+   * The caller must `dispatch` it after committing.
+   */
+  async insertFollowUp(
+    tx: TenantTransaction,
+    tenantId: string,
+    request: FollowUpTask,
+    actor: Actor,
+  ): Promise<{ taskId: string; created: boolean }> {
+    // Serialises creators of the same follow-up, so the second sees the first.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`follow-up:${tenantId}:${request.dedupeKey}`}))`,
+    );
+    const assessment = await assessFollowUp(tx, request);
+    if (assessment.kind === 'exists') return { taskId: assessment.taskId, created: false };
+    if (assessment.kind !== 'allowed') {
+      throw new ConflictError(
+        assessment.kind === 'loop'
+          ? `Loop guard: ${assessment.reason}`
+          : assessment.kind === 'target_disabled'
+            ? 'This agent is disabled'
+            : assessment.kind === 'budget_exhausted'
+              ? 'The workflow run budget is exhausted'
+              : 'The task chain was cancelled',
+      );
+    }
+    const row = await this.insertTask(
+      tx,
+      tenantId,
+      {
+        agentKey: request.agentKey,
+        input: { ...request.input },
+        parentTaskId: request.parentTaskId,
+        dedupeKey: request.dedupeKey,
+        entity: request.entity,
+      },
+      actor,
+    );
+    return { taskId: row.id, created: true };
+  }
+
+  /** Creates a follow-up task and hands it to its queue. */
+  async createFollowUp(
+    tenantId: string,
+    request: FollowUpTask,
+    actor: Actor,
+  ): Promise<{ taskId: string }> {
+    const { taskId } = await withTenant(this.db, tenantId, (tx) =>
+      this.insertFollowUp(tx, tenantId, request, actor),
+    );
+    await this.dispatch(tenantId, taskId);
+    return { taskId };
   }
 
   /**
@@ -180,7 +228,33 @@ export class TaskService {
       });
     } catch (error) {
       this.dependencies.logger.error({ err: error, taskId, tenantId }, 'could not enqueue task');
+      return;
     }
+    await withTenant(this.db, tenantId, (tx) =>
+      tx.update(tasks).set({ dispatchedAt: new Date() }).where(eq(tasks.id, taskId)),
+    );
+  }
+
+  /**
+   * Creates the work of a schedule inside the caller's transaction, which must
+   * also move the schedule on, so that one firing creates exactly one thing.
+   * Dispatch the returned task after committing.
+   */
+  async insertScheduled(
+    tx: TenantTransaction,
+    tenantId: string,
+    target: ScheduleTarget,
+    actor: Actor,
+  ): Promise<string> {
+    if (target.kind === 'task') {
+      const { agentKey, input } = target;
+      return (await this.insertTask(tx, tenantId, { agentKey, input }, actor)).id;
+    }
+    const kind = this.workflowKind(target.request.kind);
+    const runId = await this.insertRun(tx, tenantId, target.request, actor);
+    const { input } = target.request;
+    const root = { agentKey: kind.rootAgent, input, workflowRunId: runId };
+    return (await this.insertTask(tx, tenantId, root, actor)).id;
   }
 
   getTask(tenantId: string, taskId: string): Promise<TaskDetailResponse> {
@@ -370,6 +444,39 @@ export class TaskService {
     return this.getTask(tenantId, taskId);
   }
 
+  private workflowKind(name: string): { rootAgent: string } {
+    const kind = Object.hasOwn(WORKFLOW_KINDS, name) ? WORKFLOW_KINDS[name] : undefined;
+    if (!kind) throw invalid('kind', 'Unknown kind of workflow run');
+    return kind;
+  }
+
+  private async insertRun(
+    tx: TenantTransaction,
+    tenantId: string,
+    request: CreateWorkflowRunRequest,
+    actor: Actor,
+  ): Promise<string> {
+    const runId = uuidv7();
+    await tx.insert(workflowRuns).values({
+      id: runId,
+      tenantId,
+      kind: request.kind,
+      input: request.input,
+      budgetMicros: BigInt(request.budgetMicros),
+      ...(request.maxTasks === undefined ? {} : { maxTasks: request.maxTasks }),
+      createdBy: actor.kind === 'user' ? actor.id : null,
+    });
+    await recordAudit(tx, {
+      tenantId,
+      actorKind: actor.kind,
+      actorId: actor.id,
+      action: 'workflow_run.created',
+      targetRef: { type: 'workflow_run', id: runId },
+      ip: actor.ip ?? null,
+    });
+    return runId;
+  }
+
   private get db() {
     return this.dependencies.database.db;
   }
@@ -413,13 +520,31 @@ export class TaskService {
     let lineage = { parentTaskId: null as string | null, rootTaskId: id, depth: 0 };
     let workflowRunId = request.workflowRunId ?? null;
     if (request.parentTaskId) {
-      const [parent] = await tx.select().from(tasks).where(eq(tasks.id, request.parentTaskId));
+      // Lock order everywhere is tasks first, then the run.
+      const [parent] = await tx
+        .select()
+        .from(tasks)
+        .where(eq(tasks.id, request.parentTaskId))
+        .for('share');
       if (!parent) throw new NotFoundError('Parent task not found');
+      if (parent.status === 'CANCELLED' || parent.cancelRequestedAt) {
+        throw new ConflictError('The task chain was cancelled');
+      }
       if (parent.depth + 1 > MAX_TASK_DEPTH) {
         throw new ConflictError('Task chain is too deep (loop guard)');
       }
       lineage = { parentTaskId: parent.id, rootTaskId: parent.rootTaskId, depth: parent.depth + 1 };
       workflowRunId = parent.workflowRunId;
+      if (!workflowRunId) {
+        // One creator per chain at a time, so that the chain limit is exact.
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtext(${`chain:${tenantId}:${parent.rootTaskId}`}))`,
+        );
+        const size = await tx.$count(tasks, eq(tasks.rootTaskId, parent.rootTaskId));
+        if (size >= MAX_CHAIN_TASKS) {
+          throw new ConflictError('The task chain reached its size limit (loop guard)');
+        }
+      }
     }
     if (workflowRunId) {
       // Locking the run makes the task limit exact under concurrency.
@@ -429,9 +554,12 @@ export class TaskService {
         .where(eq(workflowRuns.id, workflowRunId))
         .for('update');
       if (!run) throw new NotFoundError('Workflow run not found');
-      if (['SUCCEEDED', 'FAILED', 'CANCELLED'].includes(run.status)) {
-        throw new ConflictError('The workflow run has finished');
-      }
+      // A follow-up may arrive after every earlier task has finished, which
+      // reopens the run. Cancellation alone is final.
+      const closed = request.parentTaskId
+        ? run.status === 'CANCELLED'
+        : ['SUCCEEDED', 'FAILED', 'CANCELLED'].includes(run.status);
+      if (closed) throw new ConflictError('The workflow run has finished');
       const existing = await tx.$count(tasks, eq(tasks.workflowRunId, workflowRunId));
       if (existing >= run.maxTasks) {
         throw new ConflictError('The workflow run reached its task limit (loop guard)');
@@ -448,6 +576,9 @@ export class TaskService {
         input: input.data,
         priority: request.priority ?? 0,
         dedupeKey: request.dedupeKey ?? null,
+        primaryEntityType: request.entity?.type ?? null,
+        primaryEntityId: request.entity?.id ?? null,
+        traceContext: currentTraceparent(),
         ...lineage,
         maxAttempts: agent.retry.maxAttempts,
         createdByKind: actor.kind,
@@ -464,6 +595,7 @@ export class TaskService {
       targetRef: { type: 'task', id },
       ip: actor.ip ?? null,
     });
+    if (request.parentTaskId) await refreshRunStatus(tx, workflowRunId);
     return row;
   }
 
@@ -492,7 +624,7 @@ export class TaskService {
       )
       .returning({ id: tasks.id });
     if (cancelled.length > 0) {
-      await tx
+      const withdrawn = await tx
         .update(approvals)
         .set({ status: 'CANCELLED', resolvedAt: now })
         .where(
@@ -503,7 +635,24 @@ export class TaskService {
             ),
             eq(approvals.status, 'PENDING'),
           ),
-        );
+        )
+        .returning({ id: approvals.id, tenantId: approvals.tenantId, taskId: approvals.taskId });
+      for (const approval of withdrawn) {
+        const [task] = await tx.select().from(tasks).where(eq(tasks.id, approval.taskId));
+        if (!task) continue;
+        await appendEvent(tx, {
+          tenantId: approval.tenantId,
+          producer: APPROVAL_PRODUCER,
+          draft: {
+            eventType: 'APPROVAL_RESOLVED',
+            schemaVersion: 1,
+            entityRefs: [{ type: 'approval', id: approval.id }],
+            payload: { approvalId: approval.id, decision: 'CANCELLED', taskId: task.id },
+          },
+          correlationId: task.workflowRunId ?? task.rootTaskId,
+          causationId: task.id,
+        });
+      }
     }
   }
 
@@ -527,6 +676,7 @@ export class TaskService {
         finishedAt: execution.finishedAt?.toISOString() ?? null,
         inputTokens: execution.inputTokens,
         outputTokens: execution.outputTokens,
+        costMicros: execution.costMicros.toString(),
         error: errorSummary(execution.error),
       })),
     };

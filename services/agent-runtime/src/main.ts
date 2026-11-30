@@ -1,4 +1,5 @@
-import { AGENTS } from '@growthpilot/agents';
+import { AGENTS, SUBSCRIPTIONS } from '@growthpilot/agents';
+import { activeTraceIds } from '@growthpilot/control-plane';
 import { EnvValidationError, loadEnv } from '@growthpilot/config/env';
 import { createDatabase, migrationsCheck } from '@growthpilot/db';
 import {
@@ -6,6 +7,7 @@ import {
   redisDependency,
   registerShutdown,
   startHeartbeat,
+  startTracing,
 } from '@growthpilot/platform';
 import { createLogger } from '@growthpilot/shared';
 
@@ -29,6 +31,13 @@ const logger = createLogger({
   env: env.NODE_ENV,
   version: env.APP_VERSION,
   level: env.LOG_LEVEL,
+  traceContext: activeTraceIds,
+});
+const tracing = startTracing({
+  service: 'agent-runtime',
+  version: env.APP_VERSION,
+  environment: env.NODE_ENV,
+  endpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT,
 });
 const database = createDatabase({
   connectionString: env.DATABASE_URL,
@@ -46,13 +55,14 @@ const models =
       })
     : simulatedModels;
 if (env.LLM_PROVIDER === 'anthropic') {
-  logger.warn('using the Claude API; spending limits are NOT enforced until GP-1.20');
+  logger.warn('using the Claude API: model calls cost money, within the configured budgets');
 }
 
 const runtime = await startRuntime({
   database,
   redisUrl: env.REDIS_URL,
   agents: AGENTS,
+  subscriptions: SUBSCRIPTIONS,
   models,
   logger,
   leaseMs: env.TASK_LEASE_SECONDS * 1_000,
@@ -78,6 +88,7 @@ registerShutdown({
     () => runtime.stop(),
     () => database.close(),
     ...dependencies.map((dependency) => () => dependency.close()),
+    () => tracing.shutdown(),
   ],
 });
 await beat.beat();

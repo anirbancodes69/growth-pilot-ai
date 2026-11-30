@@ -14,6 +14,8 @@ export const ROLE_PERMISSIONS = {
   /** Tenant profile, budgets and autonomy up to level 1. */
   'tenant:update': ['OWNER', 'ADMIN'],
   'agent:configure': ['OWNER', 'ADMIN'],
+  /** Spend and token reports. */
+  'usage:read': ['OWNER', 'ADMIN'],
   /** Authorise campaigns (level 2) and enable level 3. */
   'autonomy:elevate': ['OWNER'],
   'integration:manage': ['OWNER', 'ADMIN'],

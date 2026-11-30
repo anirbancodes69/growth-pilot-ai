@@ -1,6 +1,6 @@
 # GrowthPilot AI — API Design
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** conventions partly IMPLEMENTED; see CURRENT.md · **Authoritative for:** REST conventions, auth transport, error format, resource catalogue
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** conventions partly IMPLEMENTED; see CURRENT.md · **Authoritative for:** REST conventions, auth transport, error format, resource catalogue
 
 Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md)
 
@@ -61,9 +61,9 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 
 | Method & path | Purpose | Roles | Phase |
 |---|---|---|---|
-| `GET /agents` | Registry: agents, current versions, capabilities, tools, tenant settings (health arrives with GP-1.21) | V | 1 |
+| `GET /agents` | Registry: agents, current versions, capabilities, tools, tenant settings (health: `GET /monitoring/agents`) | V | 1 |
 | `GET /agents/{key}` · `GET /agents/{key}/versions` | Detail & version history | V | 1 |
-| `PATCH /agents/{key}/config` | Enable/disable, autonomy override (only 1 until Phase 3), daily budget, disabled tools, pinned version | O,A | 1 |
+| `PATCH /agents/{key}/config` | Enable/disable, pause or resume, autonomy override (only 1 until Phase 3), daily budget, disabled tools, pinned version | O,A | 1 |
 | `POST /workflow-runs` | Start a workflow run (e.g. `prospecting_run`) | O,A,P | 2 (`diagnostic_run` in 1) |
 | `GET /workflow-runs` · `GET /workflow-runs/{id}` | List/detail incl. task graph, spend | V | 1 |
 | `POST /workflow-runs/{id}/cancel` | Cancel run and descendants | O,A,P | 1 |
@@ -71,11 +71,11 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 | `GET /tasks` · `GET /tasks/{id}` | List/detail (status, attempts, output) | V | 1 |
 | `POST /tasks/{id}/cancel` · `POST /tasks/{id}/retry` | Cancel; manual retry of FAILED/DEAD_LETTERED | O,A,P | 1 |
 | `GET /executions/{id}` · `GET /executions/{id}/steps` | Execution detail, steps, tool calls, policy decisions, usage (GP-1.22; `GET /tasks/{id}` already lists executions) | V | 1 |
-| `GET /approvals?status=PENDING` · `GET /approvals/{id}` | Approval inbox | V | 1 |
-| `POST /approvals/{id}/approve` · `POST /approvals/{id}/reject` | Resolve with reason | O,A,P (action-class dependent; FINANCIAL/CONTRACTUAL: O only) | 1 |
+| `GET /approvals?status=PENDING` · `GET /approvals/{id}` | Approval inbox: action, agent, policy reason, whether the caller may decide | V | 1 |
+| `POST /approvals/{id}/approve` · `POST /approvals/{id}/reject` | Resolve with `{ reason }`; `409` if already decided or expired | O,A,P (`FINANCIAL`, `CONTRACTUAL`, `IRREVERSIBLE`, pricing exceptions: O only) | 1 |
 | `GET /events?correlationId=` | Event log for a run | V | 1 |
-| `GET /monitoring/agents` · `GET /monitoring/queues` | Health, success rate, latency, queue depth, cost | V | 1 |
-| `GET /usage?from&to&groupBy=agent` | Usage & cost | O,A | 1 |
+| `GET /monitoring/agents?windowMinutes=` · `GET /monitoring/queues` | The tenant’s agent health, alerts, waiting work and cost ([OBSERVABILITY.md](OBSERVABILITY.md) §5) | V | 1 |
+| `GET /usage?from&to&groupBy=agent\|model\|day\|workflow_run` | Tokens and cost, default last 30 days, at most 366 | O,A | 1 |
 | `GET/POST/PATCH /schedules` | Recurring runs | O,A | 5 (engine 1) |
 
 ### Business data

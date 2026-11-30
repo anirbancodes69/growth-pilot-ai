@@ -2,6 +2,8 @@ import type { ActionClass } from '@growthpilot/contracts';
 import type { Logger } from '@growthpilot/shared';
 import type { z } from 'zod';
 
+import type { EntityRef } from './events.js';
+
 /** What a tool may know about the call. Identity comes from the task, never from the model. */
 export interface ToolContext {
   readonly tenantId: string;
@@ -14,6 +16,12 @@ export interface ToolContext {
   /** Aborts on cancellation or when the tool's time limit passes. */
   readonly signal: AbortSignal;
   readonly logger: Logger;
+  /** Creates a follow-up task. Present only where the control plane provides it. */
+  readonly requestTask?: (request: {
+    readonly agentKey: string;
+    readonly input: Readonly<Record<string, unknown>>;
+    readonly entity?: EntityRef;
+  }) => Promise<{ taskId: string }>;
 }
 
 /**

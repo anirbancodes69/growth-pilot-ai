@@ -27,7 +27,7 @@ anything from `.claude/` into application code.
 
 ## Current state
 
-Phase 1 in progress (GP-1.01–1.16 done). Check `docs/CURRENT.md` and `docs/TASKS.md` before
+Phase 1 in progress (GP-1.01–1.21 done). Check `docs/CURRENT.md` and `docs/TASKS.md` before
 starting work. Do not claim features exist that are only documented.
 
 ## Architecture essentials

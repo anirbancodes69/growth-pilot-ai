@@ -12,6 +12,7 @@ const matrix: Record<Permission, readonly [boolean, boolean, boolean, boolean]> 
   'approval:resolve_restricted': [true, false, false, false],
   'tenant:update': [true, true, false, false],
   'agent:configure': [true, true, false, false],
+  'usage:read': [true, true, false, false],
   'autonomy:elevate': [true, false, false, false],
   'integration:manage': [true, true, false, false],
   'member:manage': [true, true, false, false],

@@ -1,3 +1,4 @@
+import { hasPrice, PRICE_BOOK } from '@growthpilot/control-plane';
 import { workerEnvSchema } from '@growthpilot/platform';
 import { z } from 'zod';
 
@@ -28,6 +29,17 @@ export const runtimeEnvSchema = workerEnvSchema
         path: ['LLM_PROVIDER'],
         message: 'must be chosen explicitly in production',
       });
+    }
+    if (env.LLM_PROVIDER === 'anthropic') {
+      for (const variable of ['LLM_MODEL_FAST', 'LLM_MODEL_STANDARD', 'LLM_MODEL_DEEP'] as const) {
+        if (!hasPrice(PRICE_BOOK, env[variable])) {
+          context.addIssue({
+            code: 'custom',
+            path: [variable],
+            message: 'has no configured price, so spending could not be limited',
+          });
+        }
+      }
     }
     if (env.LLM_PROVIDER === 'anthropic' && !env.ANTHROPIC_API_KEY) {
       context.addIssue({

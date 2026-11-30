@@ -1,6 +1,6 @@
 # GrowthPilot AI — Agent Task & Execution Lifecycle
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** task and execution lifecycle IMPLEMENTED (GP-1.14–1.16); approval resolution and reaper DOCUMENTED · **Authoritative for:** task, execution and approval state machines; retries; recovery; cancellation
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** task, execution and approval lifecycle IMPLEMENTED (GP-1.14–1.19); including the scheduler's reaper and expiry (GP-1.18) · **Authoritative for:** task, execution and approval state machines; retries; recovery; cancellation
 
 Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [runbooks/stuck-or-dead-lettered-tasks.md](runbooks/stuck-or-dead-lettered-tasks.md)
 
@@ -22,7 +22,8 @@ Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) · [ORCHESTRATION.md](OR
 
 Workflow run statuses are derived from the run's tasks whenever one changes: `PENDING` until a task
 is first attempted, `RUNNING` while any task is unfinished, then `FAILED` if any task failed or was
-dead-lettered, `CANCELLED` if all were cancelled, otherwise `SUCCEEDED`. Cancelling a run is final.
+dead-lettered, `CANCELLED` if all were cancelled, otherwise `SUCCEEDED`. A follow-up task created by an event can
+arrive after that and reopens the run. Cancelling a run is final.
 
 ## 2. Agent task state machine
 
@@ -61,7 +62,7 @@ stateDiagram-v2
 | `SUCCEEDED` | yes | Output validated and committed |
 | `FAILED` | yes* | Non-retryable failure (bad input, schema violation after repair, refusal, policy hard-deny) |
 | `DEAD_LETTERED` | yes* | Retryable failures exhausted all attempts |
-| `CANCELLED` | yes | Cancelled by operator, rejection, budget exhaustion or parent cancellation |
+| `CANCELLED` | yes | Cancelled by operator, rejection, budget exhaustion (`BudgetExhaustedError`) or parent cancellation |
 
 \* Terminal for automation; an operator may manually retry (creates a new execution, same task).
 
@@ -121,12 +122,12 @@ and resume from the last checkpoint rather than restarting from scratch.
 
 | Failure | Recovery |
 |---|---|
-| Worker process crash | Lease expires → another worker takes the redelivered job, marks the old execution `ABANDONED` and resumes from the checkpoint (IMPLEMENTED); the reaper (GP-1.18) covers a lost job |
+| Worker process crash | Lease expires → another worker takes the redelivered job, marks the old execution `ABANDONED` and resumes from the checkpoint (IMPLEMENTED); the scheduler's reaper and reconciler cover a lost job (IMPLEMENTED) |
 | Whole host restart | Same as above after containers restart (`restart: unless-stopped`) |
-| Redis data loss | Reconciler re-enqueues every `QUEUED`/due `RETRY_SCHEDULED` task from PostgreSQL |
+| Redis data loss | The reconciler re-enqueues `PENDING`/`QUEUED`/overdue `RETRY_SCHEDULED` tasks and unrouted events from PostgreSQL (IMPLEMENTED) |
 | Duplicate job delivery | CAS claim fails for the duplicate; it is acked and dropped |
 | Crash after side effect, before step persisted | Tool idempotency key makes re-execution safe (provider-level idempotency where supported; otherwise a pre-write `tool_calls` row in state `STARTED` blocks re-execution and flags for human review) |
-| Approval granted while worker down | Approval resolution enqueues task in the same transaction (via outbox) |
+| Approval granted while worker down | The task is `QUEUED` with the decision; its job waits in the queue, or the reconciler adds it |
 
 ## 8. Approval lifecycle
 
@@ -134,3 +135,16 @@ and resume from the last checkpoint rather than restarting from scratch.
 (tool key, validated input, preview), the policy decision that required it, requester (agent +
 execution), approver, decision reason and timestamps. Approval applies only to that exact action
 payload (hash-bound); if the agent's input changes, a new approval is required.
+
+**As built (GP-1.19).** `GET /approvals` and `GET /approvals/{id}` show the exact action, the agent
+and version, and the policy reason. `approve` and `reject` require a reason. The decision, the task's
+next state, `APPROVAL_RESOLVED` and the audit entry commit together; a resumed task is then queued.
+
+| Situation | Result |
+|---|---|
+| Approved, nothing else pending | Task `QUEUED`; it resumes from its checkpoint, and the pause does not use up an attempt |
+| Rejected or expired | Task `CANCELLED` (`ApprovalNotGranted`); the waiting call is recorded as `DENIED` |
+| Decided before the execution has recorded that it paused | The task moves on when the execution ends |
+| Decided after the expiry time | The approval is recorded `EXPIRED` and the request is refused |
+| Stored action no longer matches its hash | Refused |
+| Task cancelled | Pending approvals become `CANCELLED` |

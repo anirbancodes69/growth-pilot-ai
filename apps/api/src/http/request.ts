@@ -12,6 +12,8 @@ export interface ApiRequest {
   readonly method: string;
   readonly path: string;
   readonly originalUrl: string;
+  /** The matched route, once routing has happened. */
+  readonly route?: { readonly path: string };
   readonly ip?: string;
   readonly headers: Readonly<Record<string, string | string[] | undefined>>;
   header(name: string): string | undefined;

@@ -36,6 +36,9 @@
     "enabled": {
       "type": "boolean"
     },
+    "paused": {
+      "type": "boolean"
+    },
     "pinnedVersion": {
       "anyOf": [
         {

@@ -24,6 +24,7 @@ export function defineEvent<
   return {
     eventType,
     schemaVersion,
+    payload,
     schema: z.object({
       eventId: uuidSchema,
       eventType: z.literal(eventType),

@@ -41,12 +41,16 @@ x-node-env: &node-env
   LOG_LEVEL: ${LOG_LEVEL:-info}
   EXTERNAL_COMMUNICATION_ENABLED: ${EXTERNAL_COMMUNICATION_ENABLED:-false}
   REDIS_URL: redis://redis:6379
+  # Empty: tracing is off. `make observability` points it at the collector.
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
 
-# Least-privilege database roles, both subject to row-level security. The API's
+# Least-privilege database roles, all subject to row-level security. The API's
 # role handles accounts; the worker role (agents, scheduler) cannot read users or
-# sessions and cannot resolve approvals.
+# sessions and cannot resolve approvals; the system role (scheduler only) finds
+# due work in any tenant and purges expired data (ADR-0020).
 x-app-database-url: &app-database-url postgres://growthpilot_app:${DB_APP_PASSWORD:-growthpilot_app_local_only}@postgres:5432/${POSTGRES_DB:-growthpilot}
 x-worker-database-url: &worker-database-url postgres://growthpilot_worker:${DB_WORKER_PASSWORD:-growthpilot_worker_local_only}@postgres:5432/${POSTGRES_DB:-growthpilot}
+x-system-database-url: &system-database-url postgres://growthpilot_system:${DB_SYSTEM_PASSWORD:-growthpilot_system_local_only}@postgres:5432/${POSTGRES_DB:-growthpilot}
 
 x-heartbeat-healthcheck: &heartbeat-healthcheck
   test: ["CMD", "node", "src/healthcheck.ts"]
@@ -93,6 +97,7 @@ services:
       DATABASE_OWNER_URL: postgres://growthpilot_owner:${DB_OWNER_PASSWORD:-growthpilot_owner_local_only}@postgres:5432/${POSTGRES_DB:-growthpilot}
       DATABASE_URL: *app-database-url
       DATABASE_WORKER_URL: *worker-database-url
+      DATABASE_SYSTEM_URL: *system-database-url
       DATABASE_READONLY_URL: postgres://growthpilot_readonly:${DB_READONLY_PASSWORD:-growthpilot_readonly_local_only}@postgres:5432/${POSTGRES_DB:-growthpilot}
     volumes:
       - ./:/workspace
@@ -157,7 +162,7 @@ services:
       <<: *node-env
       DATABASE_URL: *worker-database-url
       # `simulated` runs only the diagnostic agent and costs nothing. `anthropic`
-      # calls the Claude API: spending limits are not enforced until GP-1.20.
+      # calls the Claude API and costs money, within the budgets (docs/COST_MODEL.md).
       LLM_PROVIDER: ${LLM_PROVIDER:-simulated}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       LLM_MODEL_FAST: ${LLM_MODEL_FAST:-}
@@ -175,6 +180,9 @@ services:
     environment:
       <<: *node-env
       DATABASE_URL: *worker-database-url
+      DATABASE_SYSTEM_URL: *system-database-url
+      RECONCILE_AFTER_SECONDS: ${RECONCILE_AFTER_SECONDS:-60}
+      EXECUTION_STEP_RETENTION_DAYS: ${EXECUTION_STEP_RETENTION_DAYS:-90}
     healthcheck:
       <<: *heartbeat-healthcheck
 
@@ -300,6 +308,38 @@ services:
       - "no-new-privileges:true"
     volumes:
       - ./:/repo:ro
+
+  # Optional tracing stack: `make observability` (docs/OBSERVABILITY.md §3).
+  # Traces are kept in memory and lost on restart.
+  otel-collector:
+    profiles: ["observability"]
+    image: otel/opentelemetry-collector:0.140.0
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/config.yaml"]
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    volumes:
+      - ./infrastructure/docker/observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      - jaeger
+    networks:
+      - backend
+
+  jaeger:
+    profiles: ["observability"]
+    image: jaegertracing/jaeger:2.12.0
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    ports:
+      - "127.0.0.1:${JAEGER_UI_HOST_PORT:-16686}:16686"
+    networks:
+      - backend
 
 volumes:
   postgres-data:
