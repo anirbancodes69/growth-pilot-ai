@@ -1,6 +1,6 @@
 # GrowthPilot AI — Orchestration & Coordination
 
-**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** task dispatch, agent runtime, scheduler, event routing and task requests IMPLEMENTED (GP-1.14–1.18) · **Authoritative for:** task dispatch, event routing, collaboration rules, idempotency, loop prevention, budgets, Temporal evaluation
+**Doc version:** 0.3.0 · **Last reviewed:** 2026-12-01 · **Status:** task dispatch, agent runtime, scheduler, event routing and task requests IMPLEMENTED (GP-1.14–1.18) · **Authoritative for:** task dispatch, event routing, collaboration rules, idempotency, loop prevention, budgets, Temporal evaluation
 
 Related: [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md) · [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [ADR-0005](decisions/0005-bullmq-for-mvp-temporal-deferred.md) · [ADR-0006](decisions/0006-transactional-outbox.md)
 
@@ -58,6 +58,11 @@ stalled job and the lease has expired. On `SIGTERM` running tasks are handed bac
 attempt. A job lost from Redis, or never added, is
 recreated by the scheduler (§11).
 
+**Agents without a model (GP-2.20).** With the simulated provider the runtime serves only agents that
+define a simulation. Tasks of the others are created and stay `QUEUED`, using no attempts, until a
+runtime that can run them consumes the queue; monitoring reports them as waiting work. Configuring a
+real model therefore processes the whole backlog, within the budgets.
+
 ## 3. Why BullMQ is sufficient for the MVP (Temporal evaluation)
 
 | Requirement | How it is met without Temporal |
@@ -78,7 +83,8 @@ replay; or operational incidents trace to our own orchestration code. Temporal a
 ## 4. Event routing & subscriptions
 
 Subscriptions are declared in code (`packages/agents/src/subscriptions.ts`) and versioned with the
-agents. Implemented: `DIAGNOSTIC_COMPLETED` → `system_diagnostic`. Planned:
+agents. Implemented: `DIAGNOSTIC_COMPLETED` → `system_diagnostic` and `REPLY_RECEIVED` → `engagement`. Others
+are planned:
 
 | Event | Subscriber agent | Condition | Phase |
 |---|---|---|---|
@@ -86,7 +92,7 @@ agents. Implemented: `DIAGNOSTIC_COMPLETED` → `system_diagnostic`. Planned:
 | `WEBSITE_AUDIT_COMPLETED` | `lead_qualification` | — | 2 |
 | `PROSPECT_DISCOVERED` (no website) | `lead_qualification` | run config `qualifyWithoutAudit=true` | 2 |
 | `LEAD_QUALIFIED` | `outreach` | campaign attached to run AND lead meets campaign threshold | 3 |
-| `REPLY_RECEIVED` | `engagement` | Starts a new chain for each message | 2 (GP-2.20) |
+| `REPLY_RECEIVED` | `engagement` | Starts a new chain for each message (implemented, GP-2.20) | 2 |
 | `MEETING_REQUESTED` / interest signal | `proposal` | operator confirms opportunity | 4 |
 | `DEAL_WON` / `DEAL_LOST` / `CAMPAIGN_ANALYSED` triggers | `growth_analyst` | scheduled + on deal close | 4 |
 

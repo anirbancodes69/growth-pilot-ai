@@ -72,6 +72,8 @@ export interface GatewayExecution {
   readonly workflowRunId: string | null;
   readonly rootTaskId: string;
   readonly agent: AgentDefinition;
+  /** The task's validated input, for tools bound to it. */
+  readonly taskInput?: unknown;
   readonly lease: Lease;
   readonly signal: AbortSignal;
   readonly logger: Logger;
@@ -512,6 +514,7 @@ export class ToolGateway {
           executionId: execution.executionId,
           workflowRunId: execution.workflowRunId,
           agentKey: execution.agent.key,
+          taskInput: execution.taskInput,
           idempotencyKey,
           signal,
           logger: execution.logger,

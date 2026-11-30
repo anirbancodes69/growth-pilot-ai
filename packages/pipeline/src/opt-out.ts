@@ -76,35 +76,46 @@ const PHRASES = [
 const QUOTE_HEADER = /^-{2,} ?(?:original|forwarded) message ?-{2,}|^_{10,}$/;
 const ATTRIBUTION = /^on .{1,200} wrote:$/;
 
-/**
- * The lines the sender wrote: quoted history is left out, because our own message
- * may well contain the word "unsubscribe".
- */
-export function ownLines(body: string): string[] {
-  const lines = body
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[‘’ʼ]/g, "'")
-    .split(/\r\n|\r|\n/)
-    .map((line) => line.replace(/\s+/g, ' ').trim());
+const normalizeLine = (line: string): string =>
+  line.normalize('NFKC').toLowerCase().replace(/[‘’ʼ]/g, "'").replace(/\s+/g, ' ').trim();
 
-  const own: string[] = [];
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index] ?? '';
+/** A line with its ending, so that lines put together again give the body. */
+export const splitLines = (body: string): string[] =>
+  body.match(/[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$/g) ?? [];
+
+/**
+ * For each line of a body, whether the sender wrote it. Quoted history is not
+ * theirs: our own message may well contain the word "unsubscribe", or describe a
+ * problem they never mentioned.
+ */
+export function writtenBySender(lines: readonly string[]): boolean[] {
+  const normalized = lines.map(normalizeLine);
+  const own = normalized.map(() => false);
+  for (let index = 0; index < normalized.length; index += 1) {
+    const line = normalized[index] ?? '';
     const outlookHeader =
       line.startsWith('from: ') &&
-      lines.slice(index + 1, index + 4).some((next) => /^(?:sent|date): /.test(next));
+      normalized.slice(index + 1, index + 4).some((next) => /^(?:sent|date): /.test(next));
     if (QUOTE_HEADER.test(line) || outlookHeader) break;
     if (ATTRIBUTION.test(line)) {
       // Replies below a quote marked with ">" are the sender's; unmarked text is not.
-      const next = lines.slice(index + 1).find((candidate) => candidate !== '');
+      const next = normalized.slice(index + 1).find((candidate) => candidate !== '');
       if (!next?.startsWith('>')) break;
       continue;
     }
-    if (line === '' || line.startsWith('>') || line.startsWith('sent from my ')) continue;
-    own.push(line);
+    own[index] = !line.startsWith('>');
   }
   return own;
+}
+
+/** The lines the sender wrote, ready to be matched against the rules. */
+export function ownLines(body: string): string[] {
+  const lines = splitLines(body);
+  const own = writtenBySender(lines);
+  return lines
+    .filter((_line, index) => own[index])
+    .map(normalizeLine)
+    .filter((line) => line !== '' && !line.startsWith('sent from my '));
 }
 
 /** The rule that recognised an opt-out in an inbound message, or null. */

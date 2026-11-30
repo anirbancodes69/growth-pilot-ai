@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { approvalRequestedV1, approvalResolvedV1 } from './approval.js';
 import { budgetThresholdReachedV1 } from './budget.js';
 import { diagnosticCompletedV1 } from './diagnostic.js';
-import { contactSuppressedV1, replyReceivedV1 } from './pipeline.js';
+import { contactSuppressedV1, evidenceExtractedV1, replyReceivedV1 } from './pipeline.js';
 
 /**
  * Every event version the platform currently understands. Later tasks add their
@@ -16,6 +16,7 @@ export const EVENT_DEFINITIONS = [
   budgetThresholdReachedV1,
   replyReceivedV1,
   contactSuppressedV1,
+  evidenceExtractedV1,
 ] as const;
 
 export const domainEventSchema = z.union(EVENT_DEFINITIONS.map((definition) => definition.schema));

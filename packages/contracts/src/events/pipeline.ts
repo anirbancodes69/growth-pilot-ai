@@ -30,3 +30,20 @@ export const contactSuppressedV1 = defineEvent(
     sourceMessageId: uuidSchema.nullable(),
   }),
 );
+
+/**
+ * A reply was read for evidence. The claims are referenced, never copied; the
+ * count shows how many a model offered that could not be verified.
+ */
+export const evidenceExtractedV1 = defineEvent(
+  'EVIDENCE_EXTRACTED',
+  1,
+  z.object({
+    conversationId: uuidSchema,
+    messageId: uuidSchema,
+    /** The claims this extraction added. */
+    claimIds: z.array(uuidSchema),
+    /** Claims refused because their quote is not in the sender's own words. */
+    refusedCount: z.number().int().min(0),
+  }),
+);
