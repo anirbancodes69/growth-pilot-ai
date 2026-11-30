@@ -1,6 +1,6 @@
 # GrowthPilot AI — Security Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** authentication, RBAC, policy enforcement, worker isolation, the console and production container controls IMPLEMENTED (GP-1.08–1.24); later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
+**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** authentication, RBAC, policy enforcement, worker isolation, the console, production container controls (GP-1.08–1.24) and the pipeline controls of §10 (GP-2.17–2.19) IMPLEMENTED; later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
 
 Related: [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §2 · [INTEGRATIONS.md](INTEGRATIONS.md) §3 · [runbooks/security-incident.md](runbooks/security-incident.md)
 
@@ -71,6 +71,7 @@ change (FR-AUTH-3) and no MFA. Behind a reverse proxy set
 | View monitoring (own tenant) | ✓ | ✓ | ✓ | ✓ |
 | Create workflow runs / tasks, cancel, retry | ✓ | ✓ | ✓ | |
 | Review leads | ✓ | ✓ | ✓ | |
+| Create campaigns, import prospects and conversations, add suppressions | ✓ | ✓ | ✓ | |
 | Approve INTERNAL/EXTERNAL_COMMUNICATION approvals | ✓ | ✓ | ✓ | |
 | Approve FINANCIAL / CONTRACTUAL / IRREVERSIBLE / pricing exceptions | ✓ | | | |
 | Configure agents, budgets, autonomy (≤ L1) | ✓ | ✓ | | |
@@ -155,10 +156,21 @@ encryption), PII redaction in logs and traces, retention limits ([AGENT_MEMORY.m
 data-subject access/erasure procedures (Phase 6), processor agreements with providers. Data sent to
 the Claude API is limited to what the task needs.
 
+**Pipeline records (GP-2.17–2.19) — IMPLEMENTED**
+
+| Control | As built |
+|---|---|
+| Synthetic data | Retention and erasure are not built or decided (OD-013, D7). Imports are off in production unless `PIPELINE_IMPORT_ENABLED=true`; nothing technical stops real data in development |
+| Immutability | The application role cannot change or remove messages or suppression entries, nor create or verify evidence claims; the worker role cannot read any pipeline table yet |
+| Opt-out | Recognised by rules, without a model, in the transaction that stores an inbound message; suppresses the contact and the address. English only |
+| Suppression | Contact, address, or domain including subdomains; checked against the contact's and the company's domain. Entries are only added. Nothing can send yet, and the policy engine does not read the list until DI-4: it still treats every recipient as suppressed |
+| Leakage | Events carry identifiers only; audit entries carry no addresses or message text; message content is not logged, also when storing fails. Idempotency records keep an import's response, including the contact, for 24 h |
+| Access | Every member, including viewers, can read prospects and conversations |
+
 ## 11. Rate limiting, quotas, budgets
 
 API rate limits (§1 of [API_DESIGN.md](API_DESIGN.md); sign-in, registration and starting work
-IMPLEMENTED, in Redis, refusing requests while Redis is down), provider quotas ([INTEGRATIONS.md](INTEGRATIONS.md) §4),
+IMPLEMENTED, and importing pipeline records, GP-2.18; in Redis, refusing requests while Redis is down), provider quotas ([INTEGRATIONS.md](INTEGRATIONS.md) §4),
 agent and tenant budgets ([COST_MODEL.md](COST_MODEL.md) §5), outbound send caps per campaign/domain/day.
 
 ## 12. Audit logging
@@ -197,6 +209,30 @@ retries, platform-admin access. Execution history (steps, tool calls, policy dec
 | SEC-AC-11 | External pen test + remediation before tenant #2 | Report | 6 |
 
 ## 15. Review log
+
+### 2026-11-30 — GP-2.15 to GP-2.19 (platform seams, pipeline records, import, opt-out)
+
+Method: `/security-review-checklist` run by the same Claude Code session that wrote the code, with
+privilege, isolation and cross-tenant tests on the database and API. No new package from outside the
+repository (one new workspace package). **This is not an independent review.**
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| SR-34 | Medium | By inspection: the worker role could publish an event with no causing task or in a person's name, which a chain-starting subscription would answer (ADR-0022) | Fixed: migration `0020` (restrictive insert policy); tests |
+| SR-35 | Low | By inspection: a crafted pagination cursor, or an impossible message time, would have caused a server error | Fixed before release: cursor parts and message times are validated; tests |
+| SR-36 | Low | By inspection: half a surrogate pair in input would have been stored altered | Fixed: refused as input; test |
+| SR-37 | Medium | Contacts and messages cannot be erased and have no retention period (audit C15) | **Open: synthetic data only until OD-013 is decided and erasure is built** |
+| SR-38 | Medium | Opt-out rules miss other languages, wording they do not list, text below an unmarked quote and HTML bodies | Open: nothing can send yet. A model reads replies as a second check (GP-2.20) and a person approves every message (DI-4); review before real sending |
+| SR-39 | Low | The read-only database role can read contacts and message bodies (default privileges); nothing uses the role | Open: decide before real data |
+| SR-40 | Low | Creating campaigns and suppressions is not rate limited | Open: with the general API limits |
+
+Checked and found as intended: every new table has forced RLS, composite tenant keys and isolation
+fixtures; other tenants' records answer `404` and listings are empty; every new route declares a
+permission, and viewers cannot write; events, audit entries and logs carry no message text or
+addresses (test with a failing insert); opt-out patterns finish quickly on the longest message.
+
+Not reviewed: dependency source code, load and resource exhaustion, prompt injection (no model reads
+imported content yet), legal sufficiency of opt-out handling (OD-007), and any real host.
 
 ### 2026-11-30 — GP-1.22 to GP-1.24 (operator console, chaos tests, production hardening)
 

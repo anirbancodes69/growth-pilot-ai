@@ -5,7 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Changed
+- The MVP is now the growth pipeline, built evidence first; automated discovery follows it (ADR-0021, decisions D1–D8).
+- `system_diagnostic` 1.3.0: the entity types its task request accepts include `evidence_claim`.
+
 ### Added
+- GP-2.19: opt-outs are recognised by rules when an inbound message is stored and suppress the sender in the same transaction; `suppression_list` (add-only), `POST`/`GET /suppressions` and `CONTACT_SUPPRESSED`. English only. Nothing can send yet, and the policy engine does not read the list until sending is built.
+- GP-2.18: `@growthpilot/pipeline` and the API to create campaigns and to import prospects, conversations and messages, repeatably; `REPLY_RECEIVED` once per inbound message; the `pipeline:manage` permission; a per-tenant import limit; imports off in production unless `PIPELINE_IMPORT_ENABLED=true`.
+- GP-2.17: pipeline tables with forced row-level security (migrations `0018`, `0019`); messages and suppression entries cannot be changed by applications, and only an agent can create evidence claims.
+- GP-2.16: event subscriptions can start a chain from events no task caused; entity types can be added without new event versions; agents can register domain writes committed with their success (ADR-0022). The worker database role can publish only events caused by a task (migration `0020`).
+- Input containing half a surrogate pair is refused.
 - Growth pipeline plan (requirements and DI phases, documentation only) and the audit of the platform it builds on.
 - Security review fixes (GP-1.22 to 1.24): input nested beyond 64 levels is rejected instead of causing a server error, and the production console no longer forwards API requests.
 - GP-1.24: production images run on a distroless Node base (uid 65532, no shell), and `make scan-images` scans them for fixable high and critical vulnerabilities and secrets in CI (Trivy 0.76.2, offline scanning).

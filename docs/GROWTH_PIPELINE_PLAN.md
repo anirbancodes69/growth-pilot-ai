@@ -1,6 +1,6 @@
 # GrowthPilot AI — Growth Pipeline Plan (Autonomous Pipeline + Mom Test Intelligence)
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** DOCUMENTED — requirements recorded from the owner's brief; proposed design and decisions D1–D8 not yet accepted; nothing built · **Authoritative for:** growth pipeline requirements and the DI phase plan
+**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** D1–D8 accepted 2026-11-30; DI-0 done; DI-1 partly IMPLEMENTED (import and opt-out; no extraction, review or screen yet); later phases DOCUMENTED · **Authoritative for:** growth pipeline requirements and the DI phase plan
 
 Related: [audit](audits/2026-11-30-growth-pipeline-audit.md) · [PRD.md](PRD.md) · [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [TASKS.md](TASKS.md) · [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [DECISIONS.md](DECISIONS.md)
 
@@ -17,8 +17,8 @@ Before starting a DI phase:
 
 At the end of a phase, update this document if scope or order changed.
 
-The PRD and roadmap still describe the earlier sequence. Until DI-0 reconciles them, this plan does
-not override their scope.
+The MVP is this pipeline ([ADR-0021](decisions/0021-evidence-first-growth-pipeline.md)); its
+acceptance criteria are [PRD.md](PRD.md) §5.
 
 ## 2. Objective and boundaries
 
@@ -156,6 +156,16 @@ scenario arrive with the phase that creates the behaviour.
 | **DI-D** Automated discovery | GP-2.02, 2.03 and 2.06–2.09: provider, web-inspector, prospecting, audit, qualification | 2, 3 (automatic) | — | D4, OD-002, OD-009 | Verified facts distinct from inferences; injected web pages |
 | **DI-6** End-to-end validation | The whole lifecycle with mock prospects and conversations | All | Any still open | — | Successful campaign, plus all scenarios above together |
 
+**Tasks and progress** (status only in [TASKS.md](TASKS.md)):
+
+| Phase | Tasks | Findings addressed so far |
+|---|---|---|
+| DI-0 | GP-2.15 | C1 |
+| DI-1 | GP-2.16–2.22 | GP-2.16: C2–C5; GP-2.17: C13, C15 (partly: synthetic data only); GP-2.19: C9 (ingestion part; holding follow-ups comes with sending in DI-4). Still open: C6, C7, C16 |
+| DI-2 to DI-6, DI-D | Broken down when the previous phase is in review; DI-D is GP-2.01–2.12 | — |
+
+DI-D is not a condition of the MVP (D4, D8): it follows DI-4 and DI-6 does not wait for it.
+
 C19 (vulnerable production images) must be closed before any deployment. Real mail (provider adapter,
 credentials, sending domain; OD-003, OD-007) and live model runs (OD-005) are separate steps that need
 the owner's explicit approval.
@@ -164,21 +174,22 @@ The eleven required end-to-end scenarios are: successful campaign, negative repl
 demand, hypothetical interest, actual problem evidence, paid pilot commitment, opt-out, rejected
 approval, duplicate incoming message, worker retry and failed external integration.
 
-## 7. Open decisions
+## 7. Decisions
 
-None is answered yet. Record each answer here (with its date) and in [DECISIONS.md](DECISIONS.md);
-hard-to-reverse ones also get an ADR.
+Answered by the owner on 2026-11-30 by accepting the recommendations; also listed in
+[DECISIONS.md](DECISIONS.md). OD-005 (monthly budget), OD-013 (retention), OD-003, OD-007 and OD-011
+are still open.
 
-| ID | Question | Recommendation | Answer |
-|---|---|---|---|
-| D1 | Evidence first on imported data, or automated discovery first? | Evidence first | Open |
-| D2 | Extend the documented agents rather than add new ones? | Yes | Open |
-| D3 | First channel? | Fake and Mailpit adapters plus manual import; real provider with OD-003 | Open |
-| D4 | Where does automated discovery sit? | After DI-4, unless finding prospects is the larger bottleneck | Open |
-| D5 | How far may autopilot go at first? | Off by default; every message approved; later first messages only | Open |
-| D6 | Live Claude API trials, and the monthly limit (OD-005)? | After DI-1 passes with fakes and SR-18 and SR-29 are closed | Open |
-| D7 | Real conversations in DI-1, and retention (OD-013)? | Synthetic data until retention and deletion are decided | Open |
-| D8 | Does this replace the MVP definition (PRD §5)? | Yes, if outreach and replies now matter more than website audits | Open |
+| ID | Question | Answer (2026-11-30) |
+|---|---|---|
+| D1 | Evidence first on imported data, or automated discovery first? | Evidence first |
+| D2 | Extend the documented agents rather than add new ones? | Yes |
+| D3 | First channel? | Fake and Mailpit adapters plus manual import; real provider with OD-003 |
+| D4 | Where does automated discovery sit? | After DI-4 |
+| D5 | How far may autopilot go at first? | Off by default; every message approved; later, first messages only |
+| D6 | Live Claude API trials, and the monthly limit (OD-005)? | Not before DI-1 passes with fakes and SR-18 and SR-29 are closed; the limit is not set |
+| D7 | Real conversations in DI-1, and retention (OD-013)? | Synthetic data until retention and deletion are decided |
+| D8 | Does this replace the MVP definition (PRD §5)? | Yes |
 
 ## 8. Report at the end of the work
 

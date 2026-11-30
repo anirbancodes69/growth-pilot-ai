@@ -1,6 +1,6 @@
 # Production Agent: Website Audit (`website_audit`)
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Status:** DOCUMENTED · **Phase:** 2 (MVP)
+**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** DOCUMENTED · **Phase:** 2, after the MVP (DI-D)
 
 Common model: [../AGENT_ARCHITECTURE.md](../AGENT_ARCHITECTURE.md). Security: [../SECURITY.md](../SECURITY.md) §7–8, [ADR-0015](../decisions/0015-isolated-web-inspector.md).
 

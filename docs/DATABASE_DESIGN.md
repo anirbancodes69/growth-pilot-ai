@@ -1,6 +1,6 @@
 # GrowthPilot AI — Database Design
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** roles, migrations, isolation and tables §4.1–4.3 IMPLEMENTED (GP-1.06, 1.07, 1.11); business and integration tables DOCUMENTED · **Authoritative for:** tables, keys, constraints, indexes, tenant isolation, migrations, transactions
+**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** roles, migrations, isolation and tables §4.1–4.3 IMPLEMENTED (GP-1.06, 1.07, 1.11); pipeline tables of §4.4 IMPLEMENTED (GP-2.17); other business and integration tables DOCUMENTED · **Authoritative for:** tables, keys, constraints, indexes, tenant isolation, migrations, transactions
 
 Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [AGENT_MEMORY.md](AGENT_MEMORY.md) · [ADR-0004](decisions/0004-postgresql-system-of-record.md) · [ADR-0007](decisions/0007-tenant-isolation-rls.md) · [ADR-0011](decisions/0011-drizzle-orm-sql-migrations.md)
 
@@ -84,6 +84,8 @@ erDiagram
   campaigns ||--o{ campaign_leads : targets
   leads ||--o{ campaign_leads : "enrolled in"
   conversations ||--o{ messages : contains
+  messages ||--o{ evidence_claims : "quoted by"
+  tenants ||--o{ suppression_list : keeps
   contacts ||--o{ conversations : participates
   leads ||--o| deals : "converts to"
   deals ||--o{ proposals : has
@@ -163,26 +165,48 @@ go through `app.purge_dead_sessions()`. Purging other history waits for the peri
 
 The worker role may additionally expire an overdue approval (never approve or reject one), move a
 schedule on (never change it), and create unstarted tasks and unspent workflow runs in no person's
-name (migration `0012`).
+name (migration `0012`). It publishes only events that a task caused, from an agent or the platform
+(migration `0020`), so nothing it publishes can start a new chain of work
+([ADR-0022](decisions/0022-platform-seams-for-business-agents.md)).
 
 ### 4.4 Business (CRM) entities
 
+#### Growth pipeline — as built (GP-2.17)
+
+Owned by `@growthpilot/pipeline`. All have forced RLS and `UNIQUE(tenant_id, id)` where referred to.
+
+| Table | Key columns & constraints |
+|---|---|
+| `campaigns` | `id`, `tenant_id`, `name`, `objective NULL`, `created_by`. Segment, offer, limits, authorisation and hypotheses are added by DI-2 and DI-4 |
+| `companies` | `id`, `tenant_id`, `name`, `domain citext NULL` (lower case, without `www.`; not reduced to the registrable domain), `country_code`, `source jsonb`; unique domain per tenant where present. Industry, location and size arrive with discovery (GP-2.01) |
+| `contacts` | `id`, `tenant_id`, `company_id`, `full_name`, `role_title`, `email citext NULL`, `provenance jsonb`; unique email per tenant where present. “Do not contact” is a `suppression_list` entry, so that it cannot be unset |
+| `leads` | `id`, `tenant_id`, `company_id`, `stage`; one lead per company. A lead in stage `PROSPECT` is a prospect. Score, tier and review columns arrive with qualification |
+| `campaign_leads` | `PK(tenant_id, campaign_id, lead_id)` |
+| `conversations` | `id`, `tenant_id`, `lead_id`, `company_id`, `contact_id`, `campaign_id NULL`, `channel (EMAIL/CHAT/CALL/MEETING/OTHER)`, `external_thread_id`; unique per channel and thread. Foreign keys require the contact and the lead to share the company, and a campaign the lead is enrolled in |
+| `messages` | `id`, `tenant_id`, `conversation_id`, `channel` (the conversation’s), `direction`, `external_id`, `subject`, `body` (1–20 000 characters), `occurred_at`, `opt_out_rule NULL` (inbound only); unique per channel and `external_id`. Draft and send states arrive with DI-4 |
+| `suppression_list` | `PK(tenant_id, kind, value)`; `kind (EMAIL/DOMAIN/CONTACT)`, `reason (OPT_OUT/MANUAL)`, `source_message_id NULL`, `created_by NULL` |
+| `evidence_claims` | `id`, `tenant_id`, `conversation_id`, `message_id`, `type` (14 types, GROWTH_PIPELINE_PLAN §4.2), `quote`, `quote_start`/`quote_end` (characters, i.e. code points, from 0; their distance equals the quote’s length), `directness (STATED/INFERRED)`, `confidence_percent`, `explanation`, `verification (UNVERIFIED/HUMAN_CONFIRMED/HUMAN_REJECTED)`, `verified_by/at`, `execution_id`; unique per message, type and span. Prospect and campaign are the conversation’s. That the quote matches the message is verified by GP-2.20 |
+
+| Application role may not | Tables |
+|---|---|
+| Update or delete | all of the above (later tasks grant the columns they change) |
+| Insert | `evidence_claims` |
+
+The worker role has no grants on these tables yet (GP-2.20 adds what extraction needs). Records
+disappear only with their tenant: data-subject erasure and retention are not built (OD-013).
+
+#### Documented, not built
+
 | Table | Phase | Key columns & constraints |
 |---|---|---|
-| `companies` | 2 | `id`, `tenant_id`, `name`, `domain citext NULL` (normalised registrable domain), `website_url`, `industry`, `country_code`, `region`, `city`, `size_band`, `source jsonb`, `UNIQUE(tenant_id, domain)` (partial, where domain not null); `ix(tenant_id, industry, country_code)` |
-| `contacts` | 2 | `id`, `tenant_id`, `company_id`, `full_name`, `role_title`, `email citext NULL`, `phone NULL`, `is_generic_mailbox bool`, `provenance jsonb` (source URL, captured_at, lawful basis note), `do_not_contact bool`, `UNIQUE(tenant_id, email)` partial |
-| `leads` | 2 | `id`, `tenant_id`, `company_id`, `stage` (`PROSPECT, AUDITED, QUALIFIED, DISQUALIFIED, IN_REVIEW, CONTACTED, ENGAGED, OPPORTUNITY, WON, LOST, ARCHIVED`), `score`, `tier`, `owner_user_id`, `review_status (PENDING/ACCEPTED/REJECTED/OVERRIDDEN)`, `review_reason`, `UNIQUE(tenant_id, company_id)` — one lead per company per tenant |
 | `website_audits` | 2 | `id`, `tenant_id`, `company_id`, `task_id`, `url`, `status`, `overall_score`, `findings jsonb` (each finding: category, severity, title, recommendation, `evidenceIds[]`), `metrics jsonb`, `audited_at`, `agent_version_id` |
 | `lead_qualifications` | 2 | `id`, `tenant_id`, `lead_id`, `task_id`, `score`, `tier`, `decision (QUALIFIED/DISQUALIFIED/NEEDS_REVIEW)`, `components jsonb` (component, value, weight, confidence, `evidenceIds[]` — required unless value='unknown'), `scoring_config_version`, `agent_version_id` |
 | `evidence_items` | 2 | `id`, `tenant_id`, `workflow_run_id`, `kind (WEB_PAGE/API_RESULT/METRIC/DIRECTORY_RECORD/USER_INPUT)`, `source_url`, `captured_at`, `content_hash`, `excerpt text` (≤ 2 KB, sanitised), `metadata jsonb`, `storage_ref NULL` (object storage for large captures, Phase 3+) |
-| `suppression_list` | 3 | `tenant_id`, `value citext` (email or domain), `kind`, `reason`, `created_at`, `PK(tenant_id, value)`. Platform-wide suppression in `global_suppressions` (no tenant) |
-| `campaigns` | 3 | `id`, `tenant_id`, `name`, `status`, `channel`, `authorisation jsonb` (who authorised, scope, limits, expiry), `rules jsonb`, `learnings jsonb` |
-| `campaign_leads` | 3 | `tenant_id`, `campaign_id`, `lead_id`, `status`, `next_step_at`, `PK(tenant_id, campaign_id, lead_id)` |
-| `conversations` | 3 | `id`, `tenant_id`, `lead_id`, `contact_id`, `channel`, `external_thread_id`, `status`, `UNIQUE(tenant_id, channel, external_thread_id)` |
-| `messages` | 3 | `id`, `tenant_id`, `conversation_id NULL`, `campaign_id NULL`, `direction (OUTBOUND/INBOUND)`, `status (DRAFT/PENDING_APPROVAL/APPROVED/SCHEDULED/SENT/FAILED/RECEIVED)`, `subject`, `body_text`, `provider_message_id`, `classification jsonb` (inbound), `sent_at`, `received_at` |
 | `deals` | 4 | `id`, `tenant_id`, `lead_id`, `stage`, `value_micros`, `currency`, `closed_at`, `lost_reason` |
 | `proposals` | 4 | `id`, `tenant_id`, `deal_id`, `version`, `status (DRAFT/PENDING_APPROVAL/SENT/ACCEPTED/REJECTED)`, `content jsonb`, `total_micros`, `currency`, `pricing_policy_version` |
 | `activities` | 3 | Timeline entries per lead (notes, status changes, meetings) |
+
+Platform-wide suppression (`global_suppressions`, no tenant) is Phase 3.
 
 ### 4.5 Integrations, memory, knowledge
 

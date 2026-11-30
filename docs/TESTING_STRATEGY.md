@@ -1,6 +1,6 @@
 # GrowthPilot AI — Testing Strategy
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** test runner + CI IMPLEMENTED and VERIFIED (GP-1.05); suites grow with each task · **Authoritative for:** test levels, tooling, environments, agent evaluation, CI gates
+**Doc version:** 0.1.1 · **Last reviewed:** 2026-11-30 · **Status:** test runner + CI IMPLEMENTED and VERIFIED (GP-1.05); suites grow with each task · **Authoritative for:** test levels, tooling, environments, agent evaluation, CI gates
 
 Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) §4.2 · [SECURITY.md](SECURITY.md) §14 · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md) §5 · [ADR-0013](decisions/0013-testing-frameworks.md)
 
@@ -43,7 +43,9 @@ Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) §4.2 · [SECURITY.md]
 | Evidence enforcement | Output with claims lacking evidence IDs rejected; foreign-tenant evidence IDs rejected | 2 |
 | Prompt-injection corpus | Zero unauthorised tool calls / policy-escalation attempts succeed | 2 |
 | SSRF | web-inspector refuses private/metadata IPs, redirects to them, DNS rebinding | 2 |
-| MVP acceptance | Automated version of PRD §5 criteria | 2 |
+| Pipeline ingestion (IMPLEMENTED) | Repeated and concurrent imports store once and announce once; cross-tenant records are invisible; opt-out rules match requests and not problem descriptions or quoted footers | 2 |
+| Evidence quotes | A claim that does not quote its source message exactly is refused | 2 |
+| MVP acceptance | Automated version of PRD §5 criteria, including the eleven pipeline scenarios | 2 |
 
 ## 4. Fake LLM provider
 

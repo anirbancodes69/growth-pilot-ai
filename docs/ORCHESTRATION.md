@@ -1,6 +1,6 @@
 # GrowthPilot AI — Orchestration & Coordination
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** task dispatch, agent runtime, scheduler, event routing and task requests IMPLEMENTED (GP-1.14–1.18) · **Authoritative for:** task dispatch, event routing, collaboration rules, idempotency, loop prevention, budgets, Temporal evaluation
+**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** task dispatch, agent runtime, scheduler, event routing and task requests IMPLEMENTED (GP-1.14–1.18) · **Authoritative for:** task dispatch, event routing, collaboration rules, idempotency, loop prevention, budgets, Temporal evaluation
 
 Related: [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md) · [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [ADR-0005](decisions/0005-bullmq-for-mvp-temporal-deferred.md) · [ADR-0006](decisions/0006-transactional-outbox.md)
 
@@ -86,7 +86,7 @@ agents. Implemented: `DIAGNOSTIC_COMPLETED` → `system_diagnostic`. Planned:
 | `WEBSITE_AUDIT_COMPLETED` | `lead_qualification` | — | 2 |
 | `PROSPECT_DISCOVERED` (no website) | `lead_qualification` | run config `qualifyWithoutAudit=true` | 2 |
 | `LEAD_QUALIFIED` | `outreach` | campaign attached to run AND lead meets campaign threshold | 3 |
-| `REPLY_RECEIVED` | `engagement` | — | 3 |
+| `REPLY_RECEIVED` | `engagement` | Starts a new chain for each message | 2 (GP-2.20) |
 | `MEETING_REQUESTED` / interest signal | `proposal` | operator confirms opportunity | 4 |
 | `DEAL_WON` / `DEAL_LOST` / `CAMPAIGN_ANALYSED` triggers | `growth_analyst` | scheduled + on deal close | 4 |
 
@@ -97,15 +97,26 @@ marks it, so delivery is at least once. The router in `agent-runtime` handles ea
 own transaction:
 
 1. lock `(event, consumer)`; skip if already processed or given up;
-2. apply the subscription's mapping, and the guards in §5–6;
+2. apply the subscription's mapping; check that the event is one it answers (below); apply the
+   guards in §5–6;
 3. create the task with `dedupe_key = <consumer>:<entity_id>:v<event schema major>` and record the
    consumption, together; dispatch after commit.
 
 A temporary failure is retried with exponential backoff, up to 10 deliveries; a failure that cannot
 succeed is recorded as `FAILED` at once. One subscription failing does not hold back the others. When
-every subscription is settled the router marks the event (`consumer = 'router'`). Only events caused
-by a task create tasks, as follow-ups of it. A follow-up that arrives after its workflow run finished
-reopens the run; a cancelled run stays closed.
+every subscription is settled the router marks the event (`consumer = 'router'`). A follow-up
+that arrives after its workflow run finished reopens the run; a cancelled run stays closed.
+
+**Which events a subscription answers** ([ADR-0022](decisions/0022-platform-seams-for-business-agents.md), GP-2.16):
+
+| `chain` | Answers | Creates | Guards |
+|---|---|---|---|
+| `continue` (default) | Events a task caused (`causationId` set), whoever produced them | A follow-up of that task | §6 |
+| `start` | Events no task caused, from a person, an integration or the platform | A root task, `created_by_kind = system` | Enabled agent and dedupe key; import limits and budgets bound the volume. A disabled agent is recorded as a policy refusal |
+
+An agent's own events always carry the causing task, and the database lets a worker publish only such
+events, so an agent cannot start a chain. Keyed by message, each inbound message gets its own chain,
+and repeating a delivery creates nothing.
 
 ## 5. Controlled collaboration
 
