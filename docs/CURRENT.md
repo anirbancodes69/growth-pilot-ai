@@ -1,13 +1,13 @@
 # GrowthPilot AI — Current Development State
 
-**Last updated:** 2026-11-30 · **Current phase:** Phase 2 (Growth Pipeline, MVP) — in progress; GP-2.15 to GP-2.19 in review
+**Last updated:** 2026-12-01 · **Current phase:** Phase 2 (Growth Pipeline, MVP) — in progress; GP-2.15 to GP-2.19 in review
 
 ## Where we are
 
 Phase 1 is complete and merged into `develop`. On 2026-11-30 the owner accepted the growth pipeline
 decisions D1–D8: the MVP is now that pipeline, evidence first
 ([ADR-0021](decisions/0021-evidence-first-growth-pipeline.md)). DI-0 and the first part of DI-1 are
-implemented on `feature/GP-2.15-2.19-evidence-foundation`: **prospects and conversations can be
+implemented on `feature/GP-2.15-2.19-evidence-foundation` (PR #14 into `develop`, awaiting review): **prospects and conversations can be
 imported, and opt-outs are recorded. No agent reads them yet, and nothing can send a message.**
 
 ## What exists
@@ -27,8 +27,8 @@ imported, and opt-outs are recorded. No agent reads them yet, and nothing can se
 | Tracing | Optional (`make observability`); hand-written spans only |
 | Database | Identity, execution and pipeline tables with forced row-level security. Evidence claims have a table and no writer. Pipeline records **cannot be deleted** (synthetic data only) |
 | Production | Compose draft with TLS proxy, verified locally (`make prod-smoke`); **nothing deployed**; third-party images need updating first (SR-31) |
-| Tests | Local, 2026-11-30, uncommitted tree: `make test` (1201), `make lint`, `make typecheck`, `make contracts-check`, `make config`, `make compose-lint`, `make images`, `make test-e2e` (9), `make prod-smoke` and `make test-chaos` passed; `make up` upgraded an existing development database to migration `0020`. Not run: a fresh clone, `make scan-images`, `make secrets-scan` |
-| CI | Passed on `develop` after PRs #11 and #13. Not yet run for this branch |
+| Tests | Local, 2026-11-30: from a fresh clone of `6d2035f`, `make lint`, `make typecheck` and `make test` (1201) passed; `make secrets-scan` passed. With the same content before committing: `make contracts-check`, `make config`, `make compose-lint`, `make images`, `make test-e2e` (9), `make prod-smoke` and `make test-chaos` passed, and `make up` upgraded an existing development database to migration `0020`. Not run: `make scan-images` |
+| CI | Passed on `develop` after PRs #11 and #13. For this branch, see the checks on PR #14 |
 
 ## Next
 
@@ -52,4 +52,4 @@ Open security findings are listed in [SECURITY.md](SECURITY.md) §15.
 ## Branch state
 
 - `develop` (`a4c1d10`) contains Phase 0, Phase 1 and the growth pipeline plan.
-- `feature/GP-2.15-2.19-evidence-foundation`: changes not yet committed.
+- `feature/GP-2.15-2.19-evidence-foundation`: pushed; PR #14 open.
