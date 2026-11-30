@@ -5,4 +5,5 @@ export const appSchema = pgSchema('app');
 
 export * from './execution.js';
 export * from './identity.js';
+export * from './pipeline.js';
 export * from './registry.js';
