@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { baseEnvSchema, EnvValidationError, loadEnv, port, postgresUrl, redisUrl } from './env.js';
@@ -68,5 +72,54 @@ describe('loadEnv', () => {
   it('reports whole-object refinements', () => {
     const refined = z.object({}).refine(() => false, { error: 'nope' });
     expect(() => loadEnv(refined, {})).toThrow(/\(environment\)/);
+  });
+});
+
+describe('secret files', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'env-'));
+  const file = (name: string, content: string) => {
+    const path = join(directory, name);
+    writeFileSync(path, content);
+    return path;
+  };
+  afterAll(() => {
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const { DATABASE_URL, ...rest } = valid;
+
+  it('reads a credential from the named file, without its final newline', () => {
+    const source = { ...rest, DATABASE_URL_FILE: file('url', `${DATABASE_URL}\n`) };
+    expect(loadEnv(schema, source).DATABASE_URL).toBe(DATABASE_URL);
+  });
+
+  it('refuses a value given both ways', () => {
+    const error = failure({ ...valid, DATABASE_URL_FILE: file('both', DATABASE_URL) });
+    expect(error.variables).toEqual(['DATABASE_URL_FILE']);
+    expect(error.message).toContain('together with DATABASE_URL');
+    expect(error.message).not.toContain('pw@');
+  });
+
+  it('reports a file that cannot be read', () => {
+    const error = failure({ ...rest, DATABASE_URL_FILE: join(directory, 'missing') });
+    expect(error.message).toContain('ENOENT');
+    expect(error.variables).toEqual(['DATABASE_URL_FILE']);
+  });
+
+  it('treats an empty file as unset', () => {
+    const error = failure({ ...rest, DATABASE_URL_FILE: file('empty', '\n') });
+    expect(error.message).toContain('DATABASE_URL: is required but not set');
+  });
+
+  it('never shows the content of a file with an invalid value', () => {
+    const error = failure({ ...rest, DATABASE_URL_FILE: file('bad', 'mysql://u:hunter2@db/x') });
+    expect(error.message).toContain('DATABASE_URL');
+    expect(error.message).not.toContain('hunter2');
+  });
+
+  it('leaves other variables ending in _FILE alone', () => {
+    const paths = schema.extend({ HEARTBEAT_FILE: z.string() });
+    const source = { ...valid, HEARTBEAT_FILE: '/nowhere/heartbeat', PORT_FILE: '/nowhere' };
+    expect(loadEnv(paths, source).HEARTBEAT_FILE).toBe('/nowhere/heartbeat');
   });
 });
