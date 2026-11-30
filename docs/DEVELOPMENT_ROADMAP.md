@@ -1,6 +1,6 @@
 # GrowthPilot AI — Development Roadmap
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-28 · **Authoritative for:** phases, objectives, dependencies, acceptance & exit criteria, risks
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Authoritative for:** phases, objectives, dependencies, acceptance & exit criteria, risks
 
 Related: [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md) · [TASKS.md](TASKS.md) · [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) · [PRD.md](PRD.md) §5
 
@@ -31,7 +31,10 @@ flowchart LR
 | Risks | Over-specification before feedback → mitigated by reversible ADRs and open decisions |
 | Exit criteria | Owner reviews foundation and resolves OD-001 — done 2026-11-28 (ADR-0016) |
 
-## Phase 1 — Core Platform
+## Phase 1 — Core Platform (implemented, awaiting review)
+
+Exit criteria demonstrated locally on 2026-11-30, except CI for the last tasks; evidence in
+[PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 | Aspect | Content |
 |---|---|

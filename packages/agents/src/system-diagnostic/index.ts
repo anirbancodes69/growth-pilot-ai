@@ -21,6 +21,8 @@ const input = z.strictObject({
    * attempt after one step, `always` fails every attempt, `refuse` declines.
    */
   fail: z.enum(['none', 'once', 'always', 'refuse']).default('none'),
+  /** Times the flaky tool fails before it works, to test that failures are survived. */
+  toolFailures: z.number().int().min(0).max(3).default(0),
   /** Also request an action that always needs human approval. */
   requestApproval: z.boolean().default(false),
   /** Length of a chain of further tasks created by publishing events. */
@@ -64,6 +66,26 @@ export const echoTool = defineTool({
   },
 });
 
+/**
+ * A dependency that recovers: fails the first `failures` calls, then works. The
+ * caller states which call this is, so the behaviour survives a restart.
+ */
+export const flakyTool = defineTool({
+  key: 'diagnostic.flaky',
+  description:
+    'Fails the stated number of times and then succeeds. Pass the call number, starting at 1.',
+  input: z.strictObject({
+    call: z.number().int().min(1).max(10),
+    failures: z.number().int().min(0).max(3),
+  }),
+  output: z.object({ succeededOnCall: z.number().int() }),
+  actionClass: 'INTERNAL_READ',
+  execute: ({ call, failures }) =>
+    call > failures
+      ? Promise.resolve({ succeededOnCall: call })
+      : Promise.reject(new ExternalServiceError('Simulated tool outage')),
+});
+
 /** Exercises the approval path: the policy engine never allows FINANCIAL actions unattended. */
 export const simulatePaymentTool = defineTool({
   key: 'diagnostic.simulate_payment',
@@ -82,20 +104,20 @@ const calls = (turns: readonly Turn[], name: string) =>
 export const systemDiagnosticAgent = defineAgent<DiagnosticInput, DiagnosticOutput>({
   key: 'system_diagnostic',
   type: 'system',
-  version: '1.1.0',
+  version: '1.2.0',
   name: 'System diagnostic',
   description: 'Checks that tasks run, pause, recover and report correctly. Does no business work.',
   objectives: ['Verify the agent platform end to end'],
-  instructions: loadPrompt(new URL('../../prompts/system_diagnostic/v2.md', import.meta.url)),
+  instructions: loadPrompt(new URL('../../prompts/system_diagnostic/v3.md', import.meta.url)),
   capabilities: ['diagnostics'],
   input,
   output,
-  tools: [echoTool, simulatePaymentTool, requestTaskTool],
+  tools: [echoTool, flakyTool, simulatePaymentTool, requestTaskTool],
   memory: { read: ['task'], write: [] },
   emits: [diagnosticCompletedV1.eventType],
   mayRequest: ['system_diagnostic'],
   model: { tier: 'fast', effort: 'low', maxTokensPerTurn: 2_000 },
-  limits: { maxTurns: 12, maxToolCalls: 10, timeoutMs: 5 * 60_000, maxCostMicros: 500_000 },
+  limits: { maxTurns: 16, maxToolCalls: 15, timeoutMs: 5 * 60_000, maxCostMicros: 500_000 },
   retry: { maxAttempts: 3, baseDelayMs: 1_000 },
   concurrency: { perTenant: 4, global: 8 },
   publishes: (input, _output, { taskId }) =>
@@ -125,6 +147,17 @@ export const systemDiagnosticAgent = defineAgent<DiagnosticInput, DiagnosticOutp
           {
             name: toolName(echoTool.key),
             input: { text: `${options.message} (${String(done + 1)})`, delayMs: options.delayMs },
+          },
+        ],
+      };
+    }
+    const flakyCalls = calls(request.turns, toolName(flakyTool.key)).length;
+    if (options.toolFailures > 0 && flakyCalls <= options.toolFailures) {
+      return {
+        toolCalls: [
+          {
+            name: toolName(flakyTool.key),
+            input: { call: flakyCalls + 1, failures: options.toolFailures },
           },
         ],
       };

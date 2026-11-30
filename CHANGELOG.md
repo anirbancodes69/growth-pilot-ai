@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ## [Unreleased]
 
 ### Added
+- Security review fixes (GP-1.22 to 1.24): input nested beyond 64 levels is rejected instead of causing a server error, and the production console no longer forwards API requests.
+- GP-1.24: production images run on a distroless Node base (uid 65532, no shell), and `make scan-images` scans them for fixable high and critical vulnerabilities and secrets in CI (Trivy 0.76.2, offline scanning).
+- GP-1.24: `docker-compose.prod.yml` with a Caddy TLS proxy (HSTS), production images only, read-only non-root containers with limits, secret files, a Redis password and isolated networks; `make compose-lint`, `make prod-up` and `make prod-smoke`.
+- GP-1.24: a per-tenant limit on starting tasks, runs and retries; the diagnostic agent is off for people in production unless `DIAGNOSTIC_AGENTS_ENABLED=true`; the NUL character is refused as input; session cookies carry the `__Host-` prefix over HTTPS (existing sessions end).
+- GP-1.23: `system_diagnostic` 1.2.0 with a flaky tool (`toolFailures`), chaos tests that kill the worker, wipe and restart Redis and restart the application containers of the production images (`make test-chaos`), and a nightly workflow that runs them.
+- GP-1.22: operator console — sign-in and workspace creation, diagnostic runs with their task graph, tasks and executions (steps, tool calls, policy decisions, tokens, cost), approvals inbox, dead letters, agent settings and health; `GET /executions/{id}` and `/steps`; task responses carry parent, depth and last error; per-request Content-Security-Policy and a same-origin API proxy.
 - Security review fix (GP-1.17 to 1.21): a task chain outside any workflow run holds at most 100 tasks.
 - GP-1.21: one trace per workflow run across API, queues, events and follow-ups (`make observability` for a local collector and Jaeger), trace IDs in logs and executions, `GET /monitoring/agents` and `/monitoring/queues` with alerts, and automatic pause of an agent whose executions mostly fail, resumable only by a person.
 - GP-1.20: price book with provenance, reservation of every model call against execution, run, agent-day and tenant-month budgets, per-attempt usage records (including refusal fallbacks), `BUDGET_THRESHOLD_REACHED` events and `GET /usage`.

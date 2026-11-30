@@ -179,21 +179,21 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** OBSERVABILITY.
 
 ### GP-1.22 — Operator web UI (Phase 1 scope)
-- **Status:** READY · **Depends on:** GP-1.03, GP-1.09, GP-1.13, GP-1.14, GP-1.19, GP-1.21
+- **Status:** COMPLETED · **Depends on:** GP-1.03, GP-1.09, GP-1.13, GP-1.14, GP-1.19, GP-1.21
 - **Scope:** login/register, tenant creation, agents list/config, workflow runs + task graph, execution detail (steps, tool calls, policy decisions, tokens, cost), approvals inbox, dead-letter view, agent health dashboard.
 - **Acceptance:** MVP criteria 10 & 14 for diagnostic runs.
 - **Tests:** Playwright journeys.
 - **Docs:** README screenshots optional; API_DESIGN if endpoints changed.
 
 ### GP-1.23 — Diagnostic agent and Phase 1 end-to-end
-- **Status:** NOT_STARTED · **Depends on:** GP-1.16–GP-1.22
+- **Status:** IN_REVIEW (acceptance demonstrated locally; “green in CI” awaits the pull request) · **Depends on:** GP-1.16–GP-1.22
 - **Scope:** extend the `system_diagnostic` agent (basic version with an approval-requiring tool delivered in GP-1.13; add a flaky tool); e2e + chaos tests (kill runtime, restart Redis).
 - **Acceptance:** Phase 1 exit criteria (DEVELOPMENT_ROADMAP).
 - **Tests:** e2e + recovery suite in `make test` (chaos nightly).
 - **Docs:** CURRENT, PROJECT_STATUS, CHANGELOG.
 
 ### GP-1.24 — Production image hardening and prod Compose draft
-- **Status:** READY · **Depends on:** GP-1.02, GP-1.03
+- **Status:** COMPLETED · **Depends on:** GP-1.02, GP-1.03
 - **Scope:** task-creation rate limit (SR-13), restrict `system_diagnostic` in production (SR-14), reject NUL characters at the API (SR-17); HSTS at the proxy and `__Host-` cookie prefix (SECURITY §15); pinned digests, read-only rootfs, resource limits, Redis auth, `docker-compose.prod.yml` (no mounts, internal backend network, secrets files, log driver), image scan in CI.
 - **Acceptance:** prod Compose starts locally with production images; SEC-AC-8/9.
 - **Tests:** compose lint script; image scan; non-root/read-only checks.

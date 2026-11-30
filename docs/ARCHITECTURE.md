@@ -1,6 +1,6 @@
 # GrowthPilot AI — System Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** core platform partly IMPLEMENTED (see CURRENT.md) · **Authoritative for:** components, boundaries, tech stack, cross-cutting design
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** core platform partly IMPLEMENTED (see CURRENT.md) · **Authoritative for:** components, boundaries, tech stack, cross-cutting design
 
 Related: [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md) · [ORCHESTRATION.md](ORCHESTRATION.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [SECURITY.md](SECURITY.md) · [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) · [DECISIONS.md](DECISIONS.md)
 
@@ -72,7 +72,7 @@ The control plane is a set of modules, not a separate service:
 |---|---|---|
 | Language | TypeScript 6.0 (strict) on Node.js 26 LTS everywhere | One language across UI, API, agents, contracts ([0003](decisions/0003-typescript-monorepo-stack.md), versions [0017](decisions/0017-toolchain-versions.md)) |
 | Monorepo | pnpm workspaces + Turborepo | Fast, strict dependency isolation, cached task graph ([0003](decisions/0003-typescript-monorepo-stack.md)) |
-| Frontend | Next.js (App Router) + React + Tailwind CSS | Preferred stack; SSR for auth-gated pages |
+| Frontend | Next.js (App Router) + React + Tailwind CSS | Preferred stack. The console loads data in the browser through a same-origin proxy to the API ([API_DESIGN.md](API_DESIGN.md) §2); the web process holds no credentials and has no database access |
 | Backend | NestJS (REST) | DI, modules, guards/interceptors match control-plane needs |
 | Schemas | Zod (single schema language) | Shared runtime validation for API, events, agent I/O, LLM structured output ([0012](decisions/0012-zod-schema-language.md)) |
 | Database | PostgreSQL 17 + pgvector | System of record + semantic memory in one store ([0004](decisions/0004-postgresql-system-of-record.md)) |

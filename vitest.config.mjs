@@ -5,7 +5,11 @@
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
 
-const unitInclude = ['{packages,apps,services}/*/src/**/*.test.{ts,tsx}'];
+const unitInclude = [
+  '{packages,apps,services}/*/src/**/*.test.{ts,tsx}',
+  // Rules the Compose files are linted against.
+  'tests/compose/**/*.test.ts',
+];
 
 export default defineConfig({
   // SWC emits the decorator metadata NestJS dependency injection relies on.

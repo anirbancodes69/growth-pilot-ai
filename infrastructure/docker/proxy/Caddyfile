@@ -1,0 +1,65 @@
+# The only published service of the production stack: terminates TLS, adds HSTS
+# and routes the API and the console on one origin (docs/DEPLOYMENT.md §2).
+#
+# SITE_ADDRESS   host name the certificate is for (localhost gets a local CA)
+# PUBLIC_ORIGIN  the origin browsers use, e.g. https://app.example.com
+# HSTS_MAX_AGE   seconds; 0 tells browsers to forget an earlier policy
+{
+	admin off
+	persist_config off
+	# Unprivileged ports; Compose publishes them as 80 and 443.
+	http_port 8080
+	https_port 8443
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_header 10s
+			read_body 30s
+			idle 2m
+		}
+	}
+}
+
+# The container's health check. Bound to the loopback address inside it.
+:8081 {
+	bind 127.0.0.1
+	respond "ok" 200
+}
+
+http://{$SITE_ADDRESS} {
+	redir {$PUBLIC_ORIGIN}{uri} permanent
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:31536000}"
+		X-Content-Type-Options nosniff
+		-Server
+		-Via
+	}
+	# The API's own limit on bodies; nothing else accepts any.
+	request_body {
+		max_size 100KB
+	}
+	# The API sees the client's address: a forwarded-for header sent by the
+	# client is discarded (TRUST_PROXY_HOPS=1).
+	handle /api/v1/* {
+		reverse_proxy api:3001
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+	# Headers carry session cookies and CSRF tokens, so none are logged.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+}

@@ -175,6 +175,28 @@ describe('running a task', () => {
     expect(decisions).toEqual([{ decision: 'ALLOW' }, { decision: 'ALLOW' }]);
   });
 
+  it('survives a flaky tool: each failure is recorded and the work completes', async () => {
+    await start();
+    const { taskId } = await createRun({ message: 'flaky', toolFailures: 2 });
+    const done = await waitForStatus(taskId, 'SUCCEEDED');
+
+    // The model saw the failures and carried on; the task was not retried.
+    expect(done.executions.map((execution) => execution.status)).toEqual(['SUCCEEDED']);
+    expect(done.output).toEqual({ echoed: ['flaky (1)'], completed: true });
+    const calls = await rows(
+      `select c.status, d.decision from tool_calls c
+         join policy_decisions d on d.id = c.policy_decision_id
+         join agent_executions e on e.id = c.execution_id
+        where e.task_id = $1 and c.tool_key = 'diagnostic.flaky' order by c.id`,
+      [taskId],
+    );
+    expect(calls).toEqual([
+      { status: 'FAILED', decision: 'ALLOW' },
+      { status: 'FAILED', decision: 'ALLOW' },
+      { status: 'SUCCEEDED', decision: 'ALLOW' },
+    ]);
+  });
+
   it('runs a task that was queued before any worker started', async () => {
     const { taskId } = await createRun({ message: 'early' });
     await start();

@@ -8,7 +8,7 @@ import {
 } from '@growthpilot/shared';
 
 import { AuthService } from '../auth/auth.service.js';
-import { CSRF_HEADER, readCookie, SESSION_COOKIE } from '../auth/cookies.js';
+import { cookieNames, CSRF_HEADER, readCookie } from '../auth/cookies.js';
 import type { AuthSettings } from '../auth/settings.js';
 import { csrfTokenFor, safeEqual } from '../auth/tokens.js';
 import { TenantAccessService } from '../tenants/tenant-access.service.js';
@@ -55,7 +55,7 @@ export class SecurityGuard implements CanActivate {
     if (changesState) this.checkSource(request);
     if (access.kind === 'public') return true;
 
-    const token = readCookie(request.header('cookie'), SESSION_COOKIE);
+    const token = readCookie(request.header('cookie'), cookieNames(this.settings).session);
     const principal = token ? await this.auth.authenticate(token) : undefined;
     if (!principal) throw new UnauthenticatedError('Sign in to continue');
 

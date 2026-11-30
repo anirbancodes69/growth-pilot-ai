@@ -1,7 +1,9 @@
 {
   "extends": "@growthpilot/config/tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    // Scripts that plain Node runs import each other by file name.
+    "allowImportingTsExtensions": true
   },
-  "include": ["integration", "contract", "e2e", "playwright.config.ts"]
+  "include": ["integration", "contract", "e2e", "chaos", "compose", "playwright.config.ts"]
 }

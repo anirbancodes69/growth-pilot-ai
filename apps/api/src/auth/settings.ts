@@ -12,6 +12,8 @@ export interface AuthSettings {
     readonly freeLoginAttempts: number;
     readonly firstLockSeconds: number;
     readonly maxLockSeconds: number;
+    /** How often one tenant may start work: tasks, workflow runs and manual retries. */
+    readonly runStartsPerTenant: { readonly perMinute: number; readonly perDay: number };
   };
   /** Namespace for rate-limit keys in Redis. */
   readonly redisKeyPrefix: string;
@@ -24,4 +26,5 @@ export const DEFAULT_LIMITS: AuthSettings['limits'] = {
   firstLockSeconds: 30,
   // Capped so that an attacker cannot lock a victim out for long.
   maxLockSeconds: 15 * 60,
+  runStartsPerTenant: { perMinute: 30, perDay: 1_000 },
 };

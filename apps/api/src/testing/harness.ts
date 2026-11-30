@@ -19,6 +19,9 @@ import { createApp } from '../create-app.js';
 
 export const ORIGIN = 'http://app.test';
 export const PASSWORD = 'correct horse battery staple';
+/** The harness uses Secure cookies, as production does. */
+export const SESSION = '__Host-gp_session';
+export const CSRF = '__Host-gp_csrf';
 
 export interface Owner extends SignedIn {
   readonly tenantId: string;
@@ -78,7 +81,10 @@ export function cookiesFrom(headers: Record<string, unknown>): Record<string, st
 
 export async function startHarness(
   overrides: Partial<AuthSettings> = {},
-  { onLog }: { onLog?: (line: string) => void } = {},
+  {
+    onLog,
+    systemAgentsEnabled = true,
+  }: { onLog?: (line: string) => void; systemAgentsEnabled?: boolean } = {},
 ): Promise<Harness> {
   const env = testStackEnv();
   const testDatabase = await createTestDatabase(env.TEST_DATABASE_ADMIN_URL);
@@ -100,6 +106,7 @@ export async function startHarness(
       ...DEFAULT_LIMITS,
       loginPerIp: { max: 10_000, windowSeconds: 60 },
       registerPerIp: { max: 10_000, windowSeconds: 60 },
+      runStartsPerTenant: { perMinute: 10_000, perDay: 100_000 },
     },
     redisKeyPrefix: keyPrefix,
     ...overrides,
@@ -125,6 +132,7 @@ export async function startHarness(
     clock: clock.now,
     agents: AGENTS,
     taskQueue,
+    systemAgentsEnabled,
   });
   await app.init();
 
@@ -160,7 +168,7 @@ export async function startHarness(
       const body = response.body as { tenant: { id: string }; csrfToken: string };
       return {
         ...user,
-        cookie: `gp_session=${cookies['gp_session'] ?? ''}`,
+        cookie: `${SESSION}=${cookies[SESSION] ?? ''}`,
         csrf: body.csrfToken,
         tenantId: body.tenant.id,
       };
@@ -194,7 +202,7 @@ export async function startHarness(
       return {
         userId: body.user.id,
         email: account.email,
-        cookie: `gp_session=${cookies['gp_session'] ?? ''}; gp_csrf=${cookies['gp_csrf'] ?? ''}`,
+        cookie: `${SESSION}=${cookies[SESSION] ?? ''}; ${CSRF}=${cookies[CSRF] ?? ''}`,
         csrf: body.csrfToken,
       };
     },

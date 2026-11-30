@@ -312,6 +312,9 @@ importers:
       '@growthpilot/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@growthpilot/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       next:
         specifier: 16.4.6
         version: 16.4.6(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

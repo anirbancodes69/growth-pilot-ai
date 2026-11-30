@@ -1,6 +1,6 @@
 # GrowthPilot AI — Security Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** authentication, RBAC, policy enforcement and worker isolation IMPLEMENTED (GP-1.08–1.16); later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** authentication, RBAC, policy enforcement, worker isolation, the console and production container controls IMPLEMENTED (GP-1.08–1.24); later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
 
 Related: [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §2 · [INTEGRATIONS.md](INTEGRATIONS.md) §3 · [runbooks/security-incident.md](runbooks/security-incident.md)
 
@@ -39,7 +39,7 @@ Decision: first-party sessions ([ADR-0016](decisions/0016-first-party-session-au
 |---|---|
 | Passwords | argon2id (Node built-in), 19 MiB / 2 passes / 1 lane, per-password salt, rehashed on sign-in when parameters change; 12–128 characters |
 | Sessions | 256-bit random token, only its SHA-256 stored; idle timeout 12 h, absolute 14 days (configurable); previous session revoked on sign-in; revoked on sign-out |
-| Cookies | `gp_session` `HttpOnly; Secure; SameSite=Lax; Path=/`; `gp_csrf` readable by the web app. `Secure` can be disabled only outside production |
+| Cookies | `__Host-gp_session` `HttpOnly; Secure; SameSite=Lax; Path=/`, no `Domain`; `__Host-gp_csrf` readable by the web app. `Secure` can be disabled only outside production, and then the names lose the prefix; only the current mode’s name is read |
 | CSRF | State-changing requests: `Origin` must be in `APP_ORIGINS` when present, `Sec-Fetch-Site: cross-site` refused, bodies must be JSON; authenticated ones also need `X-CSRF-Token`, **derived from the session token** (so a planted cookie is useless) |
 | Rate limits | Per address: 30 sign-ins / 15 min, 10 registrations / hour. Per account: 5 free failures, then one attempt per delay, doubling from 30 s to a 15 min cap; parallel attempts cannot bypass it. Redis keys are hashed; **fails closed** if Redis is down |
 | Enumeration | Identical response and comparable work for unknown account, wrong password and disabled user |
@@ -49,8 +49,18 @@ Decision: first-party sessions ([ADR-0016](decisions/0016-first-party-session-au
 
 Known limits, to close before tenant #2: registration reveals whether an email is taken (no email
 verification yet); an attacker can delay a victim's sign-in by up to the cap; no password reset or
-change (FR-AUTH-3) and no MFA; consider the `__Host-` cookie prefix. Behind a reverse proxy set
+change (FR-AUTH-3) and no MFA. Behind a reverse proxy set
 `TRUST_PROXY_HOPS`, otherwise all callers share one address limit.
+
+### Operator console (GP-1.22) — IMPLEMENTED
+
+| Control | As built |
+|---|---|
+| Origin | The browser talks only to the console’s origin; `/api/v1/*` is forwarded to the API with an allow-list of headers. Client addresses are not forwarded, so a browser cannot choose its rate-limit bucket. Behind a reverse proxy, `/api/v1` goes to the API directly |
+| Content-Security-Policy | Per-request nonce with `strict-dynamic`; no other origins, framing or plugins; `unsafe-eval` only under the development server. Styles still allow `unsafe-inline` |
+| Untrusted text | Model output, tool results and task input are rendered as text only (no raw HTML); a browser test submits markup and checks that none appears |
+| Credentials | No token in browser storage or URLs; the sign-in form posts and is disabled until scripts run |
+| Authorisation | Buttons a role may not use are hidden for convenience only; the API enforces every permission |
 
 ## 4. Authorisation (RBAC)
 
@@ -94,6 +104,10 @@ tenant-specific; job payloads contain IDs only. Object storage (Phase 3+) uses p
 | DB/Redis passwords, session secret | `.env` (git-ignored) with local-only defaults | AWS Secrets Manager / SSM Parameter Store → injected as env or Docker secrets files at deploy |
 | Claude & provider API keys | `.env`, empty by default | Secrets Manager; separate keys per environment; spend limits set at provider where available |
 | Tenant OAuth tokens | Encrypted in DB with dev master key | Envelope encryption: AES-256-GCM data keys wrapped by AWS KMS |
+
+**Production draft (GP-1.24):** database and Redis URLs and the model key reach containers as Docker
+secret files (`<NAME>_FILE`); `make prod-smoke` checks that none appears in container configuration
+or logs. The source of those files (a secret store) is set up with the deployment.
 
 Rules: never in Git, images, logs, events, prompts or error messages; pino redaction paths for
 known secret fields; secret scanning in CI (gitleaks) and pre-commit guidance; rotation runbook
@@ -143,7 +157,8 @@ the Claude API is limited to what the task needs.
 
 ## 11. Rate limiting, quotas, budgets
 
-API rate limits (§1 of [API_DESIGN.md](API_DESIGN.md)), provider quotas ([INTEGRATIONS.md](INTEGRATIONS.md) §4),
+API rate limits (§1 of [API_DESIGN.md](API_DESIGN.md); sign-in, registration and starting work
+IMPLEMENTED, in Redis, refusing requests while Redis is down), provider quotas ([INTEGRATIONS.md](INTEGRATIONS.md) §4),
 agent and tenant budgets ([COST_MODEL.md](COST_MODEL.md) §5), outbound send caps per campaign/domain/day.
 
 ## 12. Audit logging
@@ -183,6 +198,36 @@ retries, platform-admin access. Execution history (steps, tool calls, policy dec
 
 ## 15. Review log
 
+### 2026-11-30 — GP-1.22 to GP-1.24 (operator console, chaos tests, production hardening)
+
+Method: `/security-review-checklist` run by the same Claude Code session that wrote the code, with
+probes against the test and production stacks, Trivy 0.76.2 image scans and `pnpm audit --prod` (no
+known vulnerabilities reported on this date). No new npm packages from outside the repository; new
+images: `caddy` and `trivy` (Apache-2.0) and distroless Node. **This is not an independent review.**
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| SR-26 | Low | Input nested about 10,000 levels deep, within the 100 KB limit, caused a server error | Fixed: at most 64 levels; tests |
+| SR-27 | Low | By inspection: in production the console’s API forwarder was a second route into the API, sharing one client address | Fixed: switched off in the production file; smoke test |
+| SR-28 | Low | The limit on starting work is per tenant, and an account may create any number of tenants (SR-08) | Open: tenant quota (Phase 6); registration is closed in production. Set tenant budgets before real model use |
+| SR-29 | Low | By inspection, not reproduced: a NUL character in a model’s answer or tool request would still fail to store (SR-17 covers API input) | Open: review with SR-18 before the first real model use |
+| SR-30 | Low | The console’s Content-Security-Policy allows inline styles | Accepted: scripts need a nonce; no markup from data is rendered |
+| SR-31 | High | The third-party `postgres` and `redis` images in the production file have vulnerabilities with fixes available (2026-11-30, HIGH/CRITICAL: PostgreSQL image 69/16 operating system and 25/1 `gosu`; Redis image 22/2 and 56/4), counted by the scanner, not assessed for reachability | **Open: update both before any deployment** (newer tags exist). A managed database would replace the PostgreSQL image (OD-004) |
+| SR-32 | Low | CVE-2026-78661 (HTML parsing denial of service) in the Caddy binary; no release with the fix yet | Accepted until 2027-01-15 (`.trivyignore.yaml`): the configuration parses no HTML |
+| SR-33 | Low | In the production file, connections to PostgreSQL and Redis are not encrypted (internal network). A managed database needs TLS in its URL | Open: GP-6.04 |
+
+Checked and found as intended: the console forwards only listed headers and never a client address,
+refuses other paths and large bodies, and a browser test shows submitted markup as text; execution
+endpoints are tenant-scoped, readable by viewers, and omit the provider’s raw payload; a forged
+`X-Forwarded-For` does not escape the sign-in limit behind the proxy; production containers run
+non-root and read-only without capabilities; no credential appears in container configuration or
+logs; the scanner has no network, Docker socket or repository files; no container used by the chaos
+tests has the Docker socket.
+
+Not reviewed: dependency source code, load and resource exhaustion (the resource limits are not
+measured), prompt-injection behaviour against a real model, TLS with a public certificate, and any
+real host, firewall or secret store (nothing is deployed).
+
 ### 2026-11-30 — GP-1.17 to GP-1.21 (events, approvals, scheduler, budgets, observability)
 
 Method: `/security-review-checklist` run by the same Claude Code session that wrote the code, with
@@ -220,11 +265,11 @@ vulnerabilities reported on this date). **This is not an independent review.**
 | SR-10 | High | The worker role could insert an approval that was already `APPROVED`, which the Tool Gateway would honour | Fixed: migration `0008` (restrictive insert policy); tests |
 | SR-11 | Low | The worker role could write audit entries attributed to a person | Fixed: migration `0008`; tests |
 | SR-12 | Low | A malformed queue job (needs write access to Redis) was retried every 5 seconds forever | Fixed: job data is validated and invalid jobs are dropped; test |
-| SR-13 | Medium | Task creation has no rate limit and spending limits are not enforced; with a real model, cost is bounded only per execution | Budgets enforced since GP-1.20; rate limit open: GP-1.24. Set tenant monthly budgets before real model use |
-| SR-14 | Low | Every tenant can run `system_diagnostic` with delays and forced failures, occupying worker slots | Open: restrict in production, GP-1.24 |
+| SR-13 | Medium | Task creation has no rate limit and spending limits are not enforced; with a real model, cost is bounded only per execution | Fixed: budgets (GP-1.20), a per-tenant limit on starting work (GP-1.24; see SR-28). Set tenant monthly budgets before real model use |
+| SR-14 | Low | Every tenant can run `system_diagnostic` with delays and forced failures, occupying worker slots | Fixed in GP-1.24: off for people in production unless enabled |
 | SR-15 | Low | The worker role may update every column of `schedules`, including what a schedule runs (nothing reads schedules yet) | Fixed in GP-1.18: only `enabled`, run times and `updated_at`; test |
 | SR-16 | Low | A reused model call ID returns the recorded result without comparing the input. The Claude API issues unique IDs; the simulated provider repeats them when a conversation starts afresh | Fixed in GP-1.19: tool and input are compared; test |
-| SR-17 | Low | By inspection, not reproduced: a NUL character in task input or output cannot be stored as `jsonb`, giving a server error instead of a validation error | Open: GP-1.24 |
+| SR-17 | Low | By inspection, not reproduced: a NUL character in task input or output cannot be stored as `jsonb`, giving a server error instead of a validation error | API input fixed in GP-1.24 (rejected); model output: SR-29 |
 | SR-18 | Low | By inspection, not reproduced: model-provider errors are logged with their cause, whose message may quote response text | Open: review before the first real model use |
 
 Limit of the database controls: the policy engine and Tool Gateway run inside `agent-runtime`. SR-10
@@ -248,8 +293,8 @@ privilege probes on the running database. **This is not an independent review.**
 | SR-03 | Medium | The application role could rewrite an approval's payload or a tool call's input | Fixed: migration `0006` (column grants); tests |
 | SR-01 | Medium | `agent-runtime` and `scheduler` share the API's database role, so they can read `users` and `sessions` | Fixed in GP-1.16: `growthpilot_worker` role (ADR-0019); tests |
 | SR-04 | Low | Registration reveals whether an email is registered | Open: needs email verification; closed by default in production |
-| SR-05 | Low | Session cookie lacks the `__Host-` prefix, so a sibling subdomain could overwrite it | Open: GP-1.24 |
-| SR-06 | Low | No HSTS (no TLS terminator yet) | Open: GP-1.24 |
+| SR-05 | Low | Session cookie lacks the `__Host-` prefix, so a sibling subdomain could overwrite it | Fixed in GP-1.24 |
+| SR-06 | Low | No HSTS (no TLS terminator yet) | Fixed in GP-1.24 at the production proxy |
 | SR-07 | Low | `auth.login_failed` stores an unkeyed SHA-256 of the email, guessable for known addresses | Open: use a keyed hash once a server secret exists |
 | SR-08 | Low | No limit on tenants per user; no cleanup of expired sessions | Session cleanup fixed in GP-1.18; quotas open: Phase 6 |
 | SR-09 | Low | An attacker can delay a victim's sign-in by up to 15 minutes at a time | Accepted trade-off of account rate limiting |
