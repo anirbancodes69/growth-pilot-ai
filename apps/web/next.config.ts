@@ -18,7 +18,11 @@ const config: NextConfig = {
   turbopack: { root: repositoryRoot },
   poweredByHeader: false,
   reactStrictMode: true,
-  transpilePackages: ['@growthpilot/config'],
+  transpilePackages: ['@growthpilot/config', '@growthpilot/contracts'],
+  // The development server reads workspace packages from source, where TypeScript
+  // imports name the `.js` file that the compiler will write. Only webpack can map
+  // those names, so `next dev` runs with `--webpack`; builds use the compiled files.
+  experimental: { extensionAlias: { '.js': ['.ts', '.tsx', '.js'] } },
   // Development is reached through the published loopback port.
   allowedDevOrigins: ['127.0.0.1'],
   headers: () => Promise.resolve([{ source: '/:path*', headers: securityHeaders }]),

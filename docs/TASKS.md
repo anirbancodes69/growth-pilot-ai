@@ -179,7 +179,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 - **Docs:** OBSERVABILITY.
 
 ### GP-1.22 — Operator web UI (Phase 1 scope)
-- **Status:** READY · **Depends on:** GP-1.03, GP-1.09, GP-1.13, GP-1.14, GP-1.19, GP-1.21
+- **Status:** COMPLETED · **Depends on:** GP-1.03, GP-1.09, GP-1.13, GP-1.14, GP-1.19, GP-1.21
 - **Scope:** login/register, tenant creation, agents list/config, workflow runs + task graph, execution detail (steps, tool calls, policy decisions, tokens, cost), approvals inbox, dead-letter view, agent health dashboard.
 - **Acceptance:** MVP criteria 10 & 14 for diagnostic runs.
 - **Tests:** Playwright journeys.

@@ -23,7 +23,7 @@ docker compose up --build -d     # or: make up
 make ps                          # all services healthy (deps and migrate exit 0)
 ```
 
-Then open http://127.0.0.1:3000 (web) or http://127.0.0.1:3001/health/ready (API). Run `make test`,
+Then open http://127.0.0.1:3000 (operator console) or http://127.0.0.1:3001/health/ready (API). Run `make test`,
 `make lint` and `make typecheck` — all inside Docker. `make seed` creates a local development login. Details: [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md).
 
 ## Production agents

@@ -1,6 +1,6 @@
 # GrowthPilot AI — Docker Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** infra IMPLEMENTED + VERIFIED; app services DOCUMENTED · **Authoritative for:** services, images, Compose environments, networks, volumes
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** infra IMPLEMENTED + VERIFIED; app services DOCUMENTED · **Authoritative for:** services, images, Compose environments, networks, volumes
 
 Related: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [DEPLOYMENT.md](DEPLOYMENT.md) · [TESTING_STRATEGY.md](TESTING_STRATEGY.md) · [ADR-0010](decisions/0010-docker-first-single-host-first.md)
 
@@ -59,7 +59,9 @@ cache mount, `turbo run build`, `pnpm deploy --prod`) → `runtime` (digest-pinn
 **Development:** no per-service dev image. Dev services run from the `toolbox` image with the
 repository bind-mounted; the one-off `deps` service installs dependencies first; services run TypeScript
 source with `node --watch` and the SWC loader (needed for NestJS decorator metadata). Workspace
-packages expose `src` under the `development` export condition and `dist` otherwise.
+packages expose `src` under the `development` export condition and `dist` otherwise. The web
+development server runs with `--webpack`, which can resolve those sources; production builds use
+Turbopack and the compiled files.
 
 Health: `api` checks its own `/health/ready`; background processes refresh `/tmp/heartbeat` only while
 PostgreSQL and Redis respond, and the health check tests its age.
@@ -91,6 +93,9 @@ dependencies at runtime. Distroless runtime is an option evaluated in GP-1.24.
   waits for health), then tears the stack down and returns the runner's exit code.
 - External integrations are replaced by fakes (`INTEGRATIONS_MODE=fake`, `LLM_PROVIDER=fake`) once
   those ports exist (GP-1.12, GP-2.02).
+- `make test-e2e` runs Playwright against the production images. The runner shares the web
+  container’s network namespace, so the browser opens the console as `http://localhost:3000`, a secure
+  context in which the production `Secure` cookies work.
 - Linux hosts and CI: the Makefile passes `HOST_UID`/`HOST_GID` so containers write the checkout as the caller.
 
 ### 4.3 Production — `docker-compose.prod.yml` (GP-1.24 / Phase 6)

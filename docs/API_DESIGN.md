@@ -68,9 +68,10 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 | `GET /workflow-runs` · `GET /workflow-runs/{id}` | List/detail incl. task graph, spend | V | 1 |
 | `POST /workflow-runs/{id}/cancel` | Cancel run and descendants | O,A,P | 1 |
 | `POST /tasks` | Create a single agent task | O,A,P | 1 |
-| `GET /tasks` · `GET /tasks/{id}` | List/detail (status, attempts, output) | V | 1 |
+| `GET /tasks` · `GET /tasks/{id}` | List/detail: status, attempts, output, last error, `parentTaskId` and `depth` (the task graph); detail adds executions | V | 1 |
 | `POST /tasks/{id}/cancel` · `POST /tasks/{id}/retry` | Cancel; manual retry of FAILED/DEAD_LETTERED | O,A,P | 1 |
-| `GET /executions/{id}` · `GET /executions/{id}/steps` | Execution detail, steps, tool calls, policy decisions, usage (GP-1.22; `GET /tasks/{id}` already lists executions) | V | 1 |
+| `GET /executions/{id}` | One attempt: status, agent version, models, tokens, cost, trace ID, tool calls (input, result, approval) and policy decisions | V | 1 |
+| `GET /executions/{id}/steps` | Its conversation: request, model turns and tool results, without the provider’s raw payload. Not paginated (bounded by the agent’s turn limit); empty after retention | V | 1 |
 | `GET /approvals?status=PENDING` · `GET /approvals/{id}` | Approval inbox: action, agent, policy reason, whether the caller may decide | V | 1 |
 | `POST /approvals/{id}/approve` · `POST /approvals/{id}/reject` | Resolve with `{ reason }`; `409` if already decided or expired | O,A,P (`FINANCIAL`, `CONTRACTUAL`, `IRREVERSIBLE`, pricing exceptions: O only) | 1 |
 | `GET /events?correlationId=` | Event log for a run | V | 1 |
@@ -97,8 +98,17 @@ Roles: O=OWNER, A=ADMIN, P=OPERATOR, V=VIEWER. Phase = first delivery.
 `GET /health/live` (process up), `GET /health/ready` (DB + Redis reachable, migrations current) —
 unauthenticated, no sensitive detail; exposed only on the internal network in production except via the reverse proxy health route.
 
+A resumed attempt answers calls that an earlier one requested. `GET /executions/{id}` returns them
+too, marked `requestedHere: false`. Step text and tool results are untrusted data: clients show them
+as text and never interpret them.
+
+**Browser access.** The console calls the API through its own origin: the web server forwards
+`/api/v1/*` with an allow-list of headers and a 100 KB body limit, and forwards no client address.
+The API makes every authentication and authorisation decision. No cross-origin (CORS) access is
+granted.
+
 ## 3. Real-time updates
 
-MVP: UI polls (`GET /workflow-runs/{id}` every few seconds while active). Phase 3+: Server-Sent
+MVP: the console polls (every 1.5–10 seconds, depending on the page and whether work is active). Phase 3+: Server-Sent
 Events `GET /stream?topics=…` backed by Redis pub/sub, tenant-filtered server-side. WebSockets are
 not needed for the foreseen use cases.

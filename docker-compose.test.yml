@@ -149,7 +149,8 @@ services:
     environment:
       DATABASE_URL: postgres://growthpilot_app:growthpilot_test_role_only@postgres-test:5432/growthpilot_test
       REDIS_URL: redis://redis-test:6379
-      APP_ORIGINS: http://web-e2e:3000
+      # The console, as the test browser addresses it.
+      APP_ORIGINS: http://localhost:3000
       # Closed by default in production; the sign-in test needs it.
       REGISTRATION_ENABLED: "true"
     depends_on:
@@ -256,12 +257,16 @@ services:
       - ALL
     security_opt:
       - "no-new-privileges:true"
+    # Shares the web container's network, so the browser reaches the console as
+    # http://localhost:3000: a secure context, in which the production Secure
+    # cookies work. Other services are reached by name as usual.
+    network_mode: "service:web-e2e"
     working_dir: /workspace/tests
     command: ["node_modules/.bin/playwright", "test"]
     environment:
       HOME: /tmp
       CI: "${CI-}"
-      E2E_BASE_URL: http://web-e2e:3000
+      E2E_BASE_URL: http://localhost:3000
       E2E_API_URL: http://api-e2e:3001
     volumes:
       - ./:/workspace:ro
@@ -272,8 +277,6 @@ services:
         condition: service_healthy
       scheduler-e2e:
         condition: service_healthy
-    networks:
-      - test
 
 networks:
   test:

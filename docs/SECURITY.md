@@ -1,6 +1,6 @@
 # GrowthPilot AI — Security Architecture
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Status:** authentication, RBAC, policy enforcement and worker isolation IMPLEMENTED (GP-1.08–1.16); later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Status:** authentication, RBAC, policy enforcement and worker isolation IMPLEMENTED (GP-1.08–1.16); later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
 
 Related: [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §2 · [INTEGRATIONS.md](INTEGRATIONS.md) §3 · [runbooks/security-incident.md](runbooks/security-incident.md)
 
@@ -51,6 +51,16 @@ Known limits, to close before tenant #2: registration reveals whether an email i
 verification yet); an attacker can delay a victim's sign-in by up to the cap; no password reset or
 change (FR-AUTH-3) and no MFA; consider the `__Host-` cookie prefix. Behind a reverse proxy set
 `TRUST_PROXY_HOPS`, otherwise all callers share one address limit.
+
+### Operator console (GP-1.22) — IMPLEMENTED
+
+| Control | As built |
+|---|---|
+| Origin | The browser talks only to the console’s origin; `/api/v1/*` is forwarded to the API with an allow-list of headers. Client addresses are not forwarded, so a browser cannot choose its rate-limit bucket. Behind a reverse proxy, `/api/v1` goes to the API directly |
+| Content-Security-Policy | Per-request nonce with `strict-dynamic`; no other origins, framing or plugins; `unsafe-eval` only under the development server. Styles still allow `unsafe-inline` |
+| Untrusted text | Model output, tool results and task input are rendered as text only (no raw HTML); a browser test submits markup and checks that none appears |
+| Credentials | No token in browser storage or URLs; the sign-in form posts and is disabled until scripts run |
+| Authorisation | Buttons a role may not use are hidden for convenience only; the API enforces every permission |
 
 ## 4. Authorisation (RBAC)
 

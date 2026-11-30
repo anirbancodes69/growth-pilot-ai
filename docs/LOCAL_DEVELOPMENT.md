@@ -1,6 +1,6 @@
 # GrowthPilot AI — Local Development
 
-**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-29 · **Authoritative for:** developer workflow on a local machine
+**Doc version:** 0.1.0 · **Last reviewed:** 2026-11-30 · **Authoritative for:** developer workflow on a local machine
 
 Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) · [TESTING_STRATEGY.md](TESTING_STRATEGY.md) · [GIT_WORKFLOW.md](GIT_WORKFLOW.md) · [runbooks/local-environment-troubleshooting.md](runbooks/local-environment-troubleshooting.md)
 
@@ -38,6 +38,15 @@ Optional: `cp .env.example .env` to override ports or credentials (local-only va
 The same command runs the one-off `deps` service (installs dependencies; shows `Exited (0)`), then
 `web` (http://127.0.0.1:3000), `api` (http://127.0.0.1:3001), `agent-runtime` and `scheduler` with hot reload. In watch mode a service
 with invalid configuration logs the failing variables and waits for a file change; its health check fails.
+
+### Use the console (GP-1.22)
+
+Open http://127.0.0.1:3000, choose *Sign in* (or create an account), and create a workspace if asked.
+`make seed` creates `owner@growthpilot.test` with a workspace. Under **Runs**, start a diagnostic run;
+tick *Ask for an approval* to see it wait, decide it under **Approvals**, then open a task and one of
+its attempts to see steps, tool calls, policy decisions, tokens and cost. **Dead letters**, **Agents**
+and **Monitoring** cover the rest. Use the same host name throughout: `127.0.0.1` and `localhost`
+keep separate sign-ins.
 
 ### Try sign-in (GP-1.08)
 
