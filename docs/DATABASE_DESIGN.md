@@ -1,6 +1,6 @@
 # GrowthPilot AI — Database Design
 
-**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** roles, migrations, isolation and tables §4.1–4.3 IMPLEMENTED (GP-1.06, 1.07, 1.11); pipeline tables of §4.4 IMPLEMENTED (GP-2.17); other business and integration tables DOCUMENTED · **Authoritative for:** tables, keys, constraints, indexes, tenant isolation, migrations, transactions
+**Doc version:** 0.4.0 · **Last reviewed:** 2026-12-01 · **Status:** roles, migrations, isolation and tables §4.1–4.3 IMPLEMENTED (GP-1.06, 1.07, 1.11); pipeline tables of §4.4 IMPLEMENTED (GP-2.17); other business and integration tables DOCUMENTED · **Authoritative for:** tables, keys, constraints, indexes, tenant isolation, migrations, transactions
 
 Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) · [AGENT_MEMORY.md](AGENT_MEMORY.md) · [ADR-0004](decisions/0004-postgresql-system-of-record.md) · [ADR-0007](decisions/0007-tenant-isolation-rls.md) · [ADR-0011](decisions/0011-drizzle-orm-sql-migrations.md)
 
@@ -185,15 +185,20 @@ Owned by `@growthpilot/pipeline`. All have forced RLS and `UNIQUE(tenant_id, id)
 | `conversations` | `id`, `tenant_id`, `lead_id`, `company_id`, `contact_id`, `campaign_id NULL`, `channel (EMAIL/CHAT/CALL/MEETING/OTHER)`, `external_thread_id`; unique per channel and thread. Foreign keys require the contact and the lead to share the company, and a campaign the lead is enrolled in |
 | `messages` | `id`, `tenant_id`, `conversation_id`, `channel` (the conversation’s), `direction`, `external_id`, `subject`, `body` (1–20 000 characters), `occurred_at`, `opt_out_rule NULL` (inbound only); unique per channel and `external_id`. Draft and send states arrive with DI-4 |
 | `suppression_list` | `PK(tenant_id, kind, value)`; `kind (EMAIL/DOMAIN/CONTACT)`, `reason (OPT_OUT/MANUAL)`, `source_message_id NULL`, `created_by NULL` |
-| `evidence_claims` | `id`, `tenant_id`, `conversation_id`, `message_id`, `type` (14 types, GROWTH_PIPELINE_PLAN §4.2), `quote`, `quote_start`/`quote_end` (characters, i.e. code points, from 0; their distance equals the quote’s length), `directness (STATED/INFERRED)`, `confidence_percent`, `explanation`, `verification (UNVERIFIED/HUMAN_CONFIRMED/HUMAN_REJECTED)`, `verified_by/at`, `execution_id`; unique per message, type and span. Prospect and campaign are the conversation’s. That the quote matches the message is verified by GP-2.20 |
+| `evidence_claims` | `id`, `tenant_id`, `conversation_id`, `message_id`, `type` (14 types, GROWTH_PIPELINE_PLAN §4.2), `quote`, `quote_start`/`quote_end` (characters, i.e. code points, from 0; their distance equals the quote’s length), `directness (STATED/INFERRED)`, `confidence_percent`, `explanation`, `verification (UNVERIFIED/HUMAN_CONFIRMED/HUMAN_REJECTED)`, `verified_by/at`, `execution_id`; unique per message, type and span. Prospect and campaign are the conversation’s. The pipeline stores a claim only when the quote matches what the sender wrote (GP-2.20) |
 
 | Application role may not | Tables |
 |---|---|
-| Update or delete | all of the above (later tasks grant the columns they change) |
+| Delete | all of the above |
+| Update | all of the above except `evidence_claims` (below); later tasks grant the columns they change |
 | Insert | `evidence_claims` |
+| Update beyond `verification`, `verified_by`, `verified_at` | `evidence_claims` (migration `0022`) |
 
-The worker role has no grants on these tables yet (GP-2.20 adds what extraction needs). Records
-disappear only with their tenant: data-subject erasure and retention are not built (OD-013).
+For evidence extraction (migration `0021`) the worker role may read `conversations`, `messages`,
+`evidence_claims` and `suppression_list`, and of `contacts` only `id`, `tenant_id` and `email`. It may
+insert claims that are `UNVERIFIED` with no verifier, and suppressions that are an `OPT_OUT` traced to
+a message and in no person's name (restrictive policies). It has no other access to these tables.
+Records disappear only with their tenant: data-subject erasure and retention are not built (OD-013).
 
 #### Documented, not built
 

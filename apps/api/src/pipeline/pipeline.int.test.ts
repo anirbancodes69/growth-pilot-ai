@@ -1,9 +1,7 @@
 // The pipeline API (GP-2.18) and opt-outs (GP-2.19) against real PostgreSQL and
 // Redis. All data is synthetic.
-import { defineSubscription } from '@growthpilot/agent-sdk';
-import { AGENTS } from '@growthpilot/agents';
+import { AGENTS, SUBSCRIPTIONS } from '@growthpilot/agents';
 import { createTaskQueue, routeEvent, TaskService } from '@growthpilot/control-plane';
-import { replyReceivedV1 } from '@growthpilot/contracts';
 import { createDatabase } from '@growthpilot/db';
 import { createLogger, systemClock, uuidv7 } from '@growthpilot/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -469,16 +467,6 @@ describe('importing messages', () => {
       clock: systemClock,
       logger,
     });
-    // Stands in for the engagement agent, which arrives in GP-2.20.
-    const subscription = defineSubscription(replyReceivedV1, {
-      consumer: 'test.reply',
-      agentKey: 'system_diagnostic',
-      chain: 'start',
-      map: ({ messageId }) => ({
-        input: { message: 'reply' },
-        entity: { type: 'message', id: messageId },
-      }),
-    });
     try {
       const { conversation } = await aConversation();
       const first = await send(conversation.id, message());
@@ -486,7 +474,7 @@ describe('importing messages', () => {
       for (const event of await events('REPLY_RECEIVED')) {
         for (let delivery = 0; delivery < 2; delivery += 1) {
           await routeEvent(
-            { database: worker, tasks, subscriptions: [subscription], logger },
+            { database: worker, tasks, subscriptions: SUBSCRIPTIONS, logger },
             { tenantId: owner.tenantId, eventId: event.id },
           );
         }
@@ -660,6 +648,157 @@ describe('suppressions added by a person', () => {
       'c.example',
     ]);
     expect(second.nextCursor).toBeNull();
+  });
+});
+
+interface Claim {
+  id: string;
+  quote: string;
+  verification: string;
+  verifiedAt: string | null;
+}
+
+/** Claims as an extraction would store them; only an agent can create them. */
+const withClaims = async (quotes: string[] = ['spreadsheet']) => {
+  const { prospect, conversation } = await aConversation();
+  const body = `We copy bookings into a ${quotes.join(' and a ')}.`;
+  const stored = await send(conversation.id, message({ body }));
+  const executionId = uuidv7();
+  const taskId = uuidv7();
+  await harness.admin.query(
+    `insert into tasks (id, tenant_id, agent_key, input, root_task_id, max_attempts, created_by_kind)
+     values ($1, $2, 'engagement', '{}', $1, 3, 'system')`,
+    [taskId, owner.tenantId],
+  );
+  await harness.admin.query(
+    `insert into agent_executions (id, tenant_id, task_id, attempt, agent_version_id, model_config)
+     select $1, $2, $3, 1, id, '{}' from agent_versions where agent_key = 'engagement' limit 1`,
+    [executionId, owner.tenantId, taskId],
+  );
+  const ids: string[] = [];
+  for (const quote of quotes) {
+    const id = uuidv7();
+    const start = body.indexOf(quote);
+    await harness.admin.query(
+      `insert into evidence_claims (id, tenant_id, conversation_id, message_id, type, quote,
+         quote_start, quote_end, directness, confidence_percent, explanation, execution_id)
+       values ($1, $2, $3, $4, 'CURRENT_WORKFLOW', $5, $6, $7, 'STATED', 70, 'Says so.', $8)`,
+      [
+        id,
+        owner.tenantId,
+        conversation.id,
+        stored.id,
+        quote,
+        start,
+        start + quote.length,
+        executionId,
+      ],
+    );
+    ids.push(id);
+  }
+  return { prospect, conversation, messageId: stored.id, ids };
+};
+
+const decide = (claimId: string, decision: 'confirm' | 'reject', user: SignedIn = owner) =>
+  api(user).post(`/api/v1/evidence-claims/${claimId}/${decision}`);
+
+const reviews = () =>
+  rows<{ actor_kind: string; actor_id: string; metadata: unknown }>(
+    `select actor_kind, actor_id, metadata from audit_logs
+      where tenant_id = $1 and action = 'evidence.reviewed' order by occurred_at, id`,
+  );
+
+describe('reviewing evidence', () => {
+  it('lists a conversation’s claims, unverified, a page at a time', async () => {
+    const { conversation, ids, messageId } = await withClaims(['bookings', 'spreadsheet', 'diary']);
+    const first = await get<Page<Claim>>(`/conversations/${conversation.id}/claims?limit=2`);
+    const second = await get<Page<Claim>>(
+      `/conversations/${conversation.id}/claims?limit=2&cursor=${first.nextCursor ?? ''}`,
+    );
+    expect([...first.data, ...second.data].map((claim) => claim.id)).toEqual(ids);
+    expect(first.data[0]).toMatchObject({
+      messageId,
+      quote: 'bookings',
+      directness: 'STATED',
+      verification: 'UNVERIFIED',
+      verifiedAt: null,
+    });
+  });
+
+  it('records who decided, when, and each change of mind', async () => {
+    const {
+      conversation,
+      ids: [claimId = ''],
+    } = await withClaims();
+
+    const confirmed = await decide(claimId, 'confirm').expect(200);
+    expect(confirmed.body).toMatchObject({
+      verification: 'HUMAN_CONFIRMED',
+      verifiedAt: new Date(harness.clock.now()).toISOString(),
+    });
+    // The same decision again changes nothing.
+    await decide(claimId, 'confirm').expect(200);
+    await decide(claimId, 'reject').expect(200);
+
+    const listed = await get<Page<Claim>>(`/conversations/${conversation.id}/claims`);
+    expect(listed.data).toMatchObject([{ verification: 'HUMAN_REJECTED' }]);
+    expect(await rows('select verified_by from evidence_claims where tenant_id = $1')).toEqual([
+      { verified_by: owner.userId },
+    ]);
+    expect(await reviews()).toEqual([
+      expect.objectContaining({
+        actor_kind: 'user',
+        actor_id: owner.userId,
+        metadata: expect.objectContaining({ from: 'UNVERIFIED', to: 'HUMAN_CONFIRMED' }) as object,
+      }),
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          from: 'HUMAN_CONFIRMED',
+          to: 'HUMAN_REJECTED',
+        }) as object,
+      }),
+    ]);
+  });
+
+  it('records one decision when the same one arrives at once', async () => {
+    const {
+      ids: [claimId = ''],
+    } = await withClaims();
+    await Promise.all([1, 2, 3].map(() => decide(claimId, 'confirm').expect(200)));
+    expect(await reviews()).toHaveLength(1);
+  });
+
+  it('lets an operator decide, and a viewer only read', async () => {
+    const {
+      conversation,
+      ids: [claimId = ''],
+    } = await withClaims();
+    const viewer = await harness.addMember(owner.tenantId, 'VIEWER');
+    await api(viewer).get(`/api/v1/conversations/${conversation.id}/claims`).expect(200);
+    await decide(claimId, 'confirm', viewer).expect(403);
+    const operator = await harness.addMember(owner.tenantId, 'OPERATOR');
+    await decide(claimId, 'confirm', operator).expect(200);
+    await harness.http().post(`/api/v1/evidence-claims/${claimId}/confirm`).expect(401);
+  });
+
+  it('hides claims from another tenant, which can decide nothing', async () => {
+    const {
+      conversation,
+      ids: [claimId = ''],
+    } = await withClaims();
+    const theirs = await harness.newOwner();
+    const them = harness.as(theirs, theirs.tenantId);
+    await them.get(`/api/v1/conversations/${conversation.id}/claims`).expect(404);
+    await them.post(`/api/v1/evidence-claims/${claimId}/confirm`).expect(404);
+    await decide(uuidv7(), 'confirm').expect(404);
+    expect(await reviews()).toEqual([]);
+  });
+
+  it('names the contact and company with each conversation', async () => {
+    const { conversation } = await aConversation();
+    const names = { contactName: 'Sam Lee', companyName: 'Bright Smiles' };
+    await expect(get(`/conversations/${conversation.id}`)).resolves.toMatchObject(names);
+    await expect(get('/conversations')).resolves.toMatchObject({ data: [names] });
   });
 });
 

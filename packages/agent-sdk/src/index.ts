@@ -38,6 +38,7 @@ export { loadPrompt, promptFromText, sha256, type Prompt } from './prompt.js';
 export { structuredOutputSchema, toolInputSchema, type JsonSchema } from './schema.js';
 export { defineTool, isReadOnly, toolName, type Tool, type ToolContext } from './tools.js';
 export {
+  isHiddenCharacter,
   UNTRUSTED_CONTENT_NOTICE,
   wrapUntrustedContent,
   type UntrustedContent,

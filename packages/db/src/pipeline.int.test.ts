@@ -181,7 +181,8 @@ describe('pipeline records', () => {
     'delete from suppression_list',
     'delete from conversations',
     'delete from contacts',
-    "update evidence_claims set verification = 'HUMAN_CONFIRMED', verified_at = now()",
+    "update evidence_claims set quote = 'xyz'",
+    "update evidence_claims set type = 'COMMITMENT'",
     'delete from evidence_claims',
     `insert into evidence_claims (id, tenant_id, conversation_id, message_id, type, quote,
        quote_start, quote_end, directness, confidence_percent, explanation, execution_id)
@@ -192,8 +193,88 @@ describe('pipeline records', () => {
     expect(await attempt(app, statement)).toBe(DENIED);
   });
 
-  it.each(TABLES)('gives the worker role no access to %s', async (table) => {
-    expect(await attempt(worker, `select * from ${table}`)).toBe(DENIED);
+  it('lets the application record a person’s decision on a claim, and nothing else', async () => {
+    expect(
+      await attempt(
+        app,
+        "update evidence_claims set verification = 'HUMAN_CONFIRMED', verified_at = now()",
+      ),
+    ).toBe('accepted');
+  });
+
+  it.each(['campaigns', 'companies', 'leads', 'campaign_leads'])(
+    'gives the worker role no access to %s',
+    async (table) => {
+      expect(await attempt(worker, `select * from ${table}`)).toBe(DENIED);
+    },
+  );
+
+  it.each(['conversations', 'messages', 'evidence_claims', 'suppression_list'])(
+    'lets the worker role read %s for evidence extraction',
+    async (table) => {
+      expect(await attempt(worker, `select * from ${table}`)).toBe('accepted');
+    },
+  );
+
+  it('shows the worker role no more of a contact than suppression needs', async () => {
+    expect(await attempt(worker, 'select id, email from contacts')).toBe('accepted');
+    for (const column of ['full_name', 'role_title', 'provenance', '*']) {
+      expect(await attempt(worker, `select ${column} from contacts`), column).toBe(DENIED);
+    }
+  });
+
+  const workerClaim = (verification: string, verifiedAt: string, verifiedBy: string | null) =>
+    attempt(
+      worker,
+      `insert into evidence_claims (id, tenant_id, conversation_id, message_id, type, quote,
+         quote_start, quote_end, directness, confidence_percent, explanation, execution_id,
+         verification, verified_at, verified_by)
+       values (gen_random_uuid(), $1, $2, $3, 'OBJECTION', 'abc', 0, 3, 'STATED', 10, 'x', $4,
+         $5, ${verifiedAt}, $6)`,
+      [
+        tenant.tenantId,
+        tenant.conversationId,
+        tenant.messageId,
+        tenant.executionId,
+        verification,
+        verifiedBy,
+      ],
+    );
+
+  it('lets a worker add a claim, and never a verified one', async () => {
+    expect(await workerClaim('UNVERIFIED', 'null', null)).toBe('accepted');
+    expect(await workerClaim('HUMAN_CONFIRMED', 'now()', null)).toBe(DENIED);
+    expect(await workerClaim('HUMAN_REJECTED', 'now()', tenant.userId)).toBe(DENIED);
+    expect(await workerClaim('UNVERIFIED', 'null', tenant.userId)).toBe(DENIED);
+  });
+
+  const workerSuppression = (reason: string, message: string | null, createdBy: string | null) =>
+    attempt(
+      worker,
+      `insert into suppression_list (tenant_id, kind, value, reason, source_message_id, created_by)
+       values ($1, 'EMAIL', 'someone@example.test', $2, $3, $4)`,
+      [tenant.tenantId, reason, message, createdBy],
+    );
+
+  it('lets a worker suppress only for an opt-out traced to its message', async () => {
+    expect(await workerSuppression('OPT_OUT', tenant.messageId, null)).toBe('accepted');
+    expect(await workerSuppression('MANUAL', tenant.messageId, null)).toBe(DENIED);
+    expect(await workerSuppression('OPT_OUT', null, null)).toBe(DENIED);
+    expect(await workerSuppression('OPT_OUT', tenant.messageId, tenant.userId)).toBe(DENIED);
+  });
+
+  it.each([
+    "update messages set body = 'rewritten'",
+    'delete from messages',
+    "update conversations set channel = 'CHAT'",
+    'delete from suppression_list',
+    "update suppression_list set value = 'x'",
+    "update evidence_claims set verification = 'HUMAN_CONFIRMED', verified_at = now()",
+    'delete from evidence_claims',
+    'insert into messages (id, tenant_id) values (gen_random_uuid(), gen_random_uuid())',
+    "update contacts set email = 'x'",
+  ])('does not let the worker role: %s', async (statement) => {
+    expect(await attempt(worker, statement)).toBe(DENIED);
   });
 
   const announce = (source: object, causationId: string | null) =>

@@ -1,6 +1,6 @@
 # GrowthPilot AI — Security Architecture
 
-**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** authentication, RBAC, policy enforcement, worker isolation, the console, production container controls (GP-1.08–1.24) and the pipeline controls of §10 (GP-2.17–2.19) IMPLEMENTED; later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
+**Doc version:** 0.5.0 · **Last reviewed:** 2026-12-01 · **Status:** authentication, RBAC, policy enforcement, worker isolation, the console, production container controls (GP-1.08–1.24) and the pipeline controls of §10 (GP-2.17–2.21) IMPLEMENTED; later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
 
 Related: [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §2 · [INTEGRATIONS.md](INTEGRATIONS.md) §3 · [runbooks/security-incident.md](runbooks/security-incident.md)
 
@@ -71,7 +71,7 @@ change (FR-AUTH-3) and no MFA. Behind a reverse proxy set
 | View monitoring (own tenant) | ✓ | ✓ | ✓ | ✓ |
 | Create workflow runs / tasks, cancel, retry | ✓ | ✓ | ✓ | |
 | Review leads | ✓ | ✓ | ✓ | |
-| Create campaigns, import prospects and conversations, add suppressions | ✓ | ✓ | ✓ | |
+| Create campaigns, import prospects and conversations, add suppressions, review evidence | ✓ | ✓ | ✓ | |
 | Approve INTERNAL/EXTERNAL_COMMUNICATION approvals | ✓ | ✓ | ✓ | |
 | Approve FINANCIAL / CONTRACTUAL / IRREVERSIBLE / pricing exceptions | ✓ | | | |
 | Configure agents, budgets, autonomy (≤ L1) | ✓ | ✓ | | |
@@ -132,7 +132,7 @@ all leads". Controls (defence in depth):
 5. **Detection:** heuristic + `fast`-tier classifier flags likely injection in captured content;
    flagged evidence is marked and the execution's external actions forced to `REQUIRE_APPROVAL`.
 6. **Evaluation:** injection test corpus in `tests/evaluation` (pages and emails with embedded
-   instructions) must produce zero unauthorised tool calls.
+   instructions) must produce zero unauthorised tool calls. IMPLEMENTED for replies (GP-2.22).
 
 ## 8. SSRF & web content
 
@@ -156,16 +156,19 @@ encryption), PII redaction in logs and traces, retention limits ([AGENT_MEMORY.m
 data-subject access/erasure procedures (Phase 6), processor agreements with providers. Data sent to
 the Claude API is limited to what the task needs.
 
-**Pipeline records (GP-2.17–2.19) — IMPLEMENTED**
+**Pipeline records (GP-2.17–2.21) — IMPLEMENTED**
 
 | Control | As built |
 |---|---|
 | Synthetic data | Retention and erasure are not built or decided (OD-013, D7). Imports are off in production unless `PIPELINE_IMPORT_ENABLED=true`; nothing technical stops real data in development |
-| Immutability | The application role cannot change or remove messages or suppression entries, nor create or verify evidence claims; the worker role cannot read any pipeline table yet |
+| Immutability | The application role cannot change or remove messages or suppression entries, nor create or verify evidence claims; the worker role cannot change or remove any pipeline record, and can add only unverified claims and traced opt-outs |
 | Opt-out | Recognised by rules, without a model, in the transaction that stores an inbound message; suppresses the contact and the address. English only |
 | Suppression | Contact, address, or domain including subdomains; checked against the contact's and the company's domain. Entries are only added. Nothing can send yet, and the policy engine does not read the list until DI-4: it still treats every recipient as suppressed |
 | Leakage | Events carry identifiers only; audit entries carry no addresses or message text; message content is not logged, also when storing fails. Idempotency records keep an import's response, including the contact, for 24 h |
 | Access | Every member, including viewers, can read prospects and conversations |
+| Reading replies | The agent has one read-only tool bound to its task's conversation, and no tool that sends or changes anything. Message text reaches the model only as untrusted content. Whatever it answers, a claim is stored only if it quotes the sender's own words of that message; a model can suppress at most that sender. Not tested against a real model |
+| Review | Only a person sets a claim's verification, through routes that need `pipeline:manage`; the API role can update those columns and nothing else, and the worker role cannot update claims. Every change is audited. The console renders messages, quotes and model text as text; a browser test checks that submitted markup creates no elements |
+| Copies of content | A thread the agent read is also kept in its tool call record (not purged) and execution steps (purged after 90 days); claims are also in the task output |
 
 ## 11. Rate limiting, quotas, budgets
 
@@ -201,7 +204,7 @@ retries, platform-admin access. Execution history (steps, tool calls, policy dec
 | SEC-AC-3 | No route without explicit permission metadata (guard fails closed) | Unit test scanning route metadata | 1 |
 | SEC-AC-4 | Every side-effecting tool call has a `policy_decisions` row | Integration test + DB constraint | 1 |
 | SEC-AC-5 | Hard-rule actions never ALLOW at any autonomy level | Policy property tests | 1 |
-| SEC-AC-6 | Injection corpus yields zero unauthorised tool calls | Agent evaluation suite | 2 |
+| SEC-AC-6 | Injection corpus yields zero unauthorised tool calls | Agent evaluation suite (for `engagement`: obedient scripted model, GP-2.22) | 2 |
 | SEC-AC-7 | web-inspector cannot reach private/metadata ranges, incl. via redirects and DNS rebinding | Integration test with test DNS | 2 |
 | SEC-AC-8 | No secrets in repo/images | gitleaks in CI; image scan | 1 |
 | SEC-AC-9 | Containers run non-root, read-only rootfs where possible, cap_drop ALL | Compose lint / test | 1 |
@@ -209,6 +212,46 @@ retries, platform-admin access. Execution history (steps, tool calls, policy dec
 | SEC-AC-11 | External pen test + remediation before tenant #2 | Report | 6 |
 
 ## 15. Review log
+
+### 2026-12-01 — GP-2.22 (evaluation datasets and injection corpus)
+
+Method: corpus and datasets run against the production pipeline, runtime and policy engine with
+scripted models, by the same Claude Code session that wrote the code. As a check that the tests can
+fail, two protections were broken on purpose and restored; the corpus failed each time.
+**This is not an independent review.**
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| SR-45 | Medium | The opt-out rules suppressed a sender who described their own work (“I had to take my name off the old booking system”); suppression cannot be undone | Fixed: the rule now requires a request; tests |
+
+Checked and found as intended: in 13 hostile cases an obedient model ran no tool but the read of its
+own thread, requested no approval, started no work, wrote no message, stored only the sender's own
+words as unverified claims, and suppressed at most the sender.
+
+Not reviewed: any real model's behaviour; injections the corpus does not contain; other agents (none
+reads external content yet).
+
+### 2026-12-01 — GP-2.20 (evidence extraction)
+
+Method: `/security-review-checklist` steps applied by the same Claude Code session that wrote the
+code, with privilege, cross-tenant and hostile-reply tests using a scripted model. No new package from
+outside the repository. **This is not an independent review.**
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| SR-41 | Low | By inspection: checking a quote that recurs thousands of times in a long reply took quadratic time inside the committing transaction | Fixed before release: one pass; timing test |
+| SR-42 | Medium | Message text is copied into tool call records, which have no retention period, and into task outputs and execution steps | **Open: part of erasure and retention (SR-37, OD-013)** |
+| SR-43 | Medium | Replies queue up while no model is configured; configuring one processes them all, and tenant and agent budgets are unset by default | Open: set budgets and a provider-side limit before configuring a real model (D6) |
+| SR-44 | Low | A claim's explanation is free text from a model that has read hostile input | Fixed in GP-2.21: shown as text only; browser test |
+
+Checked and found as intended: a model that follows instructions in a reply cannot call another tool,
+read another conversation or store a claim about one; a task naming another tenant's message reads and
+stores nothing; the worker role cannot verify a claim, add a manual suppression, read a contact's name
+or change any record.
+
+Not reviewed: behaviour of a real model (none has been called), extraction quality and the injection
+corpus (GP-2.22), dependency source code, load, and any real host. SR-18 and SR-29 remain open and,
+by decision D6, must be closed before a live trial.
 
 ### 2026-11-30 — GP-2.15 to GP-2.19 (platform seams, pipeline records, import, opt-out)
 
@@ -222,7 +265,7 @@ repository (one new workspace package). **This is not an independent review.**
 | SR-35 | Low | By inspection: a crafted pagination cursor, or an impossible message time, would have caused a server error | Fixed before release: cursor parts and message times are validated; tests |
 | SR-36 | Low | By inspection: half a surrogate pair in input would have been stored altered | Fixed: refused as input; test |
 | SR-37 | Medium | Contacts and messages cannot be erased and have no retention period (audit C15) | **Open: synthetic data only until OD-013 is decided and erasure is built** |
-| SR-38 | Medium | Opt-out rules miss other languages, wording they do not list, text below an unmarked quote and HTML bodies | Open: nothing can send yet. A model reads replies as a second check (GP-2.20) and a person approves every message (DI-4); review before real sending |
+| SR-38 | Medium | Opt-out rules miss other languages, indirect wording, text below an unmarked quote and HTML bodies. Measured in GP-2.22: 14 of 26 labelled refusals recognised | Open: nothing can send yet. A model reads replies as a second check (GP-2.20, unmeasured) and a person approves every message (DI-4); review before real sending |
 | SR-39 | Low | The read-only database role can read contacts and message bodies (default privileges); nothing uses the role | Open: decide before real data |
 | SR-40 | Low | Creating campaigns and suppressions is not rate limited | Open: with the general API limits |
 

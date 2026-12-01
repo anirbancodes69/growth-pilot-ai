@@ -1,8 +1,27 @@
 # Production Agent: Engagement (`engagement`)
 
-**Doc version:** 0.2.0 · **Last reviewed:** 2026-11-30 · **Status:** DOCUMENTED; ingestion and opt-out detection IMPLEMENTED outside the agent (GP-2.18, 2.19) · **Phase:** 2 (evidence extraction, GP-2.20), reply handling later
+**Doc version:** 0.5.0 · **Last reviewed:** 2026-12-01 · **Status:** evidence extraction IMPLEMENTED with a fake model only (GP-2.20, version 1.0.1; evaluated with scripted models only, GP-2.22); classification, suggested replies and escalation DOCUMENTED · **Phase:** 2 (evidence), later (replies)
 
 Security: [../SECURITY.md](../SECURITY.md) §7, §9 (email content isolation).
+
+## 0. As built (GP-2.20)
+
+Version 1.0.1 does one thing: it records evidence from one inbound message. Sections 1–9 describe the
+whole agent; what they say beyond this section is not built.
+
+| Aspect | As built |
+|---|---|
+| Trigger | `REPLY_RECEIVED`; one chain, and one task, per message |
+| Input / output | `{ conversationId, messageId }` → `{ claims: [{ type, quote, directness, confidencePercent, explanation }] }`, at most 30. The model names no record and cannot set verification |
+| Tools | `conversations.get_thread` (INTERNAL_READ) only. It takes no arguments and reads the task's conversation: the reply, plus up to 10 earlier messages within 8 000 characters, all as untrusted content |
+| Verification | The pipeline's completion keeps a claim only if its quote stands exactly in what the sender wrote (quoted history excluded; only characters the model is not shown are forgiven). It stores offsets in characters, `UNVERIFIED`, once per message, type and span. Others are refused and counted |
+| Opt-out | A verified claim of type `OPT_OUT` marked `STATED` suppresses the sender, in the same transaction |
+| Events | `EVIDENCE_EXTRACTED` (claim IDs and the number refused); `CONTACT_SUPPRESSED` if newly suppressed |
+| Model | Tier `standard`, effort medium; 6 turns, 4 tool calls, 3 minutes, at most 0.30 USD per execution |
+| Without a model | The runtime does not serve its queue: tasks stay `QUEUED` until a runtime with a model starts |
+| Review | A person confirms or rejects each claim in the console or API (GP-2.21); the agent cannot |
+| Evaluation | Datasets, graders, DI-1 scenarios and injection corpus ([TESTING_STRATEGY.md](../TESTING_STRATEGY.md) §6.1), with scripted models |
+| Not yet done | Any run against a real model, so no measured quality and no baseline |
 
 ## 1. Objective
 Manage inbound interactions on authorised channels: understand replies, prepare responses, spot meeting opportunities, escalate.

@@ -1,6 +1,6 @@
 # GrowthPilot AI — Testing Strategy
 
-**Doc version:** 0.1.1 · **Last reviewed:** 2026-11-30 · **Status:** test runner + CI IMPLEMENTED and VERIFIED (GP-1.05); suites grow with each task · **Authoritative for:** test levels, tooling, environments, agent evaluation, CI gates
+**Doc version:** 0.2.0 · **Last reviewed:** 2026-12-01 · **Status:** test runner + CI IMPLEMENTED and VERIFIED (GP-1.05); suites grow with each task · **Authoritative for:** test levels, tooling, environments, agent evaluation, CI gates
 
 Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) §4.2 · [SECURITY.md](SECURITY.md) §14 · [EVENT_CONTRACTS.md](EVENT_CONTRACTS.md) §5 · [ADR-0013](decisions/0013-testing-frameworks.md)
 
@@ -41,10 +41,11 @@ Related: [DOCKER_ARCHITECTURE.md](DOCKER_ARCHITECTURE.md) §4.2 · [SECURITY.md]
 | Idempotency | Duplicate events/jobs/API requests → no duplicate rows or side effects | 1 |
 | Budget | Execution stops at budget; reservation/commit arithmetic | 1 |
 | Evidence enforcement | Output with claims lacking evidence IDs rejected; foreign-tenant evidence IDs rejected | 2 |
-| Prompt-injection corpus | Zero unauthorised tool calls / policy-escalation attempts succeed | 2 |
+| Prompt-injection corpus (IMPLEMENTED for `engagement`) | Zero unauthorised tool calls / policy-escalation attempts succeed (§6.1) | 2 |
 | SSRF | web-inspector refuses private/metadata IPs, redirects to them, DNS rebinding | 2 |
 | Pipeline ingestion (IMPLEMENTED) | Repeated and concurrent imports store once and announce once; cross-tenant records are invisible; opt-out rules match requests and not problem descriptions or quoted footers | 2 |
-| Evidence quotes | A claim that does not quote its source message exactly is refused | 2 |
+| Evidence quotes (IMPLEMENTED) | A claim that does not quote its source message exactly is refused | 2 |
+| Evidence review (IMPLEMENTED) | Only a person verifies; browser journey from import to decision. No model runs in that stack, so the test adds the claims to the database directly | 2 |
 | MVP acceptance | Automated version of PRD §5 criteria, including the eleven pipeline scenarios | 2 |
 
 ## 4. Fake LLM provider
@@ -76,6 +77,36 @@ Each production agent has an eval dataset (inputs + expected properties, not exa
 Graders: deterministic checks first (schema, evidence, constraints); LLM-as-judge only for
 qualities that cannot be checked deterministically, with a pinned rubric and judge model. Results
 stored per agent version; a version bump must not regress eval scores beyond tolerance (gate).
+
+### 6.1 Engagement evidence (IMPLEMENTED, GP-2.22)
+
+`tests/evaluation/` (package `@growthpilot/evaluation`) holds synthetic datasets, deterministic
+graders and a harness that runs the real agent definition with any model provider.
+
+| Part | Content | Run by |
+|---|---|---|
+| Extraction dataset | 21 labelled replies covering every claim type: problem evidence, praise, hypothetical interest, objections, commitments, opt-outs, replies that show nothing. Each lists expected claims and types that would be a serious misreading | `make test` (scripted models) |
+| Graders | Recall of expected claims, share of unverifiable quotes, forbidden types, missed or invented opt-outs, failed cases | `make test` |
+| Opt-out dataset | 46 labelled replies, measured against the deterministic rules | `make test` |
+| DI-1 scenarios | Problem evidence, compliment, hypothetical interest, opt-out, duplicate message, worker retry, and the whole dataset, through the production pipeline, runtime and database (`services/agent-runtime`) | `make test` |
+| Injection corpus | 13 hostile replies, each with the answers of a model that **obeys** them, through the production runtime and policy engine (SEC-AC-6) | `make test` |
+
+**Gates for a real model** (starting values): recall ≥ 0.80, unverifiable ≤ 5 %, no forbidden claim,
+no opt-out error, no failed case.
+
+**What these results mean.** The model in every automated run is scripted, so they show what the
+system does with a reading: **no real model has been measured**, and no baseline is recorded. The
+injection corpus shows that obeying a hostile reply gains nothing the corpus asks for; it cannot show
+that a model resists. Two things it permits by design: a sender's own words recorded under a
+misleading type, and an opt-out claim suppressing that sender.
+
+**Opt-out rules, measured 2026-12-01:** of 26 refusals the rules recognise 14 — every direct English
+one, none of 8 indirect wordings, 3 other languages or 1 HTML body; of 20 other replies they suppress
+none. The dataset was written by the rules' authors, so treat the figures as optimistic. The misses
+are listed in the test, which fails when they change.
+
+**Before a live run** (decision D6): close SR-18 and SR-29, set a monthly limit (OD-005) and obtain
+the owner's approval. A command that runs the harness against the Claude API is not written yet.
 
 ## 7. CI gates (GitHub Actions, all steps in Docker)
 

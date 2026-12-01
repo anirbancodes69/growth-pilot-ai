@@ -70,6 +70,8 @@ describe('recognising an opt-out', () => {
     "Please don't call me before 10, afternoons are better.",
     "Don't email me at this address, use sam@example.com.",
     'We had to remove three people from the project list.',
+    'I had to take my name off the old booking system.',
+    'Staff remove us from the system by mistake.',
     'The team spends hours trying to unsubscribe old addresses.',
     'Not interested right now, maybe next quarter.',
     'How do I stop the invoices going to the wrong person?',

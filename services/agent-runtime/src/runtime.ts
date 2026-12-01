@@ -45,6 +45,11 @@ export interface RuntimeOptions {
   readonly externalCommunicationEnabled: boolean;
   /** Agent keys to serve; every agent when unset. */
   readonly queues?: readonly string[];
+  /**
+   * Whether the configured models can run an agent. Tasks of one that cannot be
+   * run stay queued until a runtime that can serves them. Defaults to all.
+   */
+  readonly canRun?: (agent: AgentDefinition) => boolean;
   readonly queuePrefix?: string;
 }
 
@@ -84,7 +89,12 @@ function byAgent(
 /** Consumes one queue per agent and runs tasks (docs/ORCHESTRATION.md). */
 export async function startRuntime(options: RuntimeOptions): Promise<AgentRuntime> {
   const { database, logger, leaseMs } = options;
-  const serving = select(options.agents, options.queues);
+  const selected = select(options.agents, options.queues);
+  const serving = selected.filter(options.canRun ?? (() => true));
+  const waiting = selected.filter((agent) => !serving.includes(agent)).map((agent) => agent.key);
+  if (waiting.length > 0) {
+    logger.warn({ agents: waiting }, 'no model is configured for these agents; their tasks wait');
+  }
   const completions = byAgent(options.completions ?? [], options.agents);
   await syncAgentDefinitions(database, options.agents);
 
