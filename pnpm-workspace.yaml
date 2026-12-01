@@ -3,6 +3,7 @@ packages:
   - services/*
   - packages/*
   - tests
+  - tests/evaluation
 
 # Dependency install scripts are denied unless listed as true (supply-chain
 # hardening). @swc/core ships prebuilt binaries as optional dependencies, so its

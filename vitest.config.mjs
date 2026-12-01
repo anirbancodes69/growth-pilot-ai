@@ -9,6 +9,8 @@ const unitInclude = [
   '{packages,apps,services}/*/src/**/*.test.{ts,tsx}',
   // Rules the Compose files are linted against.
   'tests/compose/**/*.test.ts',
+  // Agent evaluation datasets and graders, with scripted models.
+  'tests/evaluation/src/**/*.test.ts',
 ];
 
 export default defineConfig({
