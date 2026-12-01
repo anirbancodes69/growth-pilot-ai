@@ -6,8 +6,8 @@
 
 Phase 1 is complete. On 2026-11-30 the owner accepted the growth pipeline decisions D1–D8: the MVP is
 now that pipeline, evidence first ([ADR-0021](decisions/0021-evidence-first-growth-pipeline.md)).
-GP-2.15–2.21 are merged into `develop`. GP-2.22, on `feature/GP-2.22-evaluation`, completes the first
-evidence phase (DI-1). **Prospects and conversations can be imported, opt-outs are recorded, an agent
+GP-2.15–2.21 are merged into `develop`. GP-2.22, on `feature/GP-2.22-evaluation` (PR #21 into `develop`),
+completes the first evidence phase (DI-1). **Prospects and conversations can be imported, opt-outs are recorded, an agent
 extracts quotes from replies, and a person reviews them in the console. Every model in every test is
 scripted: how well a real model reads replies is unknown. Nothing can send a message.**
 
@@ -28,8 +28,8 @@ scripted: how well a real model reads replies is unknown. Nothing can send a mes
 | Tracing | Optional (`make observability`); hand-written spans only |
 | Database | Identity, execution and pipeline tables with forced row-level security. Pipeline records **cannot be deleted** (synthetic data only) |
 | Production | Compose draft with TLS proxy, verified locally (`make prod-smoke`); **nothing deployed**; third-party images need updating first (SR-31) |
-| Tests | GP-2.22 tree, local, 2026-12-01: `make lint`, `make typecheck`, `make test` (1363), `make contracts-check`, `make config`, `make compose-lint`, `make images`, `make test-e2e` (10), `make prod-smoke` and `make test-chaos` passed; `make up` succeeded. Not run for this tree: a fresh clone, `make scan-images`, `make secrets-scan` |
-| CI | Passed on `develop` after PR #20. Not yet run for GP-2.22 |
+| Tests | GP-2.22 tree, local, 2026-12-01: `make lint`, `make typecheck`, `make test` (1363), `make contracts-check`, `make config`, `make compose-lint`, `make images`, `make test-e2e` (10), `make prod-smoke` and `make test-chaos` passed; `make up` succeeded. On the committed history `make secrets-scan` passed. Not run for this tree: a fresh clone, `make scan-images` |
+| CI | Passed on `develop` after PR #20. For GP-2.22, see the checks on PR #21 |
 
 ## Next
 
@@ -55,4 +55,4 @@ Open security findings are listed in [SECURITY.md](SECURITY.md) §15.
 
 - `develop` (`e959fea`) contains Phase 0, Phase 1 and GP-2.15–2.21.
 - `main` contains GP-2.15–2.19; PR #19 (`develop` into `main`) was open when this was written.
-- `feature/GP-2.22-evaluation`: changes not yet committed.
+- `feature/GP-2.22-evaluation`: pushed; PR #21 open into `develop`.
