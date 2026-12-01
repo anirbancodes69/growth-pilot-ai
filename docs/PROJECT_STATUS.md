@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | M0 Foundation | 0 | COMPLETED | 8 / 8 | Docs, ADRs, Docker infra verified |
 | M1 Core platform | 1 | COMPLETED | 24 / 24 | Merged into `develop`; CI passed 2026-11-30 (PR #11) |
-| M2 MVP (v0.1.0) | 2 | IN_PROGRESS | 5 / 22 | Growth pipeline (ADR-0021). GP-2.15–2.19 merged (PR #14, CI passed); GP-2.20 in review (PR #17 into `develop`); GP-2.21 in review (PR #18); GP-2.02 blocked on OD-002 and GP-2.12 on OD-005 (both after the MVP) |
+| M2 MVP (v0.1.0) | 2 | IN_PROGRESS | 7 / 22 | Growth pipeline (ADR-0021). Steps 1–7 (GP-2.15–2.21) merged into `develop`; GP-2.22 next. Order and status: [TASKS.md](TASKS.md#order-of-work); GP-2.02 blocked on OD-002 and GP-2.12 on OD-005 (both after the MVP) |
 | M3 Sales workflows | 3 | NOT_STARTED | epics | Needs OD-003, OD-007, OD-011 |
 | M4 Commercial workflows | 4 | NOT_STARTED | epics | |
 | M5 Advanced autonomy | 5 | NOT_STARTED | epics | Needs OD-012 |

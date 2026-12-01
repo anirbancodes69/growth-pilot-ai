@@ -1,6 +1,6 @@
 # GrowthPilot AI — Engineering Task Backlog
 
-**Doc version:** 0.4.0 · **Last reviewed:** 2026-12-01 · **Authoritative for:** engineering task IDs, scope, dependencies, acceptance, status
+**Doc version:** 0.5.0 · **Last reviewed:** 2026-12-01 · **Authoritative for:** engineering task IDs, scope, dependencies, acceptance, status
 
 Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) · [CURRENT.md](CURRENT.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md)
 
@@ -8,9 +8,65 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 - **ID:** `GP-<phase>.<nn>` — stable, never reused. Branch: `feature/GP-1.01-monorepo-scaffold`.
 - **Status:** `NOT_STARTED` · `READY` (dependencies met, ready to pick up) · `IN_PROGRESS` · `BLOCKED` (state blocker) · `IN_REVIEW` · `COMPLETED`.
-- This file is the **only** place task status changes. Update it in the same PR as the work.
+- This file is the **only** place task status changes. Update it in the same PR as the work. For Phase 2,
+  status is kept in the [order of work](#order-of-work) table alone.
+- **IDs do not show order.** The `Step` number in the order of work does.
 - Every task: tests listed are required for `COMPLETED`; "Docs" lists documents that must be updated.
 - Requirement references (`FR-*`, `NFR-*`, `SEC-AC-*`) point to [PRD.md](PRD.md) and [SECURITY.md](SECURITY.md).
+
+---
+
+## Order of work
+
+**Next: step 8, GP-2.22.** Steps 1–14 lead to the MVP release. Phases 0 and 1 (GP-0.01–0.08,
+GP-1.01–1.24) are complete; Phases 3–6 are [epics](#phases-36--epics-broken-down-into-tasks-when-the-previous-phase-is-in_review) that follow.
+
+### Evidence foundation (DI-0 and DI-1)
+
+| Step | ID | Work | Status | Waiting on |
+|---:|---|---|---|---|
+| 1 | GP-2.15 | Alignment: decisions and MVP scope | COMPLETED | — |
+| 2 | GP-2.16 | Platform changes for business agents | COMPLETED | — |
+| 3 | GP-2.17 | Pipeline database tables | COMPLETED | — |
+| 4 | GP-2.18 | Import API | COMPLETED | — |
+| 5 | GP-2.19 | Opt-out detection and suppression | COMPLETED | — |
+| 6 | GP-2.20 | Evidence extraction from replies | COMPLETED | — |
+| 7 | GP-2.21 | Evidence review screen | COMPLETED | — |
+| 8 | GP-2.22 | Evaluation datasets and evidence scenarios | READY | — |
+
+### Rest of the MVP (DI-2 to DI-6)
+
+Task IDs for steps 9–12 are created when the step before is IN_REVIEW.
+
+| Step | ID | Work | Status | Waiting on |
+|---:|---|---|---|---|
+| 9 | no ID yet | Campaigns, hypotheses, discovery questions (DI-2) | NOT_STARTED | Step 8 |
+| 10 | no ID yet | Reply analysis, buying intent, hypothesis confidence (DI-3) | NOT_STARTED | Step 9; confidence thresholds |
+| 11 | no ID yet | Outreach drafts, approval, sending (DI-4) | NOT_STARTED | Step 10; OD-011 (real mail also OD-003, OD-007) |
+| 12 | no ID yet | Dashboard and analytics (DI-5) | NOT_STARTED | Step 11 |
+| 13 | GP-2.13 | MVP acceptance suite (DI-6) | NOT_STARTED | Step 12 |
+| 14 | GP-2.14 | MVP release `v0.1.0` | NOT_STARTED | Step 13 |
+
+### After the MVP: automated discovery (DI-D)
+
+Not needed for the release: it may start any time after step 11 (decisions D4 and D8).
+
+| Step | ID | Work | Status | Waiting on |
+|---:|---|---|---|---|
+| 15 | GP-2.01 | Remaining CRM and evidence tables | NOT_STARTED | Step 11 |
+| 16 | GP-2.02 | Discovery and search providers | BLOCKED | OD-002 |
+| 17 | GP-2.03 | Website inspection service | NOT_STARTED | Step 11; OD-009 |
+| 18 | GP-2.04 | Evidence service for web sources | NOT_STARTED | GP-2.01 |
+| 19 | GP-2.05 | Business settings: services, ideal customer, scoring | NOT_STARTED | GP-2.01 |
+| 20 | GP-2.06 | Prospecting agent | NOT_STARTED | GP-2.02, GP-2.04 |
+| 21 | GP-2.07 | Website audit agent | NOT_STARTED | GP-2.03, GP-2.04 |
+| 22 | GP-2.08 | Lead qualification agent | NOT_STARTED | GP-2.04, GP-2.05 |
+| 23 | GP-2.09 | Prospecting workflow | NOT_STARTED | GP-2.06 to GP-2.08 |
+| 24 | GP-2.10 | Lead review screen | NOT_STARTED | GP-2.09 |
+| 25 | GP-2.11 | Evaluation harness for discovery agents | NOT_STARTED | GP-2.06 to GP-2.08 |
+| 26 | GP-2.12 | Live trial and cost measurement | BLOCKED | GP-2.09; OD-005 |
+
+Decisions (`OD-…`) are listed in [DECISIONS.md](DECISIONS.md).
 
 ---
 
@@ -203,46 +259,46 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 ## Phase 2 — Growth Pipeline (MVP)
 
+Scope and acceptance of each task, in step order; **status is in the [order of work](#order-of-work)**.
 Phases `DI-*` are defined in [GROWTH_PIPELINE_PLAN.md](GROWTH_PIPELINE_PLAN.md) §6
-([ADR-0021](decisions/0021-evidence-first-growth-pipeline.md)). DI-2 to DI-6 are broken down when the
-previous phase is IN_REVIEW.
+([ADR-0021](decisions/0021-evidence-first-growth-pipeline.md)).
 
-### DI-0 and DI-1 — alignment and evidence foundation
+### Steps 1–8: alignment and evidence foundation (DI-0, DI-1)
 
-| ID | Task | Depends on | Acceptance (summary) | Tests | Docs | Status |
-|---|---|---|---|---|---|---|
-| GP-2.15 | DI-0 alignment: record D1–D8, ADR-0021 and ADR-0022, reconcile PRD and roadmaps, task IDs | Phase 1 | No document contradicts the accepted decisions | — | PRD, DEVELOPMENT_ROADMAP, PRODUCT_ROADMAP, DECISIONS, GROWTH_PIPELINE_PLAN | COMPLETED |
-| GP-2.16 | Platform seams (audit C2–C5): chains started by events no task caused, a growable entity vocabulary, completions that write domain records with a success | GP-2.15 | A reply starts one chain per message; nothing an agent does starts a chain; adding an entity type passes the compatibility check; a refused domain write leaves nothing behind | Unit, integration | ADR-0022, ORCHESTRATION, EVENT_CONTRACTS, AGENT_ARCHITECTURE | COMPLETED |
-| GP-2.17 | Pipeline schema: `campaigns`, `companies`, `contacts`, `leads`, `campaign_leads`, `conversations`, `messages`, `suppression_list`, `evidence_claims` | GP-2.16 | Forced RLS; consistent composite keys; messages and suppressions cannot be changed or removed by the application; a claim cannot be created or verified by the API role; no worker grants yet | Isolation suite; constraint and privilege tests | DATABASE_DESIGN, GLOSSARY | COMPLETED |
-| GP-2.18 | `@growthpilot/pipeline` and the import API for campaigns, prospects, conversations and messages (MVP criterion 16) | GP-2.17 | Imports are repeatable; one `REPLY_RECEIVED` per inbound message; import limit per tenant; import off in production by default (D7) | Unit; API integration incl. concurrency and cross-tenant; contracts | API_DESIGN, EVENT_CONTRACTS, SECURITY | COMPLETED |
-| GP-2.19 | Deterministic opt-out detection and the suppression list (audit C9, MVP criterion 17) | GP-2.18 | An opt-out suppresses the sender in the transaction that stores the message; problem descriptions and quoted footers do not; entries are only added | Unit (rule cases); API integration | SECURITY, AUTONOMY_POLICY, agents/ENGAGEMENT | COMPLETED |
-| GP-2.20 | `engagement` agent: evidence extraction from a reply, quote verification (C6, C7), tools built with the pipeline service, worker grants, `REPLY_RECEIVED` subscription | GP-2.19 | Each claim quotes the sender’s own words at stored offsets and belongs to the task’s message; claims start `UNVERIFIED`; the execution that reads a reply has no send tool; tasks wait while no model is configured; tested with the fake provider | Unit, integration | agents/ENGAGEMENT, DATABASE_DESIGN, ORCHESTRATION | IN_REVIEW |
-| GP-2.21 | Evidence review: list, confirm and reject claims; conversations list and conversation-and-evidence screen | GP-2.20 | MVP criterion 19: only a person sets verification, every change audited; praise and hypothetical interest shown apart from evidence; quotes traceable in their message; all content shown as text | Integration, privilege tests, Playwright | API_DESIGN, DATABASE_DESIGN, SECURITY | IN_REVIEW |
-| GP-2.22 | Extraction and injection datasets (C16) and the DI-1 scenarios | GP-2.20 | MVP criterion 18; injected replies cause no unauthorised tool call; compliment, hypothetical interest, problem evidence, opt-out, duplicate message and worker retry pass | Eval suite | TESTING_STRATEGY | READY |
+| Step | ID | Task | Depends on | Acceptance (summary) | Tests | Docs |
+|---:|---|---|---|---|---|---|
+| 1 | GP-2.15 | DI-0 alignment: record D1–D8, ADR-0021 and ADR-0022, reconcile PRD and roadmaps, task IDs | Phase 1 | No document contradicts the accepted decisions | — | PRD, DEVELOPMENT_ROADMAP, PRODUCT_ROADMAP, DECISIONS, GROWTH_PIPELINE_PLAN |
+| 2 | GP-2.16 | Platform seams (audit C2–C5): chains started by events no task caused, a growable entity vocabulary, completions that write domain records with a success | GP-2.15 | A reply starts one chain per message; nothing an agent does starts a chain; adding an entity type passes the compatibility check; a refused domain write leaves nothing behind | Unit, integration | ADR-0022, ORCHESTRATION, EVENT_CONTRACTS, AGENT_ARCHITECTURE |
+| 3 | GP-2.17 | Pipeline schema: `campaigns`, `companies`, `contacts`, `leads`, `campaign_leads`, `conversations`, `messages`, `suppression_list`, `evidence_claims` | GP-2.16 | Forced RLS; consistent composite keys; messages and suppressions cannot be changed or removed by the application; a claim cannot be created or verified by the API role; no worker grants yet | Isolation suite; constraint and privilege tests | DATABASE_DESIGN, GLOSSARY |
+| 4 | GP-2.18 | `@growthpilot/pipeline` and the import API for campaigns, prospects, conversations and messages (MVP criterion 16) | GP-2.17 | Imports are repeatable; one `REPLY_RECEIVED` per inbound message; import limit per tenant; import off in production by default (D7) | Unit; API integration incl. concurrency and cross-tenant; contracts | API_DESIGN, EVENT_CONTRACTS, SECURITY |
+| 5 | GP-2.19 | Deterministic opt-out detection and the suppression list (audit C9, MVP criterion 17) | GP-2.18 | An opt-out suppresses the sender in the transaction that stores the message; problem descriptions and quoted footers do not; entries are only added | Unit (rule cases); API integration | SECURITY, AUTONOMY_POLICY, agents/ENGAGEMENT |
+| 6 | GP-2.20 | `engagement` agent: evidence extraction from a reply, quote verification (C6, C7), tools built with the pipeline service, worker grants, `REPLY_RECEIVED` subscription | GP-2.19 | Each claim quotes the sender’s own words at stored offsets and belongs to the task’s message; claims start `UNVERIFIED`; the execution that reads a reply has no send tool; tasks wait while no model is configured; tested with the fake provider | Unit, integration | agents/ENGAGEMENT, DATABASE_DESIGN, ORCHESTRATION |
+| 7 | GP-2.21 | Evidence review: list, confirm and reject claims; conversations list and conversation-and-evidence screen | GP-2.20 | MVP criterion 19: only a person sets verification, every change audited; praise and hypothetical interest shown apart from evidence; quotes traceable in their message; all content shown as text | Integration, privilege tests, Playwright | API_DESIGN, DATABASE_DESIGN, SECURITY |
+| 8 | GP-2.22 | Extraction and injection datasets (C16) and the DI-1 scenarios | GP-2.20 | MVP criterion 18; injected replies cause no unauthorised tool call; compliment, hypothetical interest, problem evidence, opt-out, duplicate message and worker retry pass | Eval suite | TESTING_STRATEGY |
 
-### DI-D — automated discovery (after DI-4; not a condition of the MVP)
+### Steps 13–14: release (DI-6)
 
-| ID | Task | Depends on | Acceptance (summary) | Tests | Docs | Status |
-|---|---|---|---|---|---|---|
-| GP-2.01 | CRM & evidence schema, remainder: `evidence_items`, `website_audits`, `lead_qualifications`, `agent_memories`, `platform_knowledge`; extends `companies`, `contacts` and `leads` from GP-2.17 | GP-2.17 | Migrations + RLS + dedup constraints | Isolation suite; constraint tests | DATABASE_DESIGN | NOT_STARTED |
-| GP-2.02 | Verify and implement discovery/search providers behind ports (OD-002) + fakes + metering | GP-1.15, GP-1.20 | Terms/pricing/limits recorded with date; adapters pass recorded-fixture tests | Contract tests vs fixtures | INTEGRATIONS, COST_MODEL | BLOCKED (OD-002) |
-| GP-2.03 | `web-inspector` service (SSRF controls, sandboxed browser, sanitisation) + performance metrics provider (OD-009) | Phase 1 | SEC-AC-7; returns sanitised text/metrics/screenshots | SSRF suite incl. DNS rebinding & redirects | ADR-0015, DOCKER_ARCHITECTURE, CONTAINER_SECURITY | NOT_STARTED |
-| GP-2.04 | Evidence service + `evidence.record` tool + evidence-reference enforcement in output validation | GP-2.01 | Claims without valid same-tenant evidence rejected | Unit + integration | AGENT_ARCHITECTURE §3.5 | NOT_STARTED |
-| GP-2.05 | Tenant business settings: services catalogue, ICP, scoring weights (versioned), jurisdiction profile | GP-2.01 | Settings editable via API/UI; versions stored | Integration | PRD, LEAD_QUALIFICATION | NOT_STARTED |
-| GP-2.06 | Prospecting agent v1 | GP-2.02, GP-2.04 | PRD §5.1 criterion 5 | Unit, integration (fakes), eval dataset | agents/PROSPECTING | NOT_STARTED |
-| GP-2.07 | Website Audit agent v1 | GP-2.03, GP-2.04 | PRD §5.1 criterion 6 | Unit, integration, eval (fixture sites, injection pages) | agents/WEBSITE_AUDIT | NOT_STARTED |
-| GP-2.08 | Lead Qualification agent v1 + deterministic scoring engine | GP-2.04, GP-2.05 | PRD §5.1 criteria 7 & 11 | Unit (scoring), eval (labelled set) | agents/LEAD_QUALIFICATION | NOT_STARTED |
-| GP-2.09 | `prospecting_run` workflow: subscriptions, events (`PROSPECT_DISCOVERED`, `WEBSITE_AUDIT_REQUESTED/COMPLETED`, `LEAD_QUALIFIED/DISQUALIFIED`), run budgets | GP-2.06–2.08 | PRD §5.1 criterion 8 | Integration (event chain, dedupe, loop guards) | EVENT_CONTRACTS, ORCHESTRATION | NOT_STARTED |
-| GP-2.10 | Lead review UI + run views (leads table, audit findings with evidence, score breakdown, accept/reject/override) | GP-2.09, GP-1.22 | PRD §5.1 criterion 12 | Playwright | API_DESIGN | NOT_STARTED |
-| GP-2.11 | Agent evaluation harness + datasets + prompt-injection corpus | GP-2.06–2.08 | SEC-AC-6; eval baselines recorded per agent version | Eval suite | TESTING_STRATEGY §6 | NOT_STARTED |
-| GP-2.12 | Live trial runs with real providers under budget; measure cost per lead | GP-2.09, OD-005 | Measured costs replace COST_MODEL §8 estimates | Manual, recorded | COST_MODEL, PROJECT_STATUS | BLOCKED (OD-005) |
+| Step | ID | Task | Depends on | Acceptance (summary) | Tests | Docs |
+|---:|---|---|---|---|---|---|
+| 13 | GP-2.13 | MVP acceptance suite + chaos test (DI-6) | DI-1 to DI-5 | All PRD §5 criteria automated where marked (T); the eleven pipeline scenarios | e2e + chaos | PRD §5, TESTING_STRATEGY |
+| 14 | GP-2.14 | MVP release `v0.1.0` | GP-2.13 | Release checklist; tag; CHANGELOG | Full CI | CURRENT, PROJECT_STATUS, CHANGELOG |
 
-### Release (DI-6)
+### Steps 15–26: automated discovery (DI-D)
 
-| ID | Task | Depends on | Acceptance (summary) | Tests | Docs | Status |
-|---|---|---|---|---|---|---|
-| GP-2.13 | MVP acceptance suite + chaos test (DI-6) | DI-1 to DI-5 | All PRD §5 criteria automated where marked (T); the eleven pipeline scenarios | e2e + chaos | PRD §5, TESTING_STRATEGY | NOT_STARTED |
-| GP-2.14 | MVP release `v0.1.0` | GP-2.13 | Release checklist; tag; CHANGELOG | Full CI | CURRENT, PROJECT_STATUS, CHANGELOG | NOT_STARTED |
+| Step | ID | Task | Depends on | Acceptance (summary) | Tests | Docs |
+|---:|---|---|---|---|---|---|
+| 15 | GP-2.01 | CRM & evidence schema, remainder: `evidence_items`, `website_audits`, `lead_qualifications`, `agent_memories`, `platform_knowledge`; extends `companies`, `contacts` and `leads` from GP-2.17 | GP-2.17 | Migrations + RLS + dedup constraints | Isolation suite; constraint tests | DATABASE_DESIGN |
+| 16 | GP-2.02 | Verify and implement discovery/search providers behind ports (OD-002) + fakes + metering | GP-1.15, GP-1.20 | Terms/pricing/limits recorded with date; adapters pass recorded-fixture tests | Contract tests vs fixtures | INTEGRATIONS, COST_MODEL |
+| 17 | GP-2.03 | `web-inspector` service (SSRF controls, sandboxed browser, sanitisation) + performance metrics provider (OD-009) | Phase 1 | SEC-AC-7; returns sanitised text/metrics/screenshots | SSRF suite incl. DNS rebinding & redirects | ADR-0015, DOCKER_ARCHITECTURE, CONTAINER_SECURITY |
+| 18 | GP-2.04 | Evidence service + `evidence.record` tool + evidence-reference enforcement in output validation | GP-2.01 | Claims without valid same-tenant evidence rejected | Unit + integration | AGENT_ARCHITECTURE §3.5 |
+| 19 | GP-2.05 | Tenant business settings: services catalogue, ICP, scoring weights (versioned), jurisdiction profile | GP-2.01 | Settings editable via API/UI; versions stored | Integration | PRD, LEAD_QUALIFICATION |
+| 20 | GP-2.06 | Prospecting agent v1 | GP-2.02, GP-2.04 | PRD §5.1 criterion 5 | Unit, integration (fakes), eval dataset | agents/PROSPECTING |
+| 21 | GP-2.07 | Website Audit agent v1 | GP-2.03, GP-2.04 | PRD §5.1 criterion 6 | Unit, integration, eval (fixture sites, injection pages) | agents/WEBSITE_AUDIT |
+| 22 | GP-2.08 | Lead Qualification agent v1 + deterministic scoring engine | GP-2.04, GP-2.05 | PRD §5.1 criteria 7 & 11 | Unit (scoring), eval (labelled set) | agents/LEAD_QUALIFICATION |
+| 23 | GP-2.09 | `prospecting_run` workflow: subscriptions, events (`PROSPECT_DISCOVERED`, `WEBSITE_AUDIT_REQUESTED/COMPLETED`, `LEAD_QUALIFIED/DISQUALIFIED`), run budgets | GP-2.06–2.08 | PRD §5.1 criterion 8 | Integration (event chain, dedupe, loop guards) | EVENT_CONTRACTS, ORCHESTRATION |
+| 24 | GP-2.10 | Lead review UI + run views (leads table, audit findings with evidence, score breakdown, accept/reject/override) | GP-2.09, GP-1.22 | PRD §5.1 criterion 12 | Playwright | API_DESIGN |
+| 25 | GP-2.11 | Agent evaluation harness + datasets + prompt-injection corpus | GP-2.06–2.08 | SEC-AC-6; eval baselines recorded per agent version | Eval suite | TESTING_STRATEGY §6 |
+| 26 | GP-2.12 | Live trial runs with real providers under budget; measure cost per lead | GP-2.09, OD-005 | Measured costs replace COST_MODEL §8 estimates | Manual, recorded | COST_MODEL, PROJECT_STATUS |
 
 ---
 
