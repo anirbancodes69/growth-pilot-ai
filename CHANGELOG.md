@@ -6,10 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ## [Unreleased]
 
 ### Changed
+- Opt-out rules no longer suppress a sender who only describes removing their name from a system (SR-45).
 - The MVP is now the growth pipeline, built evidence first; automated discovery follows it (ADR-0021, decisions D1–D8).
 - `system_diagnostic` 1.3.0: the entity types its task request accepts include `evidence_claim`.
 
 ### Added
+- GP-2.22: evaluation datasets, graders and a harness for the `engagement` agent (`tests/evaluation`), the DI-1 scenarios and an injection corpus run through the production pipeline and policy engine, all with scripted models.
 - GP-2.21: evidence review — `GET /conversations/{id}/claims`, confirm and reject routes (audited; migration `0022`), and console screens listing conversations and showing messages beside their evidence, with praise and hypothetical interest kept apart and each quote traceable in its message. Conversation responses carry contact and company names.
 - GP-2.20: the `engagement` agent records evidence from each imported reply. A claim is stored, unverified, only if it quotes the sender's own words exactly; a stated opt-out the rules missed suppresses the sender; `EVIDENCE_EXTRACTED` (migration `0021`). Tested with a fake model only. While no model is configured, these tasks wait in the queue.
 - GP-2.19: opt-outs are recognised by rules when an inbound message is stored and suppress the sender in the same transaction; `suppression_list` (add-only), `POST`/`GET /suppressions` and `CONTACT_SUPPRESSED`. English only. Nothing can send yet, and the policy engine does not read the list until sending is built.

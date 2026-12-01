@@ -1,6 +1,6 @@
 # Production Agent: Engagement (`engagement`)
 
-**Doc version:** 0.4.0 · **Last reviewed:** 2026-12-01 · **Status:** evidence extraction IMPLEMENTED with a fake model only (GP-2.20, version 1.0.1); classification, suggested replies and escalation DOCUMENTED · **Phase:** 2 (evidence), later (replies)
+**Doc version:** 0.5.0 · **Last reviewed:** 2026-12-01 · **Status:** evidence extraction IMPLEMENTED with a fake model only (GP-2.20, version 1.0.1; evaluated with scripted models only, GP-2.22); classification, suggested replies and escalation DOCUMENTED · **Phase:** 2 (evidence), later (replies)
 
 Security: [../SECURITY.md](../SECURITY.md) §7, §9 (email content isolation).
 
@@ -20,7 +20,8 @@ whole agent; what they say beyond this section is not built.
 | Model | Tier `standard`, effort medium; 6 turns, 4 tool calls, 3 minutes, at most 0.30 USD per execution |
 | Without a model | The runtime does not serve its queue: tasks stay `QUEUED` until a runtime with a model starts |
 | Review | A person confirms or rejects each claim in the console or API (GP-2.21); the agent cannot |
-| Not yet done | Evaluation datasets and injection corpus (GP-2.22); any run against a real model |
+| Evaluation | Datasets, graders, DI-1 scenarios and injection corpus ([TESTING_STRATEGY.md](../TESTING_STRATEGY.md) §6.1), with scripted models |
+| Not yet done | Any run against a real model, so no measured quality and no baseline |
 
 ## 1. Objective
 Manage inbound interactions on authorised channels: understand replies, prepare responses, spot meeting opportunities, escalate.

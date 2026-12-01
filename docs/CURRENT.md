@@ -1,38 +1,42 @@
 # GrowthPilot AI — Current Development State
 
-**Last updated:** 2026-12-01 · **Current phase:** Phase 2 (Growth Pipeline, MVP) — in progress; GP-2.15 to GP-2.21 completed, GP-2.22 next ([order of work](TASKS.md#order-of-work))
+**Last updated:** 2026-12-01 · **Current phase:** Phase 2 (Growth Pipeline, MVP) — in progress; GP-2.15 to GP-2.21 completed, GP-2.22 in review ([order of work](TASKS.md#order-of-work))
 
 ## Where we are
 
 Phase 1 is complete. On 2026-11-30 the owner accepted the growth pipeline decisions D1–D8: the MVP is
 now that pipeline, evidence first ([ADR-0021](decisions/0021-evidence-first-growth-pipeline.md)).
-GP-2.15–2.21 are merged into `develop` (PRs #14, #17 and #18). **Prospects and conversations can be
-imported, opt-outs are recorded, an agent extracts quotes from replies — so far only with a scripted
-model — and a person reviews them in the console. Nothing can send a message.**
+GP-2.15–2.21 are merged into `develop`. GP-2.22, on `feature/GP-2.22-evaluation`, completes the first
+evidence phase (DI-1). **Prospects and conversations can be imported, opt-outs are recorded, an agent
+extracts quotes from replies, and a person reviews them in the console. Every model in every test is
+scripted: how well a real model reads replies is unknown. Nothing can send a message.**
 
 ## What exists
 
 | Area | State |
 |---|---|
 | Product & architecture docs | DOCUMENTED (see [README.md](README.md) index) |
-| Business agent specs (8) | `engagement`: evidence extraction IMPLEMENTED (fake model only); the rest DOCUMENTED |
+| Business agent specs (8) | `engagement`: evidence extraction IMPLEMENTED and evaluated with scripted models only; the rest DOCUMENTED |
 | Docker dev stack: postgres, redis, mailpit, deps, migrate, web, api, agent-runtime, scheduler | IMPLEMENTED + VERIFIED 2026-11-30 |
 | `api` | Health; accounts; tenants and roles; agent registry and settings; workflow runs, tasks and executions; approvals; usage; monitoring; **campaigns, prospects, conversations, messages and suppressions** |
 | `agent-runtime` | Executes tasks: checkpoints, retries, recovery, policy-checked tools, budgets; routes events. Runs `engagement` for each imported reply **only when a model is configured**; otherwise those tasks wait, queued |
 | `scheduler` | One leader: event relay, lease reaper, reconcilers, approval expiry, schedules (no API creates them), alerts, retention |
 | `web` | Operator console, including **conversations and evidence review**. No screens to import or create campaigns, nor for tenant settings, usage reports or members |
-| Opt-out | Rules recognise English requests when a message is stored and suppress the sender. **The policy engine does not read the suppression list yet**: it still refuses every recipient |
+| Opt-out | Rules recognise direct English requests when a message is stored (14 of 26 labelled refusals) and suppress the sender; a model reading the reply is a second check. **The policy engine does not read the suppression list yet**: it still refuses every recipient |
 | Model | Simulated by default. The Claude API provider is implemented and tested against a stub; **it has never called the real API** |
 | Spending limits | Enforced per execution and run; agent-daily and tenant-monthly budgets are **unset by default** |
 | Tracing | Optional (`make observability`); hand-written spans only |
 | Database | Identity, execution and pipeline tables with forced row-level security. Pipeline records **cannot be deleted** (synthetic data only) |
 | Production | Compose draft with TLS proxy, verified locally (`make prod-smoke`); **nothing deployed**; third-party images need updating first (SR-31) |
-| Tests | GP-2.21 tree, local, 2026-12-01: `make test` (1280), `make lint`, `make typecheck`, `make contracts-check` against GP-2.20, `make config`, `make compose-lint` and `make test-e2e` (10) passed; `make up` upgraded the development database to migration `0022`. Not run for this tree: `make prod-smoke`, `make test-chaos`, a fresh clone, `make scan-images`, `make secrets-scan` |
-| CI | Passed on PRs #14, #17 and #18. On `develop` after PR #18 it was still running when this was written |
+| Tests | GP-2.22 tree, local, 2026-12-01: `make lint`, `make typecheck`, `make test` (1363), `make contracts-check`, `make config`, `make compose-lint`, `make images`, `make test-e2e` (10), `make prod-smoke` and `make test-chaos` passed; `make up` succeeded. Not run for this tree: a fresh clone, `make scan-images`, `make secrets-scan` |
+| CI | Passed on `develop` after PR #20. Not yet run for GP-2.22 |
 
 ## Next
 
-**GP-2.22** (step 8): extraction and injection datasets and the DI-1 scenarios. It closes DI-1.
+1. Review of GP-2.22.
+2. **Step 9 (DI-2):** campaigns, hypotheses and discovery questions. Its task IDs are to be created.
+3. When the owner wants real model results: close SR-18 and SR-29, set a budget (OD-005), then a small
+   approved trial against the evaluation dataset (decision D6).
 
 Open decisions that matter later: **OD-013** (retention, before any real data), **OD-005** (budget,
 before real model calls), **OD-003**, **OD-007** and **OD-011** (before real mail), **OD-002** and
@@ -49,5 +53,6 @@ Open security findings are listed in [SECURITY.md](SECURITY.md) §15.
 
 ## Branch state
 
-- `develop` (`cd65cfe`) contains Phase 0, Phase 1 and GP-2.15–2.21.
-- `main` contains GP-2.15–2.19; PR #19 (`develop` into `main`) is open.
+- `develop` (`e959fea`) contains Phase 0, Phase 1 and GP-2.15–2.21.
+- `main` contains GP-2.15–2.19; PR #19 (`develop` into `main`) was open when this was written.
+- `feature/GP-2.22-evaluation`: changes not yet committed.
