@@ -40,7 +40,8 @@ const PHRASES = [
   ),
   rule(
     'remove_from_list',
-    `\\b(?:remove|delete|take) (?:me|us|my (?:e-?mail(?: address)?|address|name|number|details)) (?:off (?:of )?|from )(?:your|this|these|the|all|any)(?: [a-z-]+){0,2} (?:lists?|database|e-?mails|contacts|system|records|crm|mailings)\\b`,
+    // Asked of us: "I had to take my name off the old system" describes their work.
+    `${ASKS}(?:remove|delete|take) (?:me|us|my (?:e-?mail(?: address)?|address|name|number|details)) (?:off (?:of )?|from )(?:your|this|these|the|all|any)(?: [a-z-]+){0,2} (?:lists?|database|e-?mails|contacts|system|records|crm|mailings)\\b`,
   ),
   rule('please_remove', `\\bplease remove ${TO_US}(?:[.!,]|$)`),
   rule('stop_contacting', `${ASKS}stop ${REACHING_ING} ${TO_US}\\b`),

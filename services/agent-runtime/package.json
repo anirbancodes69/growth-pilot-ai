@@ -29,6 +29,8 @@
   },
   "devDependencies": {
     "@growthpilot/config": "workspace:*",
+    "@growthpilot/contracts": "workspace:*",
+    "@growthpilot/evaluation": "workspace:*",
     "@growthpilot/testing": "workspace:*",
     "@opentelemetry/context-async-hooks": "3.1.1",
     "@opentelemetry/sdk-trace": "3.1.1",

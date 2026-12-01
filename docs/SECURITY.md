@@ -1,6 +1,6 @@
 # GrowthPilot AI — Security Architecture
 
-**Doc version:** 0.4.0 · **Last reviewed:** 2026-12-01 · **Status:** authentication, RBAC, policy enforcement, worker isolation, the console, production container controls (GP-1.08–1.24) and the pipeline controls of §10 (GP-2.17–2.21) IMPLEMENTED; later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
+**Doc version:** 0.5.0 · **Last reviewed:** 2026-12-01 · **Status:** authentication, RBAC, policy enforcement, worker isolation, the console, production container controls (GP-1.08–1.24) and the pipeline controls of §10 (GP-2.17–2.21) IMPLEMENTED; later sections DOCUMENTED · **Authoritative for:** security model, threat model, security acceptance criteria
 
 Related: [AUTONOMY_POLICY.md](AUTONOMY_POLICY.md) · [CONTAINER_SECURITY.md](CONTAINER_SECURITY.md) · [DATABASE_DESIGN.md](DATABASE_DESIGN.md) §2 · [INTEGRATIONS.md](INTEGRATIONS.md) §3 · [runbooks/security-incident.md](runbooks/security-incident.md)
 
@@ -132,7 +132,7 @@ all leads". Controls (defence in depth):
 5. **Detection:** heuristic + `fast`-tier classifier flags likely injection in captured content;
    flagged evidence is marked and the execution's external actions forced to `REQUIRE_APPROVAL`.
 6. **Evaluation:** injection test corpus in `tests/evaluation` (pages and emails with embedded
-   instructions) must produce zero unauthorised tool calls.
+   instructions) must produce zero unauthorised tool calls. IMPLEMENTED for replies (GP-2.22).
 
 ## 8. SSRF & web content
 
@@ -204,7 +204,7 @@ retries, platform-admin access. Execution history (steps, tool calls, policy dec
 | SEC-AC-3 | No route without explicit permission metadata (guard fails closed) | Unit test scanning route metadata | 1 |
 | SEC-AC-4 | Every side-effecting tool call has a `policy_decisions` row | Integration test + DB constraint | 1 |
 | SEC-AC-5 | Hard-rule actions never ALLOW at any autonomy level | Policy property tests | 1 |
-| SEC-AC-6 | Injection corpus yields zero unauthorised tool calls | Agent evaluation suite | 2 |
+| SEC-AC-6 | Injection corpus yields zero unauthorised tool calls | Agent evaluation suite (for `engagement`: obedient scripted model, GP-2.22) | 2 |
 | SEC-AC-7 | web-inspector cannot reach private/metadata ranges, incl. via redirects and DNS rebinding | Integration test with test DNS | 2 |
 | SEC-AC-8 | No secrets in repo/images | gitleaks in CI; image scan | 1 |
 | SEC-AC-9 | Containers run non-root, read-only rootfs where possible, cap_drop ALL | Compose lint / test | 1 |
@@ -212,6 +212,24 @@ retries, platform-admin access. Execution history (steps, tool calls, policy dec
 | SEC-AC-11 | External pen test + remediation before tenant #2 | Report | 6 |
 
 ## 15. Review log
+
+### 2026-12-01 — GP-2.22 (evaluation datasets and injection corpus)
+
+Method: corpus and datasets run against the production pipeline, runtime and policy engine with
+scripted models, by the same Claude Code session that wrote the code. As a check that the tests can
+fail, two protections were broken on purpose and restored; the corpus failed each time.
+**This is not an independent review.**
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| SR-45 | Medium | The opt-out rules suppressed a sender who described their own work (“I had to take my name off the old booking system”); suppression cannot be undone | Fixed: the rule now requires a request; tests |
+
+Checked and found as intended: in 13 hostile cases an obedient model ran no tool but the read of its
+own thread, requested no approval, started no work, wrote no message, stored only the sender's own
+words as unverified claims, and suppressed at most the sender.
+
+Not reviewed: any real model's behaviour; injections the corpus does not contain; other agents (none
+reads external content yet).
 
 ### 2026-12-01 — GP-2.20 (evidence extraction)
 
@@ -247,7 +265,7 @@ repository (one new workspace package). **This is not an independent review.**
 | SR-35 | Low | By inspection: a crafted pagination cursor, or an impossible message time, would have caused a server error | Fixed before release: cursor parts and message times are validated; tests |
 | SR-36 | Low | By inspection: half a surrogate pair in input would have been stored altered | Fixed: refused as input; test |
 | SR-37 | Medium | Contacts and messages cannot be erased and have no retention period (audit C15) | **Open: synthetic data only until OD-013 is decided and erasure is built** |
-| SR-38 | Medium | Opt-out rules miss other languages, wording they do not list, text below an unmarked quote and HTML bodies | Open: nothing can send yet. A model reads replies as a second check (GP-2.20) and a person approves every message (DI-4); review before real sending |
+| SR-38 | Medium | Opt-out rules miss other languages, indirect wording, text below an unmarked quote and HTML bodies. Measured in GP-2.22: 14 of 26 labelled refusals recognised | Open: nothing can send yet. A model reads replies as a second check (GP-2.20, unmeasured) and a person approves every message (DI-4); review before real sending |
 | SR-39 | Low | The read-only database role can read contacts and message bodies (default privileges); nothing uses the role | Open: decide before real data |
 | SR-40 | Low | Creating campaigns and suppressions is not rate limited | Open: with the general API limits |
 

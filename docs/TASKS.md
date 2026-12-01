@@ -1,6 +1,6 @@
 # GrowthPilot AI — Engineering Task Backlog
 
-**Doc version:** 0.5.0 · **Last reviewed:** 2026-12-01 · **Authoritative for:** engineering task IDs, scope, dependencies, acceptance, status
+**Doc version:** 0.6.0 · **Last reviewed:** 2026-12-01 · **Authoritative for:** engineering task IDs, scope, dependencies, acceptance, status
 
 Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) · [CURRENT.md](CURRENT.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md)
 
@@ -18,7 +18,7 @@ Related: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) · [IMPLEMENTATION_PLA
 
 ## Order of work
 
-**Next: step 8, GP-2.22.** Steps 1–14 lead to the MVP release. Phases 0 and 1 (GP-0.01–0.08,
+**In review: step 8, GP-2.22. Next: step 9**, whose task IDs are still to be created. Steps 1–14 lead to the MVP release. Phases 0 and 1 (GP-0.01–0.08,
 GP-1.01–1.24) are complete; Phases 3–6 are [epics](#phases-36--epics-broken-down-into-tasks-when-the-previous-phase-is-in_review) that follow.
 
 ### Evidence foundation (DI-0 and DI-1)
@@ -32,7 +32,7 @@ GP-1.01–1.24) are complete; Phases 3–6 are [epics](#phases-36--epics-broken-
 | 5 | GP-2.19 | Opt-out detection and suppression | COMPLETED | — |
 | 6 | GP-2.20 | Evidence extraction from replies | COMPLETED | — |
 | 7 | GP-2.21 | Evidence review screen | COMPLETED | — |
-| 8 | GP-2.22 | Evaluation datasets and evidence scenarios | READY | — |
+| 8 | GP-2.22 | Evaluation datasets and evidence scenarios | IN_REVIEW | — |
 
 ### Rest of the MVP (DI-2 to DI-6)
 
